@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.relaymusic.player'
+    compileSdk 35
+    defaultConfig { applicationId 'com.relaymusic.player'; minSdk 26; targetSdk 35; versionCode 500; versionName '5.0.0' }
+    buildFeatures { buildConfig true }
+    flavorDimensions 'edition'
+    productFlavors {
+        lite { dimension 'edition'; versionNameSuffix '-lite'; buildConfigField 'boolean', 'FULL', 'false'; manifestPlaceholders = [appLabel:'Relay Music Lite'] }
+        full { dimension 'edition'; applicationIdSuffix '.full'; versionNameSuffix '-full'; buildConfigField 'boolean', 'FULL', 'true'; manifestPlaceholders = [appLabel:'Relay Music Full'] }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation "com.google.zxing:core:3.5.3" }

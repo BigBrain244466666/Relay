@@ -1,0 +1,25 @@
+# Local builds and machine-specific state
+**/__pycache__/
+*.py[cod]
+**/.gradle/
+**/build/
+**/local.properties
+**/.idea/
+*.iml
+*.exe
+*.apk
+*.aab
+*.log
+*.keystore
+*.jks
+*.pem
+*.key
+.env
+.env.*
+**/provider-config.json
+**/device-state.json
+**/devices.json
+**/desktop-profile/
+**/venv/
+**/node_modules/
+*.part

@@ -1,0 +1,25 @@
+# Relay Music 5.0
+
+Local-first personal music playback and secure device sync. Windows desktop + Android Full and Lite. Use audio you own or are authorized to retrieve, copy or share; remote media services can refuse access. Relay does not guarantee access to YouTube media.
+
+## Install
+
+- **Windows:** run the single Windows x64 GUI executable. It reuses the private Relay runtime, and may install missing prerequisites. Source and build script: `desktop/`.
+- **Android:** run `android/Build-APK.bat` on Windows, or use the GitHub Actions workflow in this repository. The script builds both editions with the existing shared compiler in `%LOCALAPPDATA%\RelayMusic\android-build`. Android 8+ is required; Android 15 target SDK.
+- **Lite** (`com.relaymusic.player`) retains the old package ID and local library when the signing key matches. It uses native playback, offline audio, resumable background sync, QR pairing, search and online streaming via the PC, and headphone disconnection protection.
+- **Full** (`com.relaymusic.player.full`) installs alongside Lite with separate storage and settings. It adds a real session-based FFT spectrum, bass-transient pulses, embedded album artwork (fallback icon if absent), recent-query suggestions, favorites/recent saved tracks, adjustable volume gain up to 200% where supported, and Android picture-in-picture where supported. It does not run the desktop media extraction tools on the phone. The visualizer requires the Android audio permission, requested only when opened; it uses the player's session rather than recording the microphone. Both editions depend on the PC for search and new remote retrieval.
+
+## Remote access
+
+Same Wi-Fi works directly. For different Wi-Fi networks or permitted mobile data, install Tailscale on your PC and phone and connect them to the same private tailnet. See [remote setup](docs/REMOTE-SYNC.md). Keep Relay running on the PC. Audio already saved to your phone works offline, without Tailscale or the PC. No router port forwarding, public tunnel, or public hosting is required.
+
+## Builds
+
+- `desktop/Build-Windows.sh`: Linux/macOS shell, Go 1.23+, Python 3, builds Windows x64 EXE with GUI subsystem and correct icon resources.
+- `android/Build-APK.bat`: Windows, uses JDK 17, Android API 35, Gradle 8.9.
+- `.github/workflows/build.yml`: GitHub Actions builds the EXE and both debug APKs. Download the artifacts from the completed Actions run. These are unsigned Windows builds and debug-signed Android builds, not store-signed releases. Cloud debug signing keys may change between runs: use the same private signing key for upgrades or use your local compiler. Never commit the key.
+- Test status: 22 Python backend tests (19 existing + 3 remote discovery tests), Go tests, Java TLS pin/loopback range smoke test and Windows cross-compile passed locally. Android Gradle compilation, real Tailscale transfers, Android visualizer/PiP and Windows GUI runtime require device/CI testing.
+
+## Repository layout
+
+`desktop/` Go launcher, embedded frontend, Python backend, tests, dependency source archives; `android/` Gradle project, native player and tests; `docs/` setup; `licenses/` third-party license copies; `.github/workflows/` automated build. Do not upload personal audio, certificates/private keys, browser profiles, cookies, API keys, APK signing keys or app data. Upload all source files including the hidden `.github` directory. See [publishing instructions](docs/GITHUB.md) and [third-party notices](THIRD-PARTY-NOTICES.md).

@@ -1,0 +1,73 @@
+"""Host-only staging for Windows MTP/USB and OS Bluetooth transfers."""
+import os, re, shutil, subprocess, time, tempfile, zipfile, hashlib, json, uuid
+from pathlib import Path
+EXT={'audio/mpeg':'mp3','audio/mp4':'m4a','audio/webm':'webm','audio/ogg':'ogg','audio/aac':'aac','audio/wav':'wav','audio/flac':'flac'}
+def filename(row):
+    name=re.sub(r'[<>:"/\\|?*\x00-\x1f]','_',row['title']).strip(' .')[:90].rstrip(' .') or 'Untitled'
+    ident=row['id']; prefix='Relay '+ident+' -- ' if re.fullmatch(r'yt-[A-Za-z0-9_-]{11}',ident) else 'Relay -- '
+    ext=EXT.get(row['mime'],'audio')
+    return prefix+name+'.'+ext
+
+def prune(root):
+    root=Path(root)
+    if root.is_dir():
+        for old in root.glob("Relay-*"):
+            try:
+                if old.is_dir() and time.time()-old.stat().st_mtime>86400: shutil.rmtree(old,ignore_errors=True)
+            except OSError: pass
+
+def stage(shares,keys,root):
+    if not isinstance(keys,list) or not 1<=len(keys)<=500 or len(set(keys))!=len(keys):raise ValueError('Select saved tracks first.')
+    root=Path(root); root.mkdir(parents=True,exist_ok=True)
+    prune(root)
+    dest=Path(tempfile.mkdtemp(prefix='Relay-',dir=root)); n=0
+    try:
+        for key in keys:
+            row,f=shares.open(key)
+            with f:
+                name=filename(row); target=dest/name; i=1
+                while target.exists():target=dest/(Path(name).stem+' ('+str(i)+')'+Path(name).suffix);i+=1
+                try:os.link(shares.root/(key+'.audio'),target)
+                except OSError:
+                    with target.open('wb') as out:shutil.copyfileobj(f,out,65536)
+            n+=1
+        return dest,n
+    except Exception:shutil.rmtree(dest,ignore_errors=True);raise
+
+def make_bundle(folder,shares,keys):
+    """Standard ZIP with bounded manifest, stable IDs, and per-track SHA-256."""
+    folder=Path(folder); rows=[]; sources=[]
+    for i,key in enumerate(keys):
+        row,stream=shares.open(key)
+        with stream:
+            h=hashlib.sha256()
+            while True:
+                chunk=stream.read(65536)
+                if not chunk: break
+                h.update(chunk)
+        item={k:row[k] for k in ('id','title','artist','duration','size','codec','kbps') if k in row}
+        if 'youtubeId' in row:item['youtubeId']=row['youtubeId']
+        item.update(entry=f'audio/{i:04d}.{EXT.get(row["mime"],"audio")}',sha256=h.hexdigest())
+        rows.append(item);sources.append(shares.root/(key+'.audio'))
+    path=folder/('Relay-transfer-'+uuid.uuid4().hex[:12]+'.zip')
+    with zipfile.ZipFile(path,'w',compression=zipfile.ZIP_STORED,allowZip64=True) as z:
+        z.writestr('relay.json',json.dumps({'format':'relay-music-1','tracks':rows},ensure_ascii=False))
+        for row,src in zip(rows,sources):z.write(src,row['entry'])
+        z.writestr('relay.complete','complete')
+    # Keep only the bundle in the OS transfer folder (share originals remain intact).
+    for f in folder.iterdir():
+        if f!=path and f.is_file():f.unlink()
+    return path
+
+def launch_transfer(folder,mode):
+    if os.name!='nt':raise RuntimeError('Windows transfer dialogs are only available in the desktop app.')
+    if mode=='usb':
+        env=os.environ.copy();env['RELAY_TRANSFER_FOLDER']=str(folder)
+        # Automatically select a single connected MTP phone and create Music/Relay Inbox.
+        # Fall back to the Windows folder chooser when the destination is ambiguous.
+        script=r"""$ErrorActionPreference='Stop'; $s=New-Object -ComObject Shell.Application; $src=$s.NameSpace($env:RELAY_TRANSFER_FOLDER); if(!$src){throw 'No source files'}; $pc=$s.NameSpace(17); $hits=@(); foreach($d in $pc.Items()){ if(!$d.IsFolder -or $d.IsFileSystem){continue}; try { $device=$d.GetFolder; foreach($st in $device.Items()){if(!$st.IsFolder){continue}; $storage=$st.GetFolder; $music=$storage.ParseName('Music'); if($music){$hits+=@($music.GetFolder)} } } catch {} }; $dst=$null; if($hits.Count -eq 1){try{$music=$hits[0];$inbox=$music.ParseName('Relay Inbox');if(!$inbox){$music.NewFolder('Relay Inbox');Start-Sleep -Milliseconds 1000;$inbox=$music.ParseName('Relay Inbox')};if($inbox){$dst=$inbox.GetFolder}}catch{}}; if(!$dst){$dst=$s.BrowseForFolder(0,'Choose phone > Internal storage > Music > Relay Inbox (create if needed)',0,17)}; if($dst){$dst.CopyHere($src.Items(),0)}"""
+        subprocess.Popen([str(Path(os.environ['SystemRoot'])/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'),'-NoProfile','-STA','-Command',script],env=env)
+    elif mode=='bluetooth':
+        os.startfile(str(folder)); subprocess.Popen([str(Path(os.environ['SystemRoot'])/'System32'/'fsquirt.exe')])
+    elif mode=='folder':os.startfile(str(folder))
+    else:raise ValueError('Unknown transfer method.')
