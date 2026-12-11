@@ -8,3 +8,8 @@ This source package includes or uses third-party software. Original notices and 
 - **yt-dlp / EJS, FFmpeg / FFprobe, Deno, Python, Node.js, pnpm, pywebview, WebView2:** external dependencies installed or reused at runtime; their respective licenses and notices apply. These dependencies are not relicensed here. Review transitive dependencies and the specific FFmpeg build's license if distributing binaries or bundled runtimes.
 
 This is not a comprehensive legal clearance. Review all dependencies, attribution obligations and licensing before public distribution. The project is for authorized personal media playback and transfers, not redistribution of unlicensed content.
+
+## Android Full 5.3 native engine
+
+- `io.github.junkfood02.youtubedl-android:library:0.18.1` (GPL-3.0): https://github.com/yausername/youtubedl-android/tree/0.18.1 ; release source https://github.com/yausername/youtubedl-android/archive/refs/tags/0.18.1.tar.gz ; build documentation: `BUILD_PYTHON.md` in that release. Full packages its Python, yt-dlp and QuickJS native runtime. No separate FFmpeg or aria2c library is included by Relay Android. Upstream source: https://github.com/yt-dlp/yt-dlp ; https://github.com/bellard/quickjs ; https://www.python.org/downloads/source/ . Transitive dependencies include Kotlin, AndroidX, Jackson and Commons IO. Their original licenses apply.
+- These URLs and notices are not a complete corresponding-source offer. Before distributing Full APKs publicly, identify the exact bundled native/runtime revisions and build scripts, preserve upstream notices, and provide corresponding source as required by the applicable licenses. The Full APK should be treated as a test build until this review is completed.
