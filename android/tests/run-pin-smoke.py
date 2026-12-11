@@ -7,6 +7,8 @@ class Handler(BaseHTTPRequestHandler):
   if self.path=='/api/health':self.send_response(200);self.send_header('Content-Length','2');self.end_headers();self.wfile.write(b'ok');return
   if self.path.startswith('/api/audio-share?') and self.headers.get('Cookie')=='relay_device='+'b'*43 and self.headers.get('Range')=='bytes=1-3':
    self.send_response(206);self.send_header('Content-Type','audio/mpeg');self.send_header('Content-Length','3');self.send_header('Content-Range','bytes 1-3/4');self.end_headers();self.wfile.write(bytes([2,3,4]));return
+  if self.path=='/api/stream?id=abcdefghijk' and self.headers.get('Cookie')=='relay_device='+'b'*43 and self.headers.get('X-Relay-Authorized')=='true':
+   self.send_response(200);self.send_header('Content-Type','audio/mpeg');self.end_headers();self.wfile.write(bytes([1,2,3,4]));return
   self.send_error(403)
 with tempfile.TemporaryDirectory() as tmp:
  t=Path(tmp);cert=t/'cert.pem';key=t/'key.pem';subprocess.run(['openssl','req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:P-256','-nodes','-days','1','-subj','/CN=Relay smoke','-keyout',str(key),'-out',str(cert)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

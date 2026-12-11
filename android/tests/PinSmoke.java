@@ -11,6 +11,9 @@ public class PinSmoke {
   try(LocalAudioProxy proxy=new LocalAudioProxy(host+"/api/audio-share?key="+key,pin,cookie,true)){
    HttpURLConnection c=(HttpURLConnection)new URL(proxy.url()).openConnection();c.setRequestProperty("Range","bytes=1-3");if(c.getResponseCode()!=206||!Arrays.equals(c.getInputStream().readAllBytes(),new byte[]{2,3,4}))throw new AssertionError("range relay failed");c.disconnect();
   }
-  System.out.println("PIN, plaintext rejection, and loopback range forwarding passed");
+  try(LocalAudioProxy proxy=new LocalAudioProxy(host+"/api/stream?id=abcdefghijk",pin,cookie,false)){
+   HttpURLConnection c=(HttpURLConnection)new URL(proxy.url()).openConnection();if(c.getResponseCode()!=200||!Arrays.equals(c.getInputStream().readAllBytes(),new byte[]{1,2,3,4}))throw new AssertionError("unknown length streaming failed");c.disconnect();
+  }
+  System.out.println("PIN, plaintext rejection, loopback range forwarding and chunked streaming passed");
  }
 }

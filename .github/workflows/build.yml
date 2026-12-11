@@ -24,11 +24,11 @@ jobs:
         run: |
           GO111MODULE=off go test ./...
           (cd assets && python3 -m unittest discover -p 'test_*.py' -q)
-          bash Build-Windows.sh "$GITHUB_WORKSPACE/RelayDesktop500.exe"
+          bash Build-Windows.sh "$GITHUB_WORKSPACE/RelayDesktop510.exe"
       - uses: actions/upload-artifact@v4
         with:
-          name: Relay-Windows-5.0
-          path: RelayDesktop500.exe
+          name: Relay-Windows-5.1
+          path: RelayDesktop510.exe
           if-no-files-found: error
   android:
     runs-on: ubuntu-latest
@@ -55,11 +55,11 @@ jobs:
         run: gradle --no-daemon :app:assembleLiteDebug :app:assembleFullDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Relay-Android-Lite-5.0
+          name: Relay-Android-Lite-5.1
           path: android/app/build/outputs/apk/lite/debug/app-lite-debug.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Relay-Android-Full-5.0
+          name: Relay-Android-Full-5.1
           path: android/app/build/outputs/apk/full/debug/app-full-debug.apk
           if-no-files-found: error

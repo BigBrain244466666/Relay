@@ -60,7 +60,7 @@ public class PlaybackService extends Service {
             player.setDataSource(proxy.url());
             player.setOnPreparedListener(p->{if(p!=player)return;ready=true;loading=false;audioSessionId=p.getAudioSessionId();applyVolume();duration=shared?Math.max(0,p.getDuration()):0;if(playWhenPrepared)resume();else{update();schedulePlayback();}});
             player.setOnCompletionListener(p->{if(p!=player)return;completed=true;playing=false;stopSelf();});
-            player.setOnErrorListener((p,w,e)->{error="Online stream unavailable ("+w+", "+e+"). Check your PC connection and Relay terminal.";stopSelf();return true;});
+            player.setOnErrorListener((p,w,e)->{error=proxy!=null&&!proxy.error.isEmpty()?proxy.error:"Online stream unavailable ("+w+", "+e+"). Check PC connection or open original video.";stopSelf();return true;});
             player.setOnSeekCompleteListener(p->{if(p==player&&ready){snapshot(p.getCurrentPosition());update();}});
             MediaPlayer loadingPlayer=player;player.prepareAsync();update();handler.postDelayed(()->{if(player==loadingPlayer&&!ready&&online){error="Online connection timed out. Check your PC.";stopSelf();}},90000);
         }catch(Exception e){error=e.getMessage();stopSelf();}

@@ -1,0 +1,41 @@
+package com.relaymusic.player;
+
+import android.content.SharedPreferences;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import javax.net.ssl.*;
+import org.json.*;
+
+/** Probe only the PC's authenticated addresses. Never disable VPN or relax certificate pinning. */
+final class RelayRoute {
+    private static String lastOrigin="", lastPin="", lastCookie="";
+    private static long checked=0;
+    static synchronized void invalidate(){checked=0;}
+    private static boolean vpn(String origin){try{String[] a=new URI(origin).getHost().split("\\.");return a.length==4&&a[0].equals("100")&&Integer.parseInt(a[1])>=64&&Integer.parseInt(a[1])<=127;}catch(Exception e){return false;}}
+    static void remember(SharedPreferences p, String origin, String pin, String cookie, boolean newPair){
+        SharedPreferences.Editor e=p.edit().putString("host",origin).putString("pin",pin).putString("cookie",cookie);
+        if(newPair)e.remove("relayAddresses");e.commit();invalidate();
+    }
+    static synchronized String resolve(SharedPreferences p,boolean force)throws Exception{
+        String host=p.getString("host",""),pin=p.getString("pin",""),cookie=p.getString("cookie","");
+        if(host.isEmpty()||pin.isEmpty()||cookie.isEmpty())throw new IOException("Connect to your PC using its QR code first.");
+        if(!force&&lastPin.equals(pin)&&lastCookie.equals(cookie)&&System.currentTimeMillis()-checked<15000)return lastOrigin;
+        LinkedHashSet<String> unique=new LinkedHashSet<>();unique.add(PinnedConnection.base(host));
+        try{JSONArray a=new JSONArray(p.getString("relayAddresses","[]"));for(int i=0;i<a.length()&&i<12;i++)try{unique.add(PinnedConnection.base(a.getString(i)));}catch(Exception ignored){}}catch(Exception ignored){}
+        ArrayList<String> candidates=new ArrayList<>(unique);candidates.sort((a,b)->Boolean.compare(vpn(b),vpn(a)));
+        String failure="No route to PC";boolean authFailed=false,certFailed=false;
+        for(String origin:candidates){HttpsURLConnection c=null;try{
+            c=PinnedConnection.open(origin,"/api/connection",pin);c.setRequestProperty("Cookie",cookie);c.setConnectTimeout(3500);c.setReadTimeout(5000);int code=c.getResponseCode();
+            if(code==401||code==403){authFailed=true;continue;}
+            if(code==404){ // compatibility with 5.0; authenticated health check instead
+                c.disconnect();c=PinnedConnection.open(origin,"/api/health",pin);c.setRequestProperty("Cookie",cookie);c.setConnectTimeout(3500);c.setReadTimeout(5000);code=c.getResponseCode();if(code==401||code==403){authFailed=true;continue;}
+            }
+            if(code!=200){failure="PC returned HTTP "+code;continue;}
+            ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(out.size()+n>65536)throw new IOException("Connection response too large");out.write(b,0,n);}}
+            JSONObject info=new JSONObject(out.toString("UTF-8"));JSONArray advertised=info.optJSONArray("addresses");LinkedHashSet<String> updated=new LinkedHashSet<>();updated.add(origin);if(advertised!=null){for(int i=0;i<advertised.length()&&i<12;i++)try{updated.add(PinnedConnection.base(advertised.getString(i)));}catch(Exception ignored){}}else{updated.addAll(unique);}
+            p.edit().putString("host",origin).putString("relayAddresses",new JSONArray(updated).toString()).apply();lastOrigin=origin;lastPin=pin;lastCookie=cookie;checked=System.currentTimeMillis();return origin;
+        }catch(SSLHandshakeException e){certFailed=true;}catch(Exception e){failure=e.getMessage()==null?e.toString():e.getMessage();}finally{if(c!=null)c.disconnect();}}
+        checked=0;if(authFailed)throw new IOException("PC rejected the pairing. Scan a new QR code.");if(certFailed)throw new SSLHandshakeException("Relay certificate mismatch or TLS failure. Verify the PC and re-pair.");throw new IOException("PC unreachable: "+failure+". Check Relay is awake, the private VPN is connected on both devices, and Windows permits TCP 8766. If paired on LAN only, reconnect once or scan the VPN QR.");
+    }
+}

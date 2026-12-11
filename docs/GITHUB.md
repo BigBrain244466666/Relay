@@ -8,7 +8,7 @@
 git init -b main
 git add .
 git status
-git commit -m "Initial Relay Music 5.0 source"
+git commit -m "Initial Relay Music 5.1 source"
 git remote add origin https://github.com/YOUR_USERNAME/relay-music.git
 git push -u origin main
 ```
@@ -16,4 +16,4 @@ git push -u origin main
 Replace YOUR_USERNAME. Git Credential Manager will handle authentication. If Git asks for your author identity, set your name and your preferred GitHub noreply email first. Check `git status` before committing; do not commit secrets. Alternatively use GitHub Desktop to add this local folder and publish it.
 
 4. In GitHub → Actions → Build Relay Music, choose **Run workflow** if not started by the push. The workflow builds Windows and both Android variants. Open the run, then download artifacts. If the run fails, inspect the first failing build step; it is not a guarantee the build will succeed.
-5. For distribution, create a release tagged `v5.0.0` and attach the finished EXE and APKs, not runtime data. Provide corresponding source and notices required by third-party licenses. Windows executables are not Authenticode-signed; Android artifacts from this workflow are debug-signed and may not upgrade an existing local APK. For stable releases, use a securely managed release signing key (never commit it), and review signing and licensing before publishing.
+5. For distribution, create a release tagged `v5.1.0` and attach the finished EXE and APKs, not runtime data. Provide corresponding source and notices required by third-party licenses. Windows executables are not Authenticode-signed; Android artifacts from this workflow are debug-signed and may not upgrade an existing local APK. For stable releases, use a securely managed release signing key (never commit it), and review signing and licensing before publishing.

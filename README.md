@@ -1,4 +1,4 @@
-# Relay Music 5.0
+# Relay Music 5.1
 
 Local-first personal music playback and secure device sync. Windows desktop + Android Full and Lite. Use audio you own or are authorized to retrieve, copy or share; remote media services can refuse access. Relay does not guarantee access to YouTube media.
 
@@ -9,6 +9,12 @@ Local-first personal music playback and secure device sync. Windows desktop + An
 - **Lite** (`com.relaymusic.player`) retains the old package ID and local library when the signing key matches. It uses native playback, offline audio, resumable background sync, QR pairing, search and online streaming via the PC, and headphone disconnection protection.
 - **Full** (`com.relaymusic.player.full`) installs alongside Lite with separate storage and settings. It adds a real session-based FFT spectrum, bass-transient pulses, embedded album artwork (fallback icon if absent), recent-query suggestions, favorites/recent saved tracks, adjustable volume gain up to 200% where supported, and Android picture-in-picture where supported. It does not run the desktop media extraction tools on the phone. The visualizer requires the Android audio permission, requested only when opened; it uses the player's session rather than recording the microphone. Both editions depend on the PC for search and new remote retrieval.
 
+## New in 5.1
+- Desktop Online button requests an authorized, progressive audio stream rather than requiring an offline copy. Auto-cache is optional. The original video link remains available if the media source rejects streaming.
+- Full Android Discover loads real related search results and supports online/offline actions, favorites and recent online tracks. Desktop For You retrieves a fresh related search, with refresh. Search recommendations are heuristic, not a platform recommendation API.
+- Android learns authenticated alternate private addresses from the PC and prefers the VPN address. Connection tests report actual routing errors. Opt-in automatic sharing keeps cached audio available while the host is running.
+- Both apps require a reachable PC for remote discovery, streaming and syncing. Offline playback stays local. A permitted private VPN (such as Tailscale) is required across networks; no promise of access through every VPN or network. Live remote transfer, Windows GUI and Android compilation/playback still require CI/device verification.
+
 ## Remote access
 
 Same Wi-Fi works directly. For different Wi-Fi networks or permitted mobile data, install Tailscale on your PC and phone and connect them to the same private tailnet. See [remote setup](docs/REMOTE-SYNC.md). Keep Relay running on the PC. Audio already saved to your phone works offline, without Tailscale or the PC. No router port forwarding, public tunnel, or public hosting is required.
@@ -18,7 +24,7 @@ Same Wi-Fi works directly. For different Wi-Fi networks or permitted mobile data
 - `desktop/Build-Windows.sh`: Linux/macOS shell, Go 1.23+, Python 3, builds Windows x64 EXE with GUI subsystem and correct icon resources.
 - `android/Build-APK.bat`: Windows, uses JDK 17, Android API 35, Gradle 8.9.
 - `.github/workflows/build.yml`: GitHub Actions builds the EXE and both debug APKs. Download the artifacts from the completed Actions run. These are unsigned Windows builds and debug-signed Android builds, not store-signed releases. Cloud debug signing keys may change between runs: use the same private signing key for upgrades or use your local compiler. Never commit the key.
-- Test status: 22 Python backend tests (19 existing + 3 remote discovery tests), Go tests, Java TLS pin/loopback range smoke test and Windows cross-compile passed locally. Android Gradle compilation, real Tailscale transfers, Android visualizer/PiP and Windows GUI runtime require device/CI testing.
+- Test status: 24 Python backend tests, Go tests, Java TLS pin/loopback range smoke test and Windows cross-compile passed locally. Android Gradle compilation, real Tailscale transfers, Android visualizer/PiP and Windows GUI runtime require device/CI testing.
 
 ## Repository layout
 

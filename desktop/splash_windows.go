@@ -118,7 +118,7 @@ func splashProc(h, m, w, l uintptr) uintptr {
 		}
 		textAt("Relay Music", 181, 46, 704, 119, 54, 700, rgb(242, 248, 250))
 		textAt("Your music. Anywhere.", 184, 120, 704, 154, 23, 400, rgb(156, 178, 184))
-		textAt("DESKTOP  /  5.0.0", 709, 44, 914, 75, 17, 600, rgb(139, 171, 169))
+		textAt("DESKTOP  /  5.1.0", 709, 44, 914, 75, 17, 600, rgb(139, 171, 169))
 		splashMu.Lock()
 		text, stage, elapsed := splashText, splashStage, time.Since(splashStarted)
 		splashMu.Unlock()

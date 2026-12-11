@@ -1,8 +1,8 @@
 # Remote sync (different Wi-Fi networks)
 
 1. Install Tailscale from https://tailscale.com/download on Windows and Android. Sign both into your private tailnet. This is an external VPN; Relay does not silently install it or create an account. A personal plan may be sufficient. No public port forwarding.
-2. Open Relay Desktop 5.0 and choose **Send to phone → Connect Wi-Fi / show QR**. The desktop checks the Tailscale client for a private 100.64.0.0/10 address. Select the QR labeled **Remote VPN** with the PC's actual Tailscale IP (compare it with the Tailscale client).
-3. Open either Android 5.0 edition, Connect → Scan QR. Scan the QR directly from your trusted PC. A new invite is needed for each edition/device. The app verifies the pinned certificate fingerprint and remembers the endpoint and authorization. Scanning a remote address instead of the LAN address lets you keep the same connection when switching networks.
+2. Open Relay Desktop 5.1 and choose **Send to phone → Connect Wi-Fi / show QR**. The desktop checks the Tailscale client for a private 100.64.0.0/10 address. Select the QR labeled **Remote VPN** with the PC's actual Tailscale IP (compare it with the Tailscale client).
+3. Open either Android 5.1 edition, Connect → Scan QR. Scan the QR directly from your trusted PC. A new invite is needed for each edition/device. The app verifies the pinned certificate fingerprint and remembers the endpoint and authorization. Scanning a remote address instead of the LAN address lets you keep the same connection when switching networks.
 4. Share saved audio on the desktop and press Sync on Android. The screen may be off. A foreground notification displays progress, and persistent partial files resume with HTTP Range and SHA-256 checks when the network returns. Retries back off up to 60 seconds, stop after two hours, and can be resumed manually. Shares and stale parts expire after 24 hours. The phone uses the normal Android network route, including VPN; transfers may consume cellular data.
 5. Keep the PC awake, Relay open, and Tailscale connected. Offline files already copied to Android need none of these.
 
@@ -13,3 +13,8 @@
 - If Windows cannot detect the Tailscale IP, make sure the client is running, signed in, and `tailscale ip -4` prints the PC's address. A different routed private VPN can work if it supplies a reachable private IPv4 address and allows TCP 8766. Relay does not automatically discover every VPN client.
 - No globally trusted certificate is installed: the Android client pins the PC's exact private certificate from the trusted QR. Re-pair if it changes. Do not accept unexpected certificates or share pairing QR codes publicly.
 - Android battery optimization may interrupt foreground transfers on older devices. Use Android's per-app battery setting if needed, and press Sync again to resume. Do not disable system security protections.
+
+## 5.1 connection check
+- After updating both apps, on Android select Connect → Test connection / update addresses while the original LAN address is reachable, or scan the Remote VPN QR once. The phone learns the host's advertised alternate addresses only through the pinned, authenticated connection.
+- Enable **Keep saved library ready to sync** on the desktop if you want Relay to prepare new cached tracks automatically. Only use it for audio you are authorized to copy. The desktop stays on and connected. Existing USB/Bluetooth transfer still works independently.
+- On Android switch to mobile data (or another permitted Wi-Fi), leave Tailscale active, and run Test connection. It should report the PC's VPN address and the number of shared tracks. Then press Sync. If the check fails, inspect the exact error before retrying. If Tailscale is not allowed on a network, Relay cannot establish the private connection.
