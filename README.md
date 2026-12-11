@@ -1,4 +1,4 @@
-# Relay Music 5.1
+# Relay Music — Desktop 5.1 / Android 5.2
 
 Local-first personal music playback and secure device sync. Windows desktop + Android Full and Lite. Use audio you own or are authorized to retrieve, copy or share; remote media services can refuse access. Relay does not guarantee access to YouTube media.
 
@@ -8,6 +8,13 @@ Local-first personal music playback and secure device sync. Windows desktop + An
 - **Android:** run `android/Build-APK.bat` on Windows, or use the GitHub Actions workflow in this repository. The script builds both editions with the existing shared compiler in `%LOCALAPPDATA%\RelayMusic\android-build`. Android 8+ is required; Android 15 target SDK.
 - **Lite** (`com.relaymusic.player`) retains the old package ID and local library when the signing key matches. It uses native playback, offline audio, resumable background sync, QR pairing, search and online streaming via the PC, and headphone disconnection protection.
 - **Full** (`com.relaymusic.player.full`) installs alongside Lite with separate storage and settings. It adds a real session-based FFT spectrum, bass-transient pulses, embedded album artwork (fallback icon if absent), recent-query suggestions, favorites/recent saved tracks, adjustable volume gain up to 200% where supported, and Android picture-in-picture where supported. It does not run the desktop media extraction tools on the phone. The visualizer requires the Android audio permission, requested only when opened; it uses the player's session rather than recording the microphone. Both editions depend on the PC for search and new remote retrieval.
+
+## New in Android 5.2 (Full redesign)
+- Native dark slate and mint interface with Discover, Library, Now Playing and Devices navigation.
+- Artwork-rich track cards, search and recommendation controls, saved/favorite/recent views, a dedicated full-page spectrum, and a persistent compact playback strip.
+- Embedded artwork when available; public YouTube thumbnails fetched over HTTPS as a fallback without sending Relay session credentials. Artwork may be unavailable offline.
+- Settings and import controls moved out of the main playback layout. Lite keeps the original UI. The existing Desktop 5.1 server and all network protocols are unchanged.
+- Both APK editions retain their package IDs. Use the same signing key to update an installed app. Source syntax has been checked; APK compilation and device rendering require verification.
 
 ## New in 5.1
 - Desktop Online button requests an authorized, progressive audio stream rather than requiring an offline copy. Auto-cache is optional. The original video link remains available if the media source rejects streaming.

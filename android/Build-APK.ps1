@@ -27,7 +27,7 @@ function Fetch-Zip([string]$url,[string]$name,[string]$destination) {
   Remove-Item $zip
 }
 try {
-  Write-Host 'Relay Music Android 5.1 | Full + Lite APK builder' -ForegroundColor Green
+  Write-Host 'Relay Music Android 5.2 | Full + Lite APK builder' -ForegroundColor Green
   Write-Host 'This builds a debug-signed APK locally. First setup needs internet, free disk space and Android SDK license acceptance.'
   $jdk=Find-Jdk
   if (!$jdk) {
@@ -62,7 +62,7 @@ try {
   foreach ($edition in @('lite','full')) {
     $apk=Join-Path $PSScriptRoot "app\build\outputs\apk\$edition\debug\app-$edition-debug.apk"
     if (!(Test-Path $apk)) { throw "Gradle did not produce $edition APK." }
-    $dest=Join-Path $PSScriptRoot "Relay-Music-Android-$edition-5.1.apk"; Copy-Item $apk $dest -Force
+    $dest=Join-Path $PSScriptRoot "Relay-Music-Android-$edition-5.2.apk"; Copy-Item $apk $dest -Force
     Write-Host "APK ready: $dest" -ForegroundColor Green
   }
   Start-Process explorer.exe -ArgumentList "`"$PSScriptRoot`""

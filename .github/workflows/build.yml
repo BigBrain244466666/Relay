@@ -55,11 +55,11 @@ jobs:
         run: gradle --no-daemon :app:assembleLiteDebug :app:assembleFullDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Relay-Android-Lite-5.1
+          name: Relay-Android-Lite-5.2
           path: android/app/build/outputs/apk/lite/debug/app-lite-debug.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Relay-Android-Full-5.1
+          name: Relay-Android-Full-5.2
           path: android/app/build/outputs/apk/full/debug/app-full-debug.apk
           if-no-files-found: error
