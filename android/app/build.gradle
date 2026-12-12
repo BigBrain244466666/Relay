@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.relaymusic.player'
     compileSdk 35
-    defaultConfig { applicationId 'com.relaymusic.player'; minSdk 26; targetSdk 35; versionCode 581; versionName '5.8.1' }
+    defaultConfig { applicationId 'com.relaymusic.player'; minSdk 26; targetSdk 35; versionCode 583; versionName '5.8.3' }
     buildFeatures { buildConfig true }
     packaging { jniLibs { useLegacyPackaging = true } }
     flavorDimensions 'edition'

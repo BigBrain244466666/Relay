@@ -1,4 +1,8 @@
-# Relay Music 5.8.1 — Faster Playback
+# Relay Music 5.8.3 — Seekable online audio and compact player
+
+**New in 5.8.3:** Desktop native online audio supports real byte-range seeking when the authorized source supports it. Manual downloads continue across song changes; optional extractor reporting failures no longer abort an otherwise valid download. The player hides secondary controls in narrow windows (all remain in Now Playing), and desktop/Android Full visualizers use separate adaptive bass and treble envelopes. Original fallback streams remain non-seekable; actual provider compatibility and physical device performance need testing.
+
+**New in 5.8.2:** On Windows, open Send to phone → Sync to phone. Set up USB or Bluetooth once via the expandable setup panel; choose the trusted PC on Android. USB requires File transfer mode and the Music / Relay Inbox folder granted once. Bluetooth uses authenticated, encrypted RFCOMM directly (no Windows send wizard). Keep Relay open on Android during transfer. A fresh inventory skips matching audio, and the PC waits for a verified import receipt. Native Bluetooth and MTP require physical device testing; legacy export is still under Advanced. No hosting or VPN is necessary for nearby sync.
 
 This update enables the media engine’s reusable extractor cache, streams compatible original WebM/Opus audio on desktop without transcoding, and combines duration filtering, metadata reporting and downloading in one engine process. MP3 conversion validates input and output once each. Android Full shares concurrent same-track resolutions and retains valid stream URLs for up to five minutes on the same network. Automatic captions wait for playback startup. Remote Android streaming retains MP3 compatibility. Cold provider response times, long downloads and source refusals are not guaranteed to improve.
 

@@ -54,3 +54,12 @@ button.repeat-active{color:var(--accent)!important;background:rgba(var(--song-rg
 @media(min-width:950px) and (min-aspect-ratio:4/3){.now-playing .visual-content{grid-template-rows:auto auto auto auto auto auto auto auto auto}.now-playing .visual-stage{grid-row:2/10}.now-playing .visual-content h2{margin-top:0}}
 
 .session-settings #sessionStatus{color:var(--accent)}
+
+/* 5.8.3: compact player retains transport and seek; advanced controls live in Now Playing. */
+.player{overflow:hidden;box-sizing:border-box}.player-top{grid-template-columns:minmax(0,1fr) auto auto;gap:clamp(6px,1vw,14px)}.now,.now-text,.transport,.player-extra{min-width:0}.now-text strong,.now-text span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.player-extra{gap:6px;flex-wrap:nowrap}.transport{gap:3px;flex-wrap:nowrap}.transport button{flex:none;padding:6px 8px}.player-extra button{white-space:nowrap;flex:none}.player-extra .subtle{min-width:0;width:auto}.player .progress{min-width:0}.player .progress span{flex:none}.player .progress input{width:0;flex:1;min-width:0}.player #visualOpen{font-size:12px;padding:8px}.player #saveNow{font-size:12px;padding:8px}.player .volume{flex:none}.player .speed-control{width:110px;min-width:100px}.player .speed-control small{display:none}
+@media(max-width:1200px){.player .speed-control{display:none}.player #favoriteNow{display:none}}
+@media(max-width:960px){.player .volume{display:none}.player #saveNow{display:none}}
+@media(max-width:760px){.player-top{grid-template-columns:minmax(0,1fr) auto;gap:5px}.player-extra{grid-column:auto;display:none}.player .now-cover{cursor:pointer}.player .transport button{padding:5px 7px}.player .transport .play{width:42px;height:42px}.player .transport #repeatOne{display:none}}
+@media(max-width:480px){.player-top{grid-template-columns:1fr;gap:5px}.player .transport{justify-content:center}.player .now{width:100%}.player .now-cover{width:36px;height:36px}.player .now-text strong{font-size:13px}.player .now-text span{font-size:11px}.player .progress{margin-top:5px}}
+
+.player .now-cover{cursor:pointer}.player .now-cover:focus-visible{outline:2px solid var(--accent);outline-offset:3px}

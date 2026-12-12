@@ -78,13 +78,16 @@ def read_usb_inventory():
     if os.name!='nt': return None
     with tempfile.TemporaryDirectory(prefix='Relay-receipt-') as tmp:
         env=os.environ.copy(); env['RELAY_RECEIPT_FOLDER']=tmp
-        script=r"""$ErrorActionPreference='Stop';$s=New-Object -ComObject Shell.Application;$hits=@();$stores=0;foreach($d in $s.NameSpace(17).Items()){if(!$d.IsFolder -or $d.IsFileSystem){continue};try{foreach($st in $d.GetFolder.Items()){if(!$st.IsFolder){continue};$music=$st.GetFolder.ParseName('Music');if(!$music){continue};$stores++;$inbox=$music.GetFolder.ParseName('Relay Inbox');if($inbox){$f=$inbox.GetFolder.ParseName('Relay-library.json');if($f){$hits+=@($f)}}}}catch{}};if($stores -ne 1 -or $hits.Count -ne 1){exit 0};$dst=$s.NameSpace($env:RELAY_RECEIPT_FOLDER);if(!$dst){exit 0};$dst.CopyHere($hits[0],20);$p=Join-Path $env:RELAY_RECEIPT_FOLDER 'Relay-library.json';for($i=0;$i -lt 30;$i++){Start-Sleep -Milliseconds 200;if(Test-Path -LiteralPath $p){try{$v=Get-Content -LiteralPath $p -Raw -Encoding UTF8|ConvertFrom-Json;if($v.format -eq 'relay-inventory-1'){exit 0}}catch{}}}"""
+        script=r"""$ErrorActionPreference='Stop';$s=New-Object -ComObject Shell.Application;$hits=@();$stores=0;foreach($d in $s.NameSpace(17).Items()){if(!$d.IsFolder -or $d.IsFileSystem){continue};try{foreach($st in $d.GetFolder.Items()){if(!$st.IsFolder){continue};$music=$st.GetFolder.ParseName('Music');if(!$music){continue};$stores++;$inbox=$music.GetFolder.ParseName('Relay Inbox');if($inbox){$f=$inbox.GetFolder.ParseName('Relay-library.json');if($f){$hits+=@(@{file=$f; target=[string]$st.Path})}}}}catch{}};if($stores -ne 1 -or $hits.Count -ne 1){exit 0};$dst=$s.NameSpace($env:RELAY_RECEIPT_FOLDER);if(!$dst){exit 0};$dst.CopyHere($hits[0].file,20);$p=Join-Path $env:RELAY_RECEIPT_FOLDER 'Relay-library.json';for($i=0;$i -lt 30;$i++){Start-Sleep -Milliseconds 200;if(Test-Path -LiteralPath $p){try{$v=Get-Content -LiteralPath $p -Raw -Encoding UTF8|ConvertFrom-Json;if($v.format -eq 'relay-inventory-1'){[Console]::WriteLine($hits[0].target);exit 0}}catch{}}}"""
         try:
-            subprocess.run([str(Path(os.environ['SystemRoot'])/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'),'-NoProfile','-STA','-NonInteractive','-Command',script],env=env,timeout=12,capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
+            result=subprocess.run([str(Path(os.environ['SystemRoot'])/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'),'-NoProfile','-STA','-NonInteractive','-Command',script],env=env,timeout=12,capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
             p=Path(tmp)/'Relay-library.json'
             if not p.is_file() or p.stat().st_size>2_000_000:return None
             data=json.loads(p.read_text(encoding='utf-8-sig'))
             if not isinstance(data,dict) or data.get('format')!='relay-inventory-1' or not isinstance(data.get('tracks'),list) or len(data['tracks'])>500:return None
+            target=result.stdout.decode('utf-8',errors='replace').strip()
+            if not target:return None
+            data['usbTarget']=target
             return data
         except (OSError,ValueError,subprocess.SubprocessError):return None
 
@@ -100,3 +103,15 @@ def launch_transfer(folder,mode):
         os.startfile(str(folder)); subprocess.Popen([str(Path(os.environ['SystemRoot'])/'System32'/'fsquirt.exe')])
     elif mode=='folder':os.startfile(str(folder))
     else:raise ValueError('Unknown transfer method.')
+
+
+def copy_usb(folder,target):
+    """Request MTP copying only to the storage discovered in the fresh receipt."""
+    if os.name!='nt':raise RuntimeError('USB sync is available on Windows only')
+    if not isinstance(target,str) or not target or len(target)>4096:raise ValueError('USB phone not ready; set up its receiving folder first')
+    env=os.environ.copy();env['RELAY_TRANSFER_FOLDER']=str(folder);env['RELAY_USB_TARGET']=target
+    script=r"""$ErrorActionPreference='Stop';$s=New-Object -ComObject Shell.Application;$src=$s.NameSpace($env:RELAY_TRANSFER_FOLDER);if(!$src){throw 'Missing bundle'};$hits=@();foreach($d in $s.NameSpace(17).Items()){if(!$d.IsFolder -or $d.IsFileSystem){continue};try{foreach($st in $d.GetFolder.Items()){if(!$st.IsFolder -or $st.Path -ne $env:RELAY_USB_TARGET){continue};$music=$st.GetFolder.ParseName('Music');if(!$music){continue};$inbox=$music.GetFolder.ParseName('Relay Inbox');if($inbox){$hits+=@($inbox.GetFolder)}}}catch{}};if($hits.Count -ne 1){throw 'USB phone disconnected or receiving folder unavailable'};$hits[0].CopyHere($src.Items(),20);Write-Output 'requested'"""
+    try:
+        r=subprocess.run([str(Path(os.environ['SystemRoot'])/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'),'-NoProfile','-STA','-NonInteractive','-Command',script],env=env,timeout=20,capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
+    except subprocess.TimeoutExpired:raise RuntimeError('Windows USB copy did not respond; unlock the phone and retry')
+    if r.returncode or b'requested' not in r.stdout:raise RuntimeError('USB receiving folder unavailable; unlock your phone and reconnect it in File transfer mode')
