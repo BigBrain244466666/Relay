@@ -28,14 +28,14 @@ def chunks(source_cmd, ffmpeg, *, timeout=45):
     def read_audio():
         try:
             while not done.is_set():
-                data=encoder.stdout.read1(8192)
+                data=encoder.stdout.read1(4096)
                 if not data: break
                 put(data)
         finally: put(None)
     try:
         source=subprocess.Popen(source_cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
-        # Run at twice real time to build a modest startup buffer; the bounded queue and socket backpressure limit memory.
-        encoder=subprocess.Popen([ffmpeg,'-nostdin','-hide_banner','-loglevel','error','-readrate','2','-i','pipe:0','-vn','-c:a','libmp3lame','-b:a','96k','-f','mp3','-write_xing','0','-flush_packets','1','pipe:1'],stdin=source.stdout,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+        # Smaller demux probe and faster bounded initial delivery; no full-file download.
+        encoder=subprocess.Popen([ffmpeg,'-nostdin','-hide_banner','-loglevel','error','-probesize','65536','-analyzeduration','500000','-i','pipe:0','-vn','-c:a','libmp3lame','-b:a','96k','-f','mp3','-write_xing','0','-flush_packets','1','pipe:1'],stdin=source.stdout,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
         source.stdout.close()
         readers=[]
         for p,label in ((source,"source"),(encoder,"encoder")):

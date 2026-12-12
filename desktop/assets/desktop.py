@@ -127,4 +127,4 @@ def ready():
 
 window.events.before_show += install_icon
 window.events.loaded += ready
-webview.start(gui='edgechromium', private_mode=False, storage_path=str(root/'desktop-profile'), debug=False)
+webview.start(gui='edgechromium' if os.name=='nt' else None, private_mode=False, storage_path=str(root/'desktop-profile'), debug=False)

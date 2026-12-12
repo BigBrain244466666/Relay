@@ -34,19 +34,19 @@ STREAM = threading.BoundedSemaphore(1)
 STREAM_TICKETS = {}
 TICKET_LOCK = threading.Lock()
 
-def stream_ticket(vid):
+def stream_ticket(vid,scope=None):
     with TICKET_LOCK:
         now=time.monotonic()
         for k,v in list(STREAM_TICKETS.items()):
             if v[1]<now: STREAM_TICKETS.pop(k,None)
         while len(STREAM_TICKETS)>=32: STREAM_TICKETS.pop(next(iter(STREAM_TICKETS)))
-        token=secrets.token_urlsafe(24); STREAM_TICKETS[token]=(vid,now+120)
+        token=secrets.token_urlsafe(24); STREAM_TICKETS[token]=(vid,now+120,scope)
         return token
 
-def valid_ticket(token,vid):
+def valid_ticket(token,vid,scope=None):
     with TICKET_LOCK:
         item=STREAM_TICKETS.get(token)
-        return bool(item and item[0]==vid and item[1]>=time.monotonic())
+        return bool(item and item[0]==vid and item[1]>=time.monotonic() and item[2]==scope)
 JOBS = {}
 JOB_LOCK = threading.Lock()
 JOB_ID = re.compile(r'^[a-f0-9]{32}$')
@@ -122,7 +122,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.3.0','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.5.0','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -421,17 +421,17 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.3.0','addresses':[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.5.0','addresses':[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream':
             vid=parse_qs(u.query).get('id',[''])[0]
             ticket=parse_qs(u.query).get('ticket',[''])[0]
-            authorized=self.headers.get('X-Relay-Authorized')=='true' or (not self.remote() and valid_ticket(ticket,vid))
+            authorized=self.headers.get('X-Relay-Authorized')=='true' or valid_ticket(ticket,vid,self.headers.get('Cookie') if self.remote() else None)
             if not VIDEO_ID.fullmatch(vid) or not authorized: return self.send_json(400,{'error':'Invalid stream or missing authorization confirmation.'})
             if self.headers.get('Range') not in (None,'bytes=0-'): return self.send_json(416,{'error':'Live streaming is not seekable. Save offline to seek.'})
             ffmpeg=providers.tool('ffmpeg')
             if not ffmpeg: return self.send_json(503,{'error':'FFmpeg unavailable'})
-            if not STREAM.acquire(False): return self.send_json(429,{'error':'Another online stream is active. Stop it first.'})
+            if not STREAM.acquire(timeout=2): return self.send_json(429,{'error':'Another online stream is active. Stop it first.'})
             started=False; iterator=None
             try:
                 # Same existing local engine; no alternate client or refusal bypass.
@@ -528,11 +528,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.remote() and not getattr(self.server,'secure',False): return self.send_json(403,{'error':'Encrypted pairing required'})
         if not self.device_auth(): return self.send_json(401,{'error':'Pair this device first.'})
         if self.path=='/api/stream-ticket':
-            if self.remote(): return self.send_json(403,{'error':'Desktop only'})
             try:
                 data=self.json_body(4096); vid=data.get('id','')
                 if not isinstance(vid,str) or not VIDEO_ID.fullmatch(vid) or data.get('authorized') is not True: raise ValueError()
-                return self.send_json(200,{'ticket':stream_ticket(vid)})
+                return self.send_json(200,{'ticket':stream_ticket(vid,self.headers.get('Cookie') if self.remote() else None)})
             except (ValueError,TypeError): return self.send_json(400,{'error':'Invalid video or missing authorization'})
         if self.path=='/api/transfer-export':
             if self.remote() or not SHARES: return self.send_json(403,{'error':'Host only'})
@@ -598,11 +597,14 @@ class Handler(BaseHTTPRequestHandler):
                     hint={'codec':str(info.get('acodec') or 'unknown'),'kbps':finite(info.get('abr')),'size':finite(info.get('filesize')) or finite(info.get('filesize_approx')),'duration':dur,'sampleRate':finite(info.get('asr')),'channels':finite(info.get('audio_channels')),'estimated':True}
                     if not hint['size'] and hint['kbps']: hint['size']=round(dur*hint['kbps']*125)
                     progress(job,'connecting',sourceAudio=hint)
-                    download_args=['--no-playlist','--retries','0','--fragment-retries','0','--abort-on-unavailable-fragments','--continue','-f','bestaudio','--max-filesize','750M','--fixup','never','-o',str(Path(d)/'source.%(ext)s'),'--',url]
+                    info_file=Path(d)/'resolved.json'
+                    info_file.write_text(json.dumps(info),encoding='utf-8')
+                    download_args=['--no-playlist','--retries','0','--fragment-retries','0','--concurrent-fragments','4','--abort-on-unavailable-fragments','--continue','-f','bestaudio','--max-filesize','750M','--fixup','never','-o',str(Path(d)/'source.%(ext)s')]
+                    resolved_args=download_args+['--load-info-json',str(info_file)]
                     # Only retry transient transport failures, never refusals or rate limits.
                     for attempt in range(2):
                         try:
-                            run_with_progress(download_args,job,1800)
+                            run_with_progress(resolved_args if attempt==0 else download_args+['--',url],job,1800)
                             break
                         except RuntimeError as e:
                             if attempt or diagnose(str(e))[0]!='transient': raise
@@ -649,7 +651,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.3.0: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.5.0: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'

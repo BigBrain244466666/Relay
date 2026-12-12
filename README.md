@@ -1,4 +1,16 @@
-# Relay Music 5.3 — Standalone Full + Repeat One
+# Relay Music 5.5 — Studio update
+
+**New:** duration-aware stream timelines, pitch-preserving rate control, adaptive loudness, room reverb, folder import, library grouping/sorting, named playlists, lyrics attachment, artwork-tinted UI and stronger bass-responsive lighting. Desktop Now Playing hides the duplicate bottom player. Android Full integrates its controls under the spectrum.
+
+- **Desktop:** open Offline, select Scan music folder to copy supported files into the managed library. Existing files are not removed by a folder scan; increase the storage budget first if needed. Edit a track with `•••` to set name, artist, album, date, folder and comma-separated playlist names. Select a group and play a track to queue that group. MP3 ID3v2.3/2.4 common tags, small artwork and embedded lyrics are imported when available. Same-name LRC files in a scanned folder are attached automatically. Now Playing → Lyrics also imports LRC/TXT; timestamped LRC displays the current line. No automatic online lyric/caption service is included.
+- **Android Full:** Library → Scan folder uses Android's folder picker to import audio without deleting originals. Embedded audio metadata is read by Android. Long-press a saved track to edit fields and playlist membership. Library → Organize selects a group/sort; play a track to queue the group. Playing → Effects controls normalization and reverb; audio-analysis permission is required for normalization and audio effects are device-dependent. Playing → Lyrics allows pasting your own lyrics. No automatic caption lookup or synchronized Android lyrics yet. Full retains optional PC sync.
+- **Audio:** pitch stays at 1× when playback speed changes; extreme speeds may produce artifacts. Desktop adaptive gain and convolution reverb apply to cached and Relay-hosted audio, not arbitrary cross-origin streams. Android effects are best-effort, not measured LUFS mastering. Known-length online tracks show progress even if seeking isn't supported; genuinely unknown duration remains elapsed-time only.
+- **Performance:** smaller streamed chunks, no artificial FFmpeg read-rate cap, parallel segmented downloads and reuse of extracted media info for local downloads. First playback and download times still depend on network, provider, source length and format; instant streaming and a ten-second maximum cannot be guaranteed.
+- **Publishing:** commit source in GitHub Desktop, tag `v5.5.0`, push origin. Automatic pre-release builds are retained. Apple support remains experimental; Android Lite does not get the Studio effects or library UI.
+
+---
+
+# Relay Music 5.4.0 — Playback speed and Apple preview
 
 Local-first personal music playback and secure device sync. Windows desktop + Android Full and Lite. Use audio you own or are authorized to retrieve, copy or share; remote media services can refuse access. Relay does not guarantee access to YouTube media.
 
@@ -9,12 +21,24 @@ Local-first personal music playback and secure device sync. Windows desktop + An
 - **Lite** (`com.relaymusic.player`) retains the old package ID and local library when the signing key matches. It uses native playback, offline audio, resumable background sync, QR pairing, search and online streaming via the PC, and headphone disconnection protection.
 - **Full** (`com.relaymusic.player.full`) installs alongside Lite with separate storage and settings. It adds a real session-based FFT spectrum, bass-transient pulses, embedded album artwork (fallback icon if absent), recent-query suggestions, favorites/recent saved tracks, adjustable volume gain up to 200% where supported, and Android picture-in-picture where supported. Full includes a local yt-dlp engine for independent YouTube search, compatible audio-only streaming and authorized offline saves. The visualizer requires the Android audio permission, requested only when opened; it uses the player's session rather than recording the microphone. Only Lite requires a PC for remote discovery and retrieval; Full uses the phone internet connection. PC sync remains optional for Full.
 
+## New in 5.4.0
+
+- Desktop and Android Full have a persistent 0.5×–2× pitch-preserving speed slider.
+- Lower FFmpeg demux probe budget and faster initial progressive stream delivery; provider extraction and device buffering still take time.
+- Experimental macOS .app bundle and private iPhone/iPad home-screen web app: see [Apple setup](docs/APPLE.md). macOS requires Homebrew dependencies; iOS needs a host for YouTube media.
+- Automatic releases include the macOS ZIP. No signed IPA or notarized Mac binary is provided. A separate standalone iOS web bundle supports Openverse, direct audio and imports without a PC.
+
+- Full initializes the local engine off the UI thread and resolves online playback independently of recommendations/search. Stale queued search or playback requests are skipped. Updates remain exclusive.
+- Recently resolved authorized audio URLs are kept only in RAM, for at most two minutes and only on the same active network. Failed direct streams invalidate their URL; repeat obtains a fresh URL. No audio is downloaded in advance or stored permanently by online play.
+- Desktop and PC-assisted Lite use a smaller initial FFmpeg probe budget. Source extraction and network buffering still take time; startup latency has not been measured on a real phone or internet source.
+- Tag `v5.4.0` to trigger the existing automatic release workflow.
+
 ## New in 5.3
 - Full uses an embedded `youtubedl-android` 0.18.1 engine (Python, yt-dlp and QuickJS), available only in the Full build. Search, related discovery, compatible HTTPS audio-only streaming and authorized offline saving run locally, without a PC or VPN. No service account or custom API key is required by Relay.
 - Source restrictions, expired stream URLs and device decoding support can prevent playback. The Full Settings menu provides an explicit media-engine update to the upstream stable release; open the original video if access is refused. No login bypass or restriction circumvention is implemented.
 - Full keeps original audio in compatible formats rather than including a separate FFmpeg runtime. Desktop-only tools such as Cobalt conversion, Openverse search and Windows desktop integration remain separate; this is not exact feature parity.
 - Repeat one is persistent in Windows, Full and Lite, including the desktop mini-player and visualizer. Remote streams are reopened and Full obtains a new stream URL at the end of a track. A failed stream stops rather than endlessly retrying.
-- Push a `v5.3.0` Git tag to build and publish a prerelease with all three binaries and SHA256SUMS.txt. Normal source commits build without publishing. Full is substantially larger than Lite; check corresponding-source and native dependency licensing before public distribution.
+- Push a `v5.4.0` Git tag to build and publish a prerelease with Windows, both Android APKs, macOS and iOS web assets, plus SHA256SUMS.txt. Normal source commits build without publishing. Full is substantially larger than Lite; check corresponding-source and native dependency licensing before public distribution.
 
 ## New in Android 5.2 (Full redesign)
 - Native dark slate and mint interface with Discover, Library, Now Playing and Devices navigation.

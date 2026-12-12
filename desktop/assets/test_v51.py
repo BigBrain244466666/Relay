@@ -26,7 +26,8 @@ class NewFeatures(unittest.TestCase):
     def test_stream_grant_and_http_body(self):
         vid='abcdefghijk';payload={'id':vid,'authorized':True}
         self.assertEqual(self.req(self.local,'/api/stream-ticket',{'id':vid})[0],400)
-        self.assertEqual(self.req(self.remote,'/api/stream-ticket',payload,{'Cookie':self.cookie})[0],403)
+        self.assertEqual(self.req(self.remote,'/api/stream-ticket',payload)[0],401)
+        rs,rr=self.req(self.remote,'/api/stream-ticket',payload,{'Cookie':self.cookie});self.assertEqual(rs,200);remote_ticket=json.loads(rr)['ticket']
         status,raw=self.req(self.local,'/api/stream-ticket',payload);self.assertEqual(status,200);ticket=json.loads(raw)['ticket']
         url='/api/stream?id='+vid+'&ticket='+ticket
         self.assertEqual(self.req(self.local,'/api/stream?id='+vid)[0],400)
@@ -37,4 +38,6 @@ class NewFeatures(unittest.TestCase):
             def gen(*a,**k):yield b'123';yield b'456'
             with patch.object(server.streaming,'chunks',side_effect=gen):
                 self.assertEqual(self.req(self.local,url,headers={'Range':'bytes=0-'}),(200,b'123456'))
+                self.assertEqual(self.req(self.remote,'/api/stream?id='+vid+'&ticket='+remote_ticket,headers={'Cookie':self.cookie}),(200,b'123456'))
+                self.assertEqual(self.req(self.local,'/api/stream?id='+vid+'&ticket='+remote_ticket)[0],400)
                 self.assertEqual(self.req(self.remote,'/api/stream?id='+vid,headers={'Cookie':self.cookie,'X-Relay-Authorized':'true'}),(200,b'123456'))
