@@ -1,3 +1,7 @@
+# Relay 5.9.1 — Long-track seeking and Android audio analysis repair
+
+Both Android editions now use 64-bit timeline arithmetic before division, preventing the signed integer overflow that made seeks beyond about 35:47 jump to zero or the wrong position. Existing full-length local and downloaded files require no re-download. Actual player position is used while the interface is active; a pending seek retains its requested position until completion or timeout. Older truly incomplete files still need repair. Full uses real waveform FFT as a fallback if native session FFT is empty, frequency bands based on sample rate, and recurring capture recovery with capped backoff. The visualizer displays capture/permission status rather than faking movement. Embedded video still uses the official YouTube player without Relay audio effects. Android hardware playback and Gradle compilation require device/CI validation. No library migration or change in app IDs. Tag `v5.9.1` to publish. Preserve the existing signing key and library data.
+
 # Relay Android 5.9.0
 
 Same Android features as 5.8.9, version bumped to match desktop. The local builder produces 5.9.0 Full and Lite APKs.

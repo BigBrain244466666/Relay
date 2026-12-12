@@ -77,6 +77,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/relay-java-tests"
           javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/CaptureRecovery.java tests/CaptureRecoveryTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.CaptureRecoveryTest
+      - name: Test long-track timeline and waveform FFT
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/relay-java-tests"
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/TimelineMath.java app/src/main/java/com/relaymusic/player/SpectrumSignal.java tests/TimelineMathTest.java tests/SpectrumSignalTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.TimelineMathTest
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.SpectrumSignalTest
       - name: Test download progress
         working-directory: android
         run: |
