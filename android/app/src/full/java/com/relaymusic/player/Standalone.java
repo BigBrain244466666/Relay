@@ -10,6 +10,8 @@ import java.util.*;
 final class Standalone {
  // Independent extraction processes; exclusive lock only for engine updates.
  private static final java.util.concurrent.locks.ReadWriteLock ENGINE=new java.util.concurrent.locks.ReentrantReadWriteLock(true);
+ private static final java.util.concurrent.atomic.AtomicInteger ACTIVE_MEDIA=new java.util.concurrent.atomic.AtomicInteger();
+ static boolean transferBusy(){return ACTIVE_MEDIA.get()>0;}
  private static final Object[] RESOLVE_LOCKS=new Object[16];
  static {for(int i=0;i<RESOLVE_LOCKS.length;i++)RESOLVE_LOCKS[i]=new Object();}
  private static final Map<String,Entry> CACHE=new LinkedHashMap<>(16,.75f,true);
@@ -20,28 +22,46 @@ final class Standalone {
  private static JSONObject cached(Context c,String id)throws Exception{synchronized(CACHE){Entry e=CACHE.get(id);if(e==null)return null;if(e.until<=android.os.SystemClock.elapsedRealtime()||e.network==null||!e.network.equals(network(c))){CACHE.remove(id);return null;}return new JSONObject(e.json);}}
  private static void remember(Context c,String id,JSONObject media,android.net.Network before){if(before==null||!before.equals(network(c)))return;long ttl=300000;String query=android.net.Uri.parse(media.optString("url")).getQueryParameter("expire");if(query!=null)try{ttl=Math.min(ttl,Long.parseLong(query)*1000L-System.currentTimeMillis()-60000);}catch(NumberFormatException ignored){}if(ttl<=0)return;synchronized(CACHE){CACHE.put(id,new Entry(android.os.SystemClock.elapsedRealtime()+ttl,before,media.toString()));while(CACHE.size()>12)CACHE.remove(CACHE.keySet().iterator().next());}}
 
- private static YoutubeDLRequest request(String target){return new YoutubeDLRequest(target).addOption("--ignore-config").addOption("--socket-timeout",15).addOption("--retries",1).addOption("--extractor-retries",1).addOption("--no-warnings");}
+ private static YoutubeDLRequest request(Context c,String target){return new YoutubeDLRequest(target).addOption("--cache-dir",new java.io.File(c.getCacheDir(),"extractor-cache").getAbsolutePath()).addOption("--ignore-config").addOption("--socket-timeout",15).addOption("--retries",1).addOption("--extractor-retries",1).addOption("--no-warnings");}
  private static JSONObject execute(Context c,YoutubeDLRequest r)throws Exception{ENGINE.readLock().lockInterruptibly();try{YoutubeDL engine=YoutubeDL.getInstance();engine.init(c.getApplicationContext());String result=engine.execute(r,UUID.randomUUID().toString()).getOut();return new JSONObject(result.trim());}finally{ENGINE.readLock().unlock();}}
  static JSONArray search(Context c,String q)throws Exception{
   if(q==null||q.trim().isEmpty()||q.length()>200)throw new IOException("Enter a search of 1–200 characters");
-  JSONObject response=execute(c,request("ytsearch20:"+q).addOption("--flat-playlist").addOption("--dump-single-json").addOption("--skip-download"));
+  JSONObject response=execute(c,request(c,"ytsearch20:"+q).addOption("--flat-playlist").addOption("--dump-single-json").addOption("--skip-download"));
   JSONArray entries=response.optJSONArray("entries"),out=new JSONArray();Set<String> seen=new HashSet<>();if(entries==null)return out;
   for(int i=0;i<entries.length();i++){JSONObject e=entries.optJSONObject(i);if(e==null)continue;String id=e.optString("id");if(!id.matches("[A-Za-z0-9_-]{11}")||!seen.add(id))continue;out.put(new JSONObject().put("id",id).put("youtubeId",id).put("title",e.optString("title","Untitled")).put("artist",e.optString("uploader",e.optString("channel","YouTube"))).put("duration",e.optDouble("duration",0)));}return out;
  }
  static JSONObject resolve(Context c,String id)throws Exception{
   if(!id.matches("[A-Za-z0-9_-]{11}"))throw new IOException("Invalid video ID");
   synchronized(RESOLVE_LOCKS[Math.floorMod(id.hashCode(),RESOLVE_LOCKS.length)]){
-  JSONObject prior=cached(c,id);if(prior!=null)return prior;android.net.Network before=network(c);
-  JSONObject e=execute(c,request("https://www.youtube.com/watch?v="+id).addOption("--no-playlist").addOption("--skip-download").addOption("--dump-single-json").addOption("-f","bestaudio[ext=m4a][protocol=https]/bestaudio[ext=webm][protocol=https]/bestaudio[protocol=https]"));
+  JSONObject prior=cached(c,id);if(prior!=null)return prior;ACTIVE_MEDIA.incrementAndGet();try{android.net.Network before=network(c);
+  JSONObject e=execute(c,request(c,"https://www.youtube.com/watch?v="+id).addOption("--no-playlist").addOption("--skip-download").addOption("--dump-single-json").addOption("-f","bestaudio[ext=m4a][protocol=https]/bestaudio[ext=webm][protocol=https]/bestaudio[protocol=https]"));
   String url=e.optString("url");URI u=new URI(url);if(!"https".equalsIgnoreCase(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null||!"none".equals(e.optString("vcodec")))throw new IOException("No compatible HTTPS audio-only stream available. Try another track or open YouTube.");
   JSONObject h=e.optJSONObject("http_headers"),safe=new JSONObject();if(h!=null){Iterator<String> it=h.keys();while(it.hasNext()){String k=it.next(),v=h.optString(k);if(Arrays.asList("user-agent","accept","accept-language","referer","origin").contains(k.toLowerCase(Locale.ROOT))&&!v.contains("\r")&&!v.contains("\n"))safe.put(k,v);}}
   JSONObject media=new JSONObject().put("url",url).put("headers",safe).put("duration",e.optDouble("duration",0)).put("size",e.optLong("filesize",e.optLong("filesize_approx",-1))).put("codec",e.optString("acodec")).put("kbps",e.optDouble("abr",0));remember(c,id,media,before);return media;
+  }finally{ACTIVE_MEDIA.decrementAndGet();}
   }
+ }
+ interface DownloadProgress {void update(float percent,long eta,String line);}
+ static JSONObject download(Context c,String id,java.io.File folder,long limit,DownloadProgress progress)throws Exception{
+  if(!id.matches("[A-Za-z0-9_-]{11}")||limit<=0)throw new IOException("Invalid download or insufficient storage");
+  // The downloader handles provider-specific chunking, retries and complete files, unlike a single raw GET.
+  ACTIVE_MEDIA.incrementAndGet();try{ENGINE.readLock().lockInterruptibly();try{
+   YoutubeDL engine=YoutubeDL.getInstance();engine.init(c.getApplicationContext());
+   YoutubeDLRequest req=request(c,"https://www.youtube.com/watch?v="+id).addOption("--no-playlist").addOption("--abort-on-unavailable-fragments").addOption("--retries",3).addOption("--fragment-retries",3).addOption("--buffer-size","64K").addOption("--concurrent-fragments",6).addOption("--max-filesize",Long.toString(limit)).addOption("--write-info-json").addOption("--no-simulate").addOption("--no-mtime").addOption("-f","bestaudio[ext=m4a][protocol=https]/bestaudio[ext=webm][protocol=https]/bestaudio[protocol=https]").addOption("-o",new java.io.File(folder,"track.%(ext)s").getAbsolutePath());
+   final DownloadStatus meter=new DownloadStatus();
+   engine.execute(req,UUID.randomUUID().toString(),(percent,eta,line)->{if(progress!=null&&meter.shouldReport(android.os.SystemClock.elapsedRealtime(),percent))progress.update(percent,eta,line);return kotlin.Unit.INSTANCE;});
+   java.io.File info=new java.io.File(folder,"track.info.json");if(!info.isFile()||info.length()>20_000_000L)throw new IOException("Download metadata missing or invalid");
+   JSONObject meta=new JSONObject(new String(java.nio.file.Files.readAllBytes(info.toPath()),java.nio.charset.StandardCharsets.UTF_8));
+   java.io.File[] files=folder.listFiles((dir,name)->name.matches("track\\.(m4a|webm|mp3|ogg|opus|aac|mp4|flac|wav|mka)"));
+   if(files==null||files.length!=1)throw new IOException("No completed audio file. The track may exceed your storage limit or the transfer was interrupted.");
+   OfflineValidation.size(meta.optLong("filesize",-1),files[0].length(),limit);
+   return new JSONObject().put("file",files[0].getAbsolutePath()).put("duration",meta.optDouble("duration",0)).put("codec",meta.optString("acodec")).put("kbps",meta.optDouble("abr",0));
+  }finally{ENGINE.readLock().unlock();}}finally{ACTIVE_MEDIA.decrementAndGet();}
  }
  static String captions(Context c,String id)throws Exception{
   if(!id.matches("[A-Za-z0-9_-]{11}"))throw new IOException("Invalid video ID");
   java.io.File folder=new java.io.File(c.getCacheDir(),"captions-"+UUID.randomUUID());if(!folder.mkdir())throw new IOException("Cannot create caption cache");
-  ENGINE.readLock().lockInterruptibly();try{YoutubeDL engine=YoutubeDL.getInstance();engine.init(c.getApplicationContext());engine.execute(request("https://www.youtube.com/watch?v="+id).addOption("--no-playlist").addOption("--skip-download").addOption("--write-subs").addOption("--write-auto-subs").addOption("--sub-langs","en").addOption("--sub-format","vtt").addOption("-o",new java.io.File(folder,"caption.%(ext)s").getAbsolutePath()),UUID.randomUUID().toString());java.io.File[] files=folder.listFiles((dir,name)->name.endsWith(".vtt"));if(files==null||files.length==0)throw new IOException("No English captions available. Paste your own lyrics instead.");if(files[0].length()>1000000)throw new IOException("Caption file too large");String raw=new String(java.nio.file.Files.readAllBytes(files[0].toPath()),java.nio.charset.StandardCharsets.UTF_8);return CaptionText.toLrc(raw);
+  ENGINE.readLock().lockInterruptibly();try{YoutubeDL engine=YoutubeDL.getInstance();engine.init(c.getApplicationContext());engine.execute(request(c,"https://www.youtube.com/watch?v="+id).addOption("--no-playlist").addOption("--skip-download").addOption("--write-subs").addOption("--write-auto-subs").addOption("--sub-langs","en").addOption("--sub-format","vtt").addOption("-o",new java.io.File(folder,"caption.%(ext)s").getAbsolutePath()),UUID.randomUUID().toString());java.io.File[] files=folder.listFiles((dir,name)->name.endsWith(".vtt"));if(files==null||files.length==0)throw new IOException("No English captions available. Paste your own lyrics instead.");if(files[0].length()>1000000)throw new IOException("Caption file too large");String raw=new String(java.nio.file.Files.readAllBytes(files[0].toPath()),java.nio.charset.StandardCharsets.UTF_8);return CaptionText.toLrc(raw);
   }finally{ENGINE.readLock().unlock();java.io.File[] files=folder.listFiles();if(files!=null)for(java.io.File f:files)f.delete();folder.delete();}
  }
  static String update(Context c)throws Exception{ENGINE.writeLock().lockInterruptibly();try{YoutubeDL e=YoutubeDL.getInstance();e.init(c.getApplicationContext());synchronized(CACHE){CACHE.clear();}e.updateYoutubeDL(c.getApplicationContext(),YoutubeDL.UpdateChannel._STABLE);return "Media engine updated • "+e.versionName(c);}finally{ENGINE.writeLock().unlock();}}

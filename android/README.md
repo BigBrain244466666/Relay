@@ -1,5 +1,15 @@
-# Relay Android 5.8.4
+# Relay 5.8.9 — Embedded video and Android download tuning
 
-Run `Build-APK.bat` on Windows to create `Relay-Music-Android-lite-5.8.4.apk` and `Relay-Music-Android-full-5.8.4.apk`, or use GitHub Actions. Full bundles the on-device yt-dlp wrapper and uses normal internet connectivity for search, discovery, compatible audio streams and authorized offline saves. It does not require a PC; pairing is optional. Settings → Update media engine installs the upstream stable engine update. Lite stays PC-assisted and does not bundle the native engine. Both editions support persistent Repeat 1. Existing app IDs are retained. Use matching signing keys to upgrade. Full is larger and native-library compatibility varies by device. Real Android compilation and device playback are not verified locally.
+Full search results now offer **Audio** (standalone audio streaming for authorized sources) and **Video** (plays the official YouTube embedded player inside Relay Full, without Relay extraction or saving). YouTube playback uses Android WebView and the official embed with the app identity Referer header. Leaving the video screen stops playback. Autoplay may require a tap; videos with embedding disabled may not play. Relay audio effects and background playback are unavailable in Video mode. Lite retains its original external YouTube option. Android downloads now use a persistent extractor cache, larger initial HTTP buffer, up to six concurrent fragments where the protocol supports them, and throttled progress reporting with the actual engine transfer rate when available. Artwork remains automatically cached in the background. Caption jobs defer while media is resolving or downloading. Paired Full users can optionally download through their reachable PC. Full audio validation and offline metadata are retained. No live network speed benchmark or Android build was performed locally. Desktop unchanged. Tag `v5.8.9`.
+
+# Relay Android 5.8.9
+
+Run `Build-APK.bat` on Windows to create `Relay-Music-Android-lite-5.8.9.apk` and `Relay-Music-Android-full-5.8.9.apk`, or use GitHub Actions. Full bundles the on-device yt-dlp wrapper and uses normal internet connectivity for search, discovery, compatible audio streams and authorized offline saves. It does not require a PC; pairing is optional. Settings → Update media engine installs the upstream stable engine update. Lite stays PC-assisted and does not bundle the native engine. Both editions support persistent Repeat 1. Existing app IDs are retained. Use matching signing keys to upgrade. Full is larger and native-library compatibility varies by device. Real Android compilation and device playback are not verified locally.
 
 Universal Sync: Receive files → Choose receiving folder (once), select Music / Relay Inbox. Then USB • receive from inbox watches for bundles for three minutes while the app is open. Export phone inventory allows Bluetooth or manual receipt exchange. Wi-Fi Direct is experimental.
+
+5.8.5: Full uses the complete-file media downloader and caches saved artwork on disk. Use the saved track actions to repair truncated older files while online. Both editions reject incomplete source durations before committing.
+
+5.8.6: Full shares audio capture and retries failed visualizer attachments when playback starts or changes.
+
+5.8.7: Offline artwork and color persistence, background caption cache, local-file favorites and groups, local search and LRC import. Online discovery and streaming require internet.

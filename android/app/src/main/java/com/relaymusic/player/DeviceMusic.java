@@ -7,6 +7,7 @@ import org.json.JSONObject;
 import java.util.*;
 final class DeviceMusic {
     private static volatile Map<String,JSONObject> rows=Collections.emptyMap();
+    static void clear(){rows=Collections.emptyMap();}
     static boolean isDevice(String id){return id!=null&&id.startsWith("device-");}
     static JSONObject get(String id){JSONObject r=rows.get(id);return r==null?new JSONObject():r;}
     static ArrayList<JSONObject> list(){return new ArrayList<>(rows.values());}

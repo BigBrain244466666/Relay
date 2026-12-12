@@ -1,3 +1,23 @@
+# Relay 5.8.9 — Embedded video and Android download tuning
+
+Full search results now offer **Audio** (standalone audio streaming for authorized sources) and **Video** (plays the official YouTube embedded player inside Relay Full, without Relay extraction or saving). YouTube playback uses Android WebView and the official embed with the app identity Referer header. Leaving the video screen stops playback. Autoplay may require a tap; videos with embedding disabled may not play. Relay audio effects and background playback are unavailable in Video mode. Lite retains its original external YouTube option. Android downloads now use a persistent extractor cache, larger initial HTTP buffer, up to six concurrent fragments where the protocol supports them, and throttled progress reporting with the actual engine transfer rate when available. Artwork remains automatically cached in the background. Caption jobs defer while media is resolving or downloading. Paired Full users can optionally download through their reachable PC. Full audio validation and offline metadata are retained. No live network speed benchmark or Android build was performed locally. Desktop unchanged. Tag `v5.8.9`.
+
+# Relay Music 5.8.7 — Offline library parity
+
+Android Full keeps downloaded and local artwork and palettes, caches available captions in the background, and supports persistent local-track favorites, history, folders, playlists and metadata edits. MediaStore is refreshed on resume with audio permission. Offline search uses saved and local tracks. Internet-only discovery, streaming and downloads still require connectivity. Local files are not copied or modified. Android compilation and physical-device tests remain required. Desktop unchanged.
+
+# Relay Music 5.8.6 — Android visualizer recovery
+
+Android Full now shares a single session-bound audio capture effect between the spectrum and volume stabilization. Capture waits until playback starts, retries initialization and read failures, and makes bounded recovery attempts if FFT frames remain silent. New player generations reset the frequency envelope, including repeat playback. No application restart should be needed. Actual device audio-effect support and behavior still require testing. Desktop behavior and Lite playback are unchanged; release tag `v5.8.6`.
+
+# Relay Music 5.8.5 — Android offline repair
+
+Android Full saves a complete audio-only download using the built-in media downloader rather than copying a single resolved stream response. The library validates exact byte counts when known, the expected source duration and a readable audio sample near the end of a YouTube track before replacing an existing file. Shared validation also applies to Lite. In Android Full, open a saved YouTube track’s **Add to… / track actions → Repair / download complete song** after stopping that track, while online. Old incomplete files cannot be repaired without retrieving the missing audio. The old copy is retained unless a valid replacement is committed.
+
+Full stores artwork in private persistent storage for saved tracks (64 MB cap, separate from audio storage), promotes previously fetched covers, and retries missing covers while online. Offline playback reads the cached artwork first; tracks without artwork have a stable color palette. Existing tracks need an online opportunity to retrieve missing covers. A clean offline launch opens the saved library. Android Lite stays lightweight; it shares audio validation but not the artwork UI or standalone downloader.
+
+No explicit 30-minute playback cap was found. Complete-file validation mitigates truncated downloads, not all possible device-specific battery/audio focus or decoder issues. Actual Android build and long offline playback require device verification. Desktop 5.8.4 playback behavior is retained. Tag `v5.8.5` to publish the automatic release.
+
 # Relay Music 5.8.4 — Online playback compatibility hotfix
 
 Native seekable streaming is still preferred; browser playback failures trigger one automatic retry with a separate MP3 stream URL. Source authorization, rate-limit and authentication errors are reported rather than automatically retried. MP3 fallback streams do not support arbitrary seeking.

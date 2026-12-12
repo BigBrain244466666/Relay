@@ -64,6 +64,30 @@ jobs:
         run: |
           sdkmanager --version
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Test offline completeness checks
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/relay-java-tests"
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/OfflineValidation.java tests/OfflineValidationTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.OfflineValidationTest
+      - name: Test visualizer recovery
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/relay-java-tests"
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/CaptureRecovery.java tests/CaptureRecoveryTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.CaptureRecoveryTest
+      - name: Test download progress
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/relay-java-tests"
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/DownloadStatus.java tests/DownloadStatusTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.DownloadStatusTest
+      - name: Test embedded video URL and app identity
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/relay-java-tests"
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/YouTubeEmbed.java tests/YouTubeEmbedTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.YouTubeEmbedTest
       - name: Build both editions
         working-directory: android
         run: gradle --no-daemon :app:assembleLiteDebug :app:assembleFullDebug
