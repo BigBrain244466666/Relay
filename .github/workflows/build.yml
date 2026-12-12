@@ -29,6 +29,7 @@ jobs:
         working-directory: desktop
         run: |
           GO111MODULE=off go test ./...
+          node test-online-fallback.cjs
           (cd assets && python3 -m unittest discover -p 'test_*.py' -q)
           bash Build-Windows.sh "$GITHUB_WORKSPACE/Relay-Desktop.exe"
       - uses: actions/upload-artifact@v4

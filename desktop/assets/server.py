@@ -37,6 +37,7 @@ SEARCH = threading.BoundedSemaphore(2)
 CAPTIONS = threading.BoundedSemaphore(1)
 STREAM = threading.BoundedSemaphore(2)
 STREAM_TICKETS = {}
+STREAM_ERRORS = {}
 TICKET_LOCK = threading.Lock()
 
 def stream_ticket(vid,scope=None):
@@ -45,6 +46,8 @@ def stream_ticket(vid,scope=None):
         for k,v in list(STREAM_TICKETS.items()):
             if v[1]<now: STREAM_TICKETS.pop(k,None)
         while len(STREAM_TICKETS)>=32: STREAM_TICKETS.pop(next(iter(STREAM_TICKETS)))
+        for key in list(STREAM_ERRORS):
+            if key[0] not in STREAM_TICKETS: STREAM_ERRORS.pop(key,None)
         token=secrets.token_urlsafe(24); STREAM_TICKETS[token]=(vid,now+(21600 if scope is None else 120),scope)
         return token
 
@@ -52,6 +55,13 @@ def valid_ticket(token,vid,scope=None):
     with TICKET_LOCK:
         item=STREAM_TICKETS.get(token)
         return bool(item and item[0]==vid and item[1]>=time.monotonic() and item[2]==scope)
+def stream_error(ticket,vid,scope,mode,code,message):
+    # Only ticket holders can see redacted diagnostics; bound memory by active tickets.
+    with TICKET_LOCK:
+        item=STREAM_TICKETS.get(ticket)
+        if item and item[0]==vid and item[1]>=time.monotonic() and item[2]==scope:
+            STREAM_ERRORS[(ticket,mode)]={'code':code,'error':re.sub(r'https?://[^\s]+','[URL redacted]',message)[:350]}
+
 JOBS = {}
 JOB_LOCK = threading.Lock()
 JOB_ID = re.compile(r'^[a-f0-9]{32}$')
@@ -128,7 +138,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.8.3','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.8.4','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -458,15 +468,21 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.8.3','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.8.4','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
+        if u.path=='/api/stream-status':
+            query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
+            if mode not in ('webm','m4a','mp3') or not valid_ticket(ticket,vid,self.headers.get('Cookie') if self.remote() else None):return self.send_json(403,{'error':'Invalid stream ticket'})
+            with TICKET_LOCK: detail=dict(STREAM_ERRORS.get((ticket,mode),{}))
+            return self.send_json(200,detail)
         if u.path=='/api/stream':
             vid=parse_qs(u.query).get('id',[''])[0]
             ticket=parse_qs(u.query).get('ticket',[''])[0]
             authorized=self.headers.get('X-Relay-Authorized')=='true' or valid_ticket(ticket,vid,self.headers.get('Cookie') if self.remote() else None)
             if not VIDEO_ID.fullmatch(vid) or not authorized: return self.send_json(400,{'error':'Invalid stream or missing authorization confirmation.'})
             # Local native browser playback can seek using real upstream byte ranges.
-            query=parse_qs(u.query); byte_range=self.headers.get('Range')
+            query=parse_qs(u.query); byte_range=self.headers.get('Range'); scope=self.headers.get('Cookie') if self.remote() else None
+            mode=query.get('seekable',['mp3'])[0] if not self.remote() else 'mp3'
             if not self.remote() and query.get('seekable',[''])[0] in ('webm','m4a'):
                 if byte_range and not media_proxy.RANGE.fullmatch(byte_range):return self.send_json(416,{'error':'Invalid byte range'})
                 conn=None; started=False
@@ -497,13 +513,18 @@ class Handler(BaseHTTPRequestHandler):
                     if started:return
                     # Compatibility fallback only, never retry upstream access refusals via another route.
                     if not isinstance(e,media_proxy.Unsupported) and 'requested format is not available' not in str(e).lower():
-                        code,msg=diagnose(str(e));return self.send_json(502,{'error':re.sub(r'https?://[^\s]+','[URL redacted]',msg)[:350],'code':code})
-                    if byte_range not in (None,'bytes=0-'):return self.send_json(416,{'error':'Source does not support seeking'})
+                        code,msg=diagnose(str(e));stream_error(ticket,vid,scope,mode,code,msg);return self.send_json(502,{'error':re.sub(r'https?://[^\s]+','[URL redacted]',msg)[:350],'code':code})
+                    # Do not change the representation under a seekable URL: the browser may
+                    # already have native bytes cached. The client retries a separate MP3 URL.
+                    stream_error(ticket,vid,scope,mode,'unsupported','Native audio is not seekable or compatible.')
+                    return self.send_json(415,{'error':'Native audio unavailable; use the compatibility stream.'})
                 finally:
                     if conn is not None:conn.close()
             if byte_range not in (None,'bytes=0-'): return self.send_json(416,{'error':'This stream is not seekable. Save offline to seek.'})
             ffmpeg=providers.tool('ffmpeg')
-            if not ffmpeg: return self.send_json(503,{'error':'FFmpeg unavailable'})
+            if not ffmpeg:
+                stream_error(ticket,vid,scope,'mp3','other','FFmpeg unavailable. Check Settings > Diagnostics.')
+                return self.send_json(503,{'error':'FFmpeg unavailable'})
             if not STREAM.acquire(timeout=2): return self.send_json(429,{'error':'Another online stream is active. Stop it first.'})
             started=False; iterator=None
             try:
@@ -528,6 +549,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 code,msg=diagnose(str(e)); msg=re.sub(r'https?://[^\s]+','[URL redacted]',msg)[:350]
                 print('[Relay stream] '+msg,flush=True)
+                stream_error(ticket,vid,scope,'mp3',code,msg)
                 if not started:
                     try: self.send_json(502,{'error':msg,'code':code})
                     except OSError: pass
@@ -774,7 +796,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.8.3: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.8.4: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'

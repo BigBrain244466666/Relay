@@ -20,11 +20,11 @@ class Seekable(unittest.TestCase):
         token=server.stream_ticket('abcdefghijk');url='/api/stream?id=abcdefghijk&ticket='+token+'&seekable=webm'
         body=io.BytesIO(b'2345');headers={'Content-Length':'4','Content-Range':'bytes 2-5/10','Accept-Ranges':'bytes'}
         r=Mock(status=206);r.getheader.side_effect=lambda k,default=None:headers.get(k,default);r.read1.side_effect=body.read
-        conn=Mock();conn.getresponse.return_value=r
+        closed=threading.Event();conn=Mock();conn.close.side_effect=closed.set;conn.getresponse.return_value=r
         try:
             with patch.object(server,'run',return_value=self.metadata()),patch.object(media_proxy.http.client,'HTTPSConnection',return_value=conn):
                 c=HTTPConnection('127.0.0.1',s.server_port,timeout=5);c.request('GET',url,headers={'Range':'bytes=2-5'});res=c.getresponse();self.assertEqual(res.status,206);self.assertEqual(res.getheader('Content-Range'),'bytes 2-5/10');self.assertEqual(res.read(),b'2345');c.close()
-                self.assertEqual(conn.request.call_args.kwargs['headers']['Range'],'bytes=2-5');conn.close.assert_called_once()
+                self.assertEqual(conn.request.call_args.kwargs['headers']['Range'],'bytes=2-5');self.assertTrue(closed.wait(2));conn.close.assert_called_once()
         finally:s.shutdown();s.server_close()
     def test_reject_ignored_nonzero_range(self):
         item=media_proxy.resolve('abcdefghijk','webm',None,lambda _:self.metadata());c=Mock();r=c.getresponse.return_value;r.status=200;r.getheader.return_value='10'

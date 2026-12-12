@@ -55,7 +55,7 @@ button.repeat-active{color:var(--accent)!important;background:rgba(var(--song-rg
 
 .session-settings #sessionStatus{color:var(--accent)}
 
-/* 5.8.3: compact player retains transport and seek; advanced controls live in Now Playing. */
+/* 5.8.4: compact player retains transport and seek; advanced controls live in Now Playing. */
 .player{overflow:hidden;box-sizing:border-box}.player-top{grid-template-columns:minmax(0,1fr) auto auto;gap:clamp(6px,1vw,14px)}.now,.now-text,.transport,.player-extra{min-width:0}.now-text strong,.now-text span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.player-extra{gap:6px;flex-wrap:nowrap}.transport{gap:3px;flex-wrap:nowrap}.transport button{flex:none;padding:6px 8px}.player-extra button{white-space:nowrap;flex:none}.player-extra .subtle{min-width:0;width:auto}.player .progress{min-width:0}.player .progress span{flex:none}.player .progress input{width:0;flex:1;min-width:0}.player #visualOpen{font-size:12px;padding:8px}.player #saveNow{font-size:12px;padding:8px}.player .volume{flex:none}.player .speed-control{width:110px;min-width:100px}.player .speed-control small{display:none}
 @media(max-width:1200px){.player .speed-control{display:none}.player #favoriteNow{display:none}}
 @media(max-width:960px){.player .volume{display:none}.player #saveNow{display:none}}

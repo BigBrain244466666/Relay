@@ -1,3 +1,7 @@
+# Relay Music 5.8.4 — Online playback compatibility hotfix
+
+Native seekable streaming is still preferred; browser playback failures trigger one automatic retry with a separate MP3 stream URL. Source authorization, rate-limit and authentication errors are reported rather than automatically retried. MP3 fallback streams do not support arbitrary seeking.
+
 # Relay Music 5.8.3 — Seekable online audio and compact player
 
 **New in 5.8.3:** Desktop native online audio supports real byte-range seeking when the authorized source supports it. Manual downloads continue across song changes; optional extractor reporting failures no longer abort an otherwise valid download. The player hides secondary controls in narrow windows (all remain in Now Playing), and desktop/Android Full visualizers use separate adaptive bass and treble envelopes. Original fallback streams remain non-seekable; actual provider compatibility and physical device performance need testing.
