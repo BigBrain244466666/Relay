@@ -30,6 +30,7 @@ FILES = {'index.html','app.js','style.css','sw.js','manifest.webmanifest','icon.
 VIDEO_ID = re.compile(r'^[A-Za-z0-9_-]{11}$')
 DOWNLOAD = threading.BoundedSemaphore(1)
 SEARCH = threading.BoundedSemaphore(2)
+CAPTIONS = threading.BoundedSemaphore(1)
 STREAM = threading.BoundedSemaphore(1)
 STREAM_TICKETS = {}
 TICKET_LOCK = threading.Lock()
@@ -122,7 +123,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.5.0','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.6.0','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -322,6 +323,15 @@ def run(args, timeout, authenticated=False):
         raise RuntimeError(detail[:350] or 'YouTube request failed. See the Relay server terminal for details.')
     return p.stdout
 
+def fetch_captions(video):
+    if not VIDEO_ID.fullmatch(video): raise ValueError('Invalid video ID')
+    with tempfile.TemporaryDirectory(prefix='relay-captions-') as folder:
+        run(['--no-playlist','--skip-download','--write-subs','--write-auto-subs','--sub-langs','en','--sub-format','vtt','--output',str(Path(folder)/'caption.%(ext)s'),'https://www.youtube.com/watch?v='+video],45)
+        files=sorted(Path(folder).glob('*.vtt'))
+        if not files: raise ValueError('No English captions available for this video. Import an LRC or TXT file instead.')
+        if files[0].stat().st_size>1_000_000: raise ValueError('Caption file too large')
+        return files[0].read_text(encoding='utf-8-sig',errors='replace')
+
 def api_key():
     key = os.environ.get('YOUTUBE_API_KEY','').strip()
     file = ROOT / 'youtube-api-key.txt'
@@ -421,7 +431,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.5.0','addresses':[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.6.0','addresses':[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream':
             vid=parse_qs(u.query).get('id',[''])[0]
@@ -492,6 +502,15 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError: report(segment-count,"interrupted")
             return
         if u.path=='/api/sync': return self.send_json(200,DEVICE_STORE.sync() if DEVICE_STORE else {'rows':[]})
+        if u.path == '/api/captions':
+            video=parse_qs(u.query).get('video',[''])[0]
+            if not VIDEO_ID.fullmatch(video): return self.send_json(400,{'error':'Invalid video ID'})
+            if not CAPTIONS.acquire(False): return self.send_json(429,{'error':'Caption lookup busy. Try again shortly.'})
+            try: self.send_json(200,{'vtt':fetch_captions(video),'source':'video captions'})
+            except ValueError as e: self.send_json(404,{'error':str(e)})
+            except (RuntimeError,OSError) as e: self.send_json(502,{'error':'Caption retrieval failed: '+str(e)[:300]})
+            finally: CAPTIONS.release()
+            return
         if u.path == '/api/search':
             if not self.same_origin(): return self.send_json(403,{'error':'Cross-origin request denied'})
             q = parse_qs(u.query).get('q',[''])[0].strip()
@@ -651,7 +670,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.5.0: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.6.0: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'

@@ -34,5 +34,11 @@ final class Standalone {
   JSONObject h=e.optJSONObject("http_headers"),safe=new JSONObject();if(h!=null){Iterator<String> it=h.keys();while(it.hasNext()){String k=it.next(),v=h.optString(k);if(Arrays.asList("user-agent","accept","accept-language","referer","origin").contains(k.toLowerCase(Locale.ROOT))&&!v.contains("\r")&&!v.contains("\n"))safe.put(k,v);}}
   JSONObject media=new JSONObject().put("url",url).put("headers",safe).put("duration",e.optDouble("duration",0)).put("size",e.optLong("filesize",e.optLong("filesize_approx",-1))).put("codec",e.optString("acodec")).put("kbps",e.optDouble("abr",0));remember(c,id,media,before);return media;
  }
+ static String captions(Context c,String id)throws Exception{
+  if(!id.matches("[A-Za-z0-9_-]{11}"))throw new IOException("Invalid video ID");
+  java.io.File folder=new java.io.File(c.getCacheDir(),"captions-"+UUID.randomUUID());if(!folder.mkdir())throw new IOException("Cannot create caption cache");
+  ENGINE.readLock().lockInterruptibly();try{YoutubeDL engine=YoutubeDL.getInstance();engine.init(c.getApplicationContext());engine.execute(request("https://www.youtube.com/watch?v="+id).addOption("--no-playlist").addOption("--skip-download").addOption("--write-subs").addOption("--write-auto-subs").addOption("--sub-langs","en").addOption("--sub-format","vtt").addOption("-o",new java.io.File(folder,"caption.%(ext)s").getAbsolutePath()),UUID.randomUUID().toString());java.io.File[] files=folder.listFiles((dir,name)->name.endsWith(".vtt"));if(files==null||files.length==0)throw new IOException("No English captions available. Paste your own lyrics instead.");if(files[0].length()>1000000)throw new IOException("Caption file too large");String raw=new String(java.nio.file.Files.readAllBytes(files[0].toPath()),java.nio.charset.StandardCharsets.UTF_8);return CaptionText.toLrc(raw);
+  }finally{ENGINE.readLock().unlock();java.io.File[] files=folder.listFiles();if(files!=null)for(java.io.File f:files)f.delete();folder.delete();}
+ }
  static String update(Context c)throws Exception{ENGINE.writeLock().lockInterruptibly();try{YoutubeDL e=YoutubeDL.getInstance();e.init(c.getApplicationContext());synchronized(CACHE){CACHE.clear();}e.updateYoutubeDL(c.getApplicationContext(),YoutubeDL.UpdateChannel._STABLE);return "Media engine updated • "+e.versionName(c);}finally{ENGINE.writeLock().unlock();}}
 }

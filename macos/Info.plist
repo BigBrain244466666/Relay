@@ -6,8 +6,8 @@
 <key>CFBundleName</key><string>Relay Music</string>
 <key>CFBundleDisplayName</key><string>Relay Music</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>5.5.0</string>
-<key>CFBundleVersion</key><string>540</string>
+<key>CFBundleShortVersionString</key><string>5.6.0</string>
+<key>CFBundleVersion</key><string>560</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
