@@ -21,6 +21,13 @@ public final class TimelineMathTest {
         eq(TimelineMath.target(hour,-1,1000),0);eq(TimelineMath.target(hour,1001,1000),hour);
         eq(TimelineMath.target(0,100,1000),0);eq(TimelineMath.offset(Integer.MAX_VALUE,Integer.MAX_VALUE-2,30000),Integer.MAX_VALUE);
         eq(TimelineMath.offset(hour,1,-30000),0);eq(TimelineMath.offset(hour,1800000,30000),1830000);
+        eq(TimelineMath.clamp(Long.MAX_VALUE, hour),hour);
+        eq(TimelineMath.clamp(Long.MAX_VALUE,0),Integer.MAX_VALUE);
+        eq(TimelineMath.clamp(Long.MIN_VALUE,hour),0);
+        eq(TimelineMath.millis(2700),2700000);
+        eq(TimelineMath.millis(Double.NaN),0);
+        eq(TimelineMath.millis(Double.POSITIVE_INFINITY),Integer.MAX_VALUE);
+        eq(TimelineMath.millis(2147484),Integer.MAX_VALUE);
         System.out.println("Timeline overflow and long-duration seek regression tests passed (6,006 slider positions)");
     }
 }

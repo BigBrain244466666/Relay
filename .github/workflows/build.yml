@@ -88,8 +88,9 @@ jobs:
         working-directory: android
         run: |
           mkdir -p "$RUNNER_TEMP/relay-java-tests"
-          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/DownloadStatus.java tests/DownloadStatusTest.java
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/DownloadStatus.java app/src/main/java/com/relaymusic/player/DownloadFormat.java tests/DownloadStatusTest.java tests/DownloadFormatTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.DownloadStatusTest
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.DownloadFormatTest
       - name: Test embedded video URL and app identity
         working-directory: android
         run: |
