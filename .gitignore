@@ -23,3 +23,6 @@
 **/venv/
 **/node_modules/
 *.part
+
+local-music-index.json
+local-music-index.tmp

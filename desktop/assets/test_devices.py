@@ -46,6 +46,10 @@ class Pairing(unittest.TestCase):
         self.assertEqual(self.req(self.local,'/api/devices',headers={'Host':'attacker.example'})[0],403)
         self.assertEqual(self.req(self.local,'/api/devices/invite',{},headers={'Origin':'https://attacker.example'})[0],403)
         self.assertEqual(self.req(self.remote,'/api/pair',{},headers={'Sec-Fetch-Site':'cross-site'})[0],403)
+    def test_pair_status_no_token_required(self):
+        self.assertEqual(self.req(self.remote,'/api/pair-status')[:2],(200,{'ready':True}))
+        self.assertEqual(self.req(self.local,'/api/pair-status')[0],403)
+        self.assertEqual(self.req(self.remote,'/api/connection')[0],401)
     def test_expiration(self):
         code=self.store.invite(); self.store.expires=0; self.assertIsNone(self.store.pair(code,'phone'))
 if __name__=='__main__': unittest.main()

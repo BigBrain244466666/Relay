@@ -20,8 +20,13 @@ final class PinnedConnection {
     }
     static String[] invite(String raw)throws Exception {
         String host=base(raw);String frag=new URI(raw.trim()).getRawFragment();
-        if(frag==null||!frag.matches("pair=[A-Za-z0-9_-]{32}&pin=[a-f0-9]{64}"))throw new IOException("Paste the full secure pairing link, including its certificate fingerprint.");
+        if(frag==null||!frag.matches("pair=[A-Za-z0-9_-]{32}&pin=[a-f0-9]{64}(&alt=[0-9.,]{1,100})?"))throw new IOException("Paste the full secure pairing link, including its certificate fingerprint.");
         String[] parts=frag.split("&");return new String[]{host,parts[0].substring(5),parts[1].substring(4)};
+    }
+    static java.util.List<String> candidates(String raw)throws Exception {
+        String[] parsed=invite(raw);LinkedHashSet<String> found=new LinkedHashSet<>();found.add(parsed[0]);String frag=new URI(raw.trim()).getRawFragment();
+        int pos=frag.indexOf("&alt=");if(pos>=0)for(String ip:frag.substring(pos+5).split(",")){if(found.size()>=6)break;found.add(base("https://"+ip+":8766"));}
+        return new ArrayList<>(found);
     }
     static byte[] decode(String pin)throws IOException{if(pin==null||!pin.matches("[a-f0-9]{64}"))throw new IOException("Secure pairing required. Re-pair with the computer.");byte[] bytes=new byte[32];for(int i=0;i<32;i++)bytes[i]=(byte)Integer.parseInt(pin.substring(i*2,i*2+2),16);return bytes;}
     private static String cachedPin="";private static SSLSocketFactory cached;

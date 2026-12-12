@@ -41,3 +41,15 @@ class NewFeatures(unittest.TestCase):
                 self.assertEqual(self.req(self.remote,'/api/stream?id='+vid+'&ticket='+remote_ticket,headers={'Cookie':self.cookie}),(200,b'123456'))
                 self.assertEqual(self.req(self.local,'/api/stream?id='+vid+'&ticket='+remote_ticket)[0],400)
                 self.assertEqual(self.req(self.remote,'/api/stream?id='+vid,headers={'Cookie':self.cookie,'X-Relay-Authorized':'true'}),(200,b'123456'))
+
+    def test_local_music_host_only_and_range(self):
+        import local_music
+        root=Path(self.tmp.name); (root/'song.mp3').write_bytes(b'0123456789')
+        catalog=local_music.Catalog();catalog.scan([root]);id=catalog.listing()['tracks'][0]['id']
+        with patch.object(local_music,'CATALOG',catalog):
+            self.assertEqual(self.req(self.local,'/api/local-library')[0],200)
+            self.assertEqual(self.req(self.remote,'/api/local-library',headers={'Cookie':self.cookie})[0],403)
+            self.assertEqual(self.req(self.remote,'/api/local-audio?id='+id,headers={'Cookie':self.cookie})[0],403)
+            self.assertEqual(self.req(self.remote,'/api/local-scan',{},headers={'Cookie':self.cookie})[0],403)
+            self.assertEqual(self.req(self.local,'/api/local-audio?id='+id,headers={'Range':'bytes=3-5'}),(206,b'345'))
+            self.assertEqual(self.req(self.local,'/api/local-audio?id='+id,headers={'Range':'bytes=20-'})[0],416)

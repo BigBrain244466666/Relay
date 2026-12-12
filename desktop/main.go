@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-//go:embed assets/README.md assets/cobalt-ffmpeg.js assets/cobalt-internal.js assets/app.js assets/cobalt-source.zip assets/icon-192.png assets/icon-512.png assets/icon.svg assets/index.html assets/manifest.webmanifest assets/provider-config.example.json assets/providers.py assets/devices.py assets/shares.py assets/server.py assets/streaming.py assets/transfers.py assets/desktop.py assets/relay.ico assets/qr-lib.zip assets/style.css assets/sw.js
+//go:embed assets/README.md assets/cobalt-ffmpeg.js assets/cobalt-internal.js assets/app.js assets/cobalt-source.zip assets/icon-192.png assets/icon-512.png assets/icon.svg assets/index.html assets/manifest.webmanifest assets/provider-config.example.json assets/providers.py assets/devices.py assets/shares.py assets/server.py assets/streaming.py assets/transfers.py assets/desktop.py assets/local_music.py assets/relay.ico assets/qr-lib.zip assets/style.css assets/sw.js
 var assets embed.FS
 
 const relayURL = "http://localhost:8765"
@@ -135,7 +135,7 @@ func jsonHealth(url string) map[string]any {
 }
 func relayReady() bool {
 	v := jsonHealth(relayURL + "/api/health")
-	return v != nil && v["version"] == "5.6.0"
+	return v != nil && v["version"] == "5.6.2"
 }
 
 // Refresh PATH from registry after installers run, without changing the user's global PATH.
@@ -581,7 +581,7 @@ func start() error {
 	if e := extractAssets(app); e != nil {
 		return e
 	}
-	fmt.Println("Relay Music 5.6.0 | Native Windows edition (no Docker)\nData: " + base)
+	fmt.Println("Relay Music 5.6.2 | Native Windows edition (no Docker)\nData: " + base)
 	startupStage(2, "Checking Python and desktop runtime")
 	refreshPath()
 	py, e := setupPython(base)

@@ -74,3 +74,13 @@ Same Wi-Fi works directly. For different Wi-Fi networks or permitted mobile data
 - Desktop and Full use the existing yt-dlp engine to request available English video captions (manual or automatic). Captions are not verified lyrics, and may be absent or inaccurate. Only retrieve captions you are authorized to use. Imported lyrics remain available; automatic caption results are cached on the device. Timed captions follow the current playback position. iOS standalone has imported lyrics only.
 - Desktop seeks once per completed slider gesture with a short fade/mute; Android mutes during the native seek. Unseekable online streams remain unseekable.
 - Reverb maximum increased to 100%; desktop uses a 4.2 s decaying impulse and wet gain, Android uses a large-hall preset when supported.
+
+## 5.6.1 pairing repair
+Use a new QR from the updated desktop. The automatic QR advertises multiple private IPv4 addresses; Android probes them in parallel using the existing certificate pin, then submits the one-time code once. A failed metadata sync does not discard the pairing. Use Test connection / Copy details for troubleshooting. Guest mode is required for desktop pairing. Windows inbound TCP 8766 must be allowed for the intended private network; see docs/Connection-Troubleshooting.md. No public router port forwarding.
+
+## 5.6.2 — Adaptive playback and local music
+- Now Playing learns the observed per-track bass minimum and maximum (decaying extrema, not a pre-analysis of the complete recording). Inline lyrics display cached LRC/captions and automatically request available captions when opening Now Playing; no lyric text is fabricated.
+- Desktop artwork palette now applies to sidebar selection, status badge, repeat, speed and other highlighted surfaces. Full Android adapts main navigation, play and seek colors.
+- Desktop Local music > Scan all local folders indexes fixed Windows drives (macOS home and mounted volumes), skipping system/application folders and links. Original files are played in place, no storage quota used. Up to 50,000 audio files per scan; the local index stays on the host. No device access to this catalog. Rescan after moving/deleting files. Format support depends on playback engine; filenames and paths are searchable.
+- Android Full Library > Local / Scan phone queries Android MediaStore with audio permission. Only indexed, accessible audio is shown. Original files are not copied. Use Import folder (copy) for files Android does not index.
+- Offline and local search; switching tracks starts at zero, including queued tracks. Desktop startup restore remains optional.

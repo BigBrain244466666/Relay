@@ -5,6 +5,7 @@ import devices
 import shares
 import streaming
 import transfers
+import local_music
 import base64
 from importlib.metadata import version, PackageNotFoundError
 import argparse, json, re, shutil, subprocess, sys, tempfile, threading, mimetypes, importlib.util, os, html
@@ -123,7 +124,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.6.0','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.6.2','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -424,14 +425,21 @@ class Handler(BaseHTTPRequestHandler):
         u=urlsplit(self.path)
         if u.path.startswith('/api/') and not self.same_origin(): return self.send_json(403,{'error':'Cross-origin request denied'})
         if self.remote() and not getattr(self.server,'secure',False): return self.send_json(403,{'error':'Encrypted pairing required'})
+        if u.path=='/api/pair-status':
+            if not self.remote() or not DEVICE_STORE or AUTH_BROWSER: return self.send_json(403,{'error':'Pairing unavailable; use guest mode on the PC.'})
+            return self.send_json(200,{'ready':True})
         if u.path=='/api/devices': return self.send_json(200,self.device_info())
         if u.path.startswith('/api/') and not self.device_auth(): return self.send_json(401,{'error':'Pair this device with Relay on your computer first.'})
+        if u.path in ('/api/local-library','/api/local-audio'):
+            if self.remote(): return self.send_json(403,{'error':'Host only'})
+            if u.path=='/api/local-library':return self.send_json(200,local_music.CATALOG.listing())
+            return local_music.send_audio(self,parse_qs(u.query).get('id',[''])[0])
         if u.path=='/api/transfer-status':
             if self.remote(): return self.send_json(403,{'error':'Host only'})
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.6.0','addresses':[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.6.2','addresses':[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream':
             vid=parse_qs(u.query).get('id',[''])[0]
@@ -546,6 +554,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store'); self.send_header('Set-Cookie','relay_device='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000'+'; Secure'); self.end_headers(); self.wfile.write(b'{"paired":true}'); return
         if self.remote() and not getattr(self.server,'secure',False): return self.send_json(403,{'error':'Encrypted pairing required'})
         if not self.device_auth(): return self.send_json(401,{'error':'Pair this device first.'})
+        if self.path=='/api/local-scan':
+            if self.remote():return self.send_json(403,{'error':'Host only'})
+            try:self.json_body(4096)
+            except (ValueError,TypeError):return self.send_json(400,{'error':'Invalid request'})
+            local_music.CATALOG.begin();return self.send_json(202,{'scanning':True})
         if self.path=='/api/stream-ticket':
             try:
                 data=self.json_body(4096); vid=data.get('id','')
@@ -583,7 +596,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 self.json_body(4096)
                 if self.path=='/api/devices/invite':
-                    enable_devices(); DEVICE_STORE.set_enabled(True); code=DEVICE_STORE.invite(); info=self.device_info(); info['code']=code; _,fp=tls_identity(); info['links']=[f'https://{ip}:{DEVICE_PORT}/#pair={code}&pin={fp}' for ip in devices.addresses()]; info['qr']=[base64.b64encode(invite_qr(link).encode()).decode() for link in info['links']]; return self.send_json(200,info)
+                    enable_devices(); DEVICE_STORE.set_enabled(True); code=DEVICE_STORE.invite(); info=self.device_info(); info['code']=code; _,fp=tls_identity(); info['links']=[f'https://{ip}:{DEVICE_PORT}/#pair={code}&pin={fp}' for ip in devices.addresses()]; info['qr']=[base64.b64encode(invite_qr(link).encode()).decode() for link in info['links']]; ips=[urlsplit(link).hostname for link in info['links']][:6]; info['autoLink']=(info['links'][0]+'&alt='+','.join(ips[1:])) if len(ips)>1 else (info['links'][0] if ips else ''); info['autoQR']=base64.b64encode(invite_qr(info['autoLink']).encode()).decode() if info['autoLink'] else ''; return self.send_json(200,info)
                 if self.path=='/api/devices/disable': disable_devices(); DEVICE_STORE.set_enabled(False); return self.send_json(200,self.device_info())
                 if self.path=='/api/devices/revoke': DEVICE_STORE.revoke(); return self.send_json(200,self.device_info())
             except (OSError,ValueError,TypeError) as e: return self.send_json(400,{'error':f'Device setup failed: {e}'})
@@ -670,7 +683,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.6.0: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.6.2: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'
