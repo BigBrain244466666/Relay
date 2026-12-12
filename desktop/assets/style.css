@@ -63,3 +63,14 @@ button.repeat-active{color:var(--accent)!important;background:rgba(var(--song-rg
 @media(max-width:480px){.player-top{grid-template-columns:1fr;gap:5px}.player .transport{justify-content:center}.player .now{width:100%}.player .now-cover{width:36px;height:36px}.player .now-text strong{font-size:13px}.player .now-text span{font-size:11px}.player .progress{margin-top:5px}}
 
 .player .now-cover{cursor:pointer}.player .now-cover:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* Official embedded video, without covering its controls. */
+#videoDialog{width:min(1040px,94vw);max-width:94vw;max-height:96dvh;overflow:auto;padding:18px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;}
+#videoDialog .dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
+#videoTitle{min-width:0;overflow-wrap:anywhere;font-size:clamp(16px,2vw,22px);margin:0;}
+#videoClose{flex-shrink:0;}
+#videoFrameHost{width:100%;min-height:200px;height:min(56vw,calc(96dvh - 145px));background:#000;border-radius:8px;overflow:hidden;}
+#videoFrameHost iframe{display:block;width:100%;height:100%;border:0;min-height:200px;}
+.recommend-video-wrap{display:flex;flex-direction:column;min-width:0;gap:4px;}
+.recommend-video-wrap>.recommend-card{width:100%;}
+.recommend-video-wrap>button:last-child{border:1px solid var(--line);border-radius:8px;padding:5px;}

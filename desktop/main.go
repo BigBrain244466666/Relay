@@ -135,7 +135,7 @@ func jsonHealth(url string) map[string]any {
 }
 func relayReady() bool {
 	v := jsonHealth(relayURL + "/api/health")
-	return v != nil && v["version"] == "5.8.6"
+	return v != nil && v["version"] == "5.9.0"
 }
 
 // Refresh PATH from registry after installers run, without changing the user's global PATH.
@@ -581,7 +581,7 @@ func start() error {
 	if e := extractAssets(app); e != nil {
 		return e
 	}
-	fmt.Println("Relay Music 5.8.6 | Native Windows edition (no Docker)\nData: " + base)
+	fmt.Println("Relay Music 5.9.0 | Native Windows edition (no Docker)\nData: " + base)
 	startupStage(2, "Checking Python and desktop runtime")
 	refreshPath()
 	py, e := setupPython(base)

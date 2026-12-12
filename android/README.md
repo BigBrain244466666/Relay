@@ -1,3 +1,7 @@
+# Relay Android 5.9.0
+
+Same Android features as 5.8.9, version bumped to match desktop. The local builder produces 5.9.0 Full and Lite APKs.
+
 # Relay 5.8.9 — Embedded video and Android download tuning
 
 Full search results now offer **Audio** (standalone audio streaming for authorized sources) and **Video** (plays the official YouTube embedded player inside Relay Full, without Relay extraction or saving). YouTube playback uses Android WebView and the official embed with the app identity Referer header. Leaving the video screen stops playback. Autoplay may require a tap; videos with embedding disabled may not play. Relay audio effects and background playback are unavailable in Video mode. Lite retains its original external YouTube option. Android downloads now use a persistent extractor cache, larger initial HTTP buffer, up to six concurrent fragments where the protocol supports them, and throttled progress reporting with the actual engine transfer rate when available. Artwork remains automatically cached in the background. Caption jobs defer while media is resolving or downloading. Paired Full users can optionally download through their reachable PC. Full audio validation and offline metadata are retained. No live network speed benchmark or Android build was performed locally. Desktop unchanged. Tag `v5.8.9`.
