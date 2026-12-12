@@ -13,3 +13,9 @@ This is not a comprehensive legal clearance. Review all dependencies, attributio
 
 - `io.github.junkfood02.youtubedl-android:library:0.18.1` (GPL-3.0): https://github.com/yausername/youtubedl-android/tree/0.18.1 ; release source https://github.com/yausername/youtubedl-android/archive/refs/tags/0.18.1.tar.gz ; build documentation: `BUILD_PYTHON.md` in that release. Full packages its Python, yt-dlp and QuickJS native runtime. No separate FFmpeg or aria2c library is included by Relay Android. Upstream source: https://github.com/yt-dlp/yt-dlp ; https://github.com/bellard/quickjs ; https://www.python.org/downloads/source/ . Transitive dependencies include Kotlin, AndroidX, Jackson and Commons IO. Their original licenses apply.
 - These URLs and notices are not a complete corresponding-source offer. Before distributing Full APKs publicly, identify the exact bundled native/runtime revisions and build scripts, preserve upstream notices, and provide corresponding source as required by the applicable licenses. The Full APK should be treated as a test build until this review is completed.
+
+## Relay Connect 5.7
+
+- OkHttp 4.12.0 and Okio (Android WebSocket transport, Apache-2.0): https://github.com/square/okhttp and https://github.com/square/okio . Kotlin runtime is Apache-2.0; retain original transitive notices.
+- websocket-client 1.9.0 (desktop dependency installed when Relay Connect is enabled, Apache-2.0): https://github.com/websocket-client/websocket-client .
+- aiohttp (hosted broker, Apache-2.0): https://github.com/aio-libs/aiohttp . Its transitive dependency notices also apply.

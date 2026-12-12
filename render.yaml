@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: relay-connect
+    runtime: python
+    plan: free
+    rootDir: connect
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /
+    envVars:
+      - key: RELAY_CONNECT_KEY
+        generateValue: true

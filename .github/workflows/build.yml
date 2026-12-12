@@ -4,9 +4,9 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['desktop/**', 'android/**', 'macos/**', 'ios/**', 'docs/**', '.github/workflows/build.yml']
+    paths: ['desktop/**', 'android/**', 'macos/**', 'ios/**', 'docs/**', 'connect/**', 'render.yaml', '.github/workflows/build.yml']
   pull_request:
-    paths: ['desktop/**', 'android/**', 'macos/**', 'ios/**', 'docs/**', '.github/workflows/build.yml']
+    paths: ['desktop/**', 'android/**', 'macos/**', 'ios/**', 'docs/**', 'connect/**', 'render.yaml', '.github/workflows/build.yml']
 permissions:
   contents: read
 jobs:
@@ -20,6 +20,11 @@ jobs:
           cache: false
       - name: Install test dependencies
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Test encrypted internet relay
+        run: |
+          python3 -m venv .connect-tests
+          .connect-tests/bin/pip install -r connect/requirements.txt websocket-client==1.9.0
+          .connect-tests/bin/python connect/test_connect.py
       - name: Test and build Windows GUI executable
         working-directory: desktop
         run: |

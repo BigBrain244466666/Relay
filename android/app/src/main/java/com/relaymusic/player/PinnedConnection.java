@@ -13,6 +13,7 @@ final class PinnedConnection {
     static String base(String link) throws Exception {
         URI u=new URI(link.trim());
         if(!"https".equals(u.getScheme())||u.getUserInfo()!=null||u.getPort()!=8766||u.getHost()==null||u.getQuery()!=null||!(u.getPath().isEmpty()||u.getPath().equals("/")))throw new IOException("Use the secure https://IP:8766 pairing link from Relay 4.6.");
+        if(InternetTunnel.isRoute(u.getHost()))return "https://"+u.getHost()+":8766";
         String[] a=u.getHost().split("\\.",-1);if(a.length!=4)throw new IOException("Invalid private IPv4 address");int[] v=new int[4];
         for(int i=0;i<4;i++){if(!a[i].matches("[0-9]{1,3}"))throw new IOException("Invalid IPv4 address");v[i]=Integer.parseInt(a[i]);if(v[i]>255||!a[i].equals(Integer.toString(v[i])))throw new IOException("Invalid IPv4 address");}
         if(!(v[0]==10||v[0]==192&&v[1]==168||v[0]==172&&v[1]>=16&&v[1]<=31||v[0]==100&&v[1]>=64&&v[1]<=127||v[0]==169&&v[1]==254))throw new IOException("Only private network addresses are supported");
@@ -46,7 +47,7 @@ final class PinnedConnection {
     static HttpsURLConnection open(String host,String path,String pin)throws Exception{
         String origin=base(host);if(!origin.equals(host)||!path.startsWith("/api/")||path.contains("\r")||path.contains("\n"))throw new IOException("Invalid Relay endpoint");
         URL url=new URL(origin+path);final String expectedHost=url.getHost();
-        return configure((HttpsURLConnection)url.openConnection(Proxy.NO_PROXY),expectedHost,pin);
+        return configure((HttpsURLConnection)url.openConnection(InternetTunnel.isRoute(expectedHost)?InternetTunnel.proxy(expectedHost):Proxy.NO_PROXY),expectedHost,pin);
     }
     static HttpsURLConnection configure(HttpsURLConnection c,String expectedHost,String pin)throws Exception{
         c.setSSLSocketFactory(factory(pin));

@@ -1,0 +1,27 @@
+# Relay Connect: one-time setup (5.7 experimental)
+
+Relay's ordinary LAN listener cannot reach a phone on an isolated guest network. Relay Connect provides a fixed, outbound WSS connection to an operator-controlled public broker. The broker passes only opaque inner TLS records to the paired PC, not HTTP requests in plaintext. The normal pin, one-use pairing code, device cookie, range validation and revocation still apply. The broker is not an open forwarding proxy: the desktop client can connect only to its local Relay device server.
+
+## Deploy the broker
+
+1. Commit the 5.7 source, including `connect/` and `render.yaml` at the root of your GitHub repository. Keep your existing LICENSE and .git. Use GitHub Desktop to push `main`. You do not need to upload a binary to the hosting service.
+2. Sign in at https://dashboard.render.com/ (GitHub sign-in is available). Choose **New → Blueprint** and connect your Relay repository. Select `main` and the root `render.yaml`; review the single free web service named `relay-connect` and deploy. Render will generate the secret `RELAY_CONNECT_KEY`. The free instance has sleep and usage limits; select a suitable plan and do not enable paid resources inadvertently. Other HTTPS/WebSocket-capable hosting can run the Python service using `connect/requirements.txt` and `python server.py`, setting PORT and a random RELAY_CONNECT_KEY of at least 32 characters. Use one instance (in-memory routing).
+3. Open the deployed service. Copy its assigned HTTPS URL, usually an `onrender.com` address. Visiting the root should show `{"service":"Relay Connect","protocol":1}`. Open the service's **Environment** tab and reveal/copy the value of `RELAY_CONNECT_KEY`. Do not put this key in GitHub source, a release, a screenshot or the phone.
+4. Run Desktop 5.7.0. In **Send to phone → Relay Connect · Internet pairing**, paste the HTTPS URL and deployment access key. Click **Enable internet connection**. On first enable, Relay installs its missing Python WebSocket dependency in the existing runtime if necessary. No separate VPN app is installed. Wait for `Internet relay connected`. The PC keeps its configuration locally in `internet-connect.json` under Relay's application data; treat that file as secret.
+5. In Desktop **Connect Wi-Fi · show QR**, scan the **Internet · Relay Connect (Android 5.7+)** QR using Android Relay 5.7.0 Full or Lite (Devices → Scan QR). Keep the PC awake and running. The QR includes the pinned PC identity, one-time pairing code, relay route and any current LAN alternatives. If LAN is reachable it may be selected first; otherwise the broker is the alternative. You do not need the phone's IP, hotspot, inbound firewall permission, or Tailscale for the Internet route. Do not share the QR.
+6. Test connection on Android. On desktop, share a saved song (or opt into Keep saved library ready to sync). Use Sync audio now on Android. Test first with a short authorized track, then with the phone on a permitted separate network. Verify downloaded audio plays offline.
+
+## Troubleshooting and limits
+
+- If the desktop shows Relay unavailable, confirm the service URL and environment key, the root health endpoint, and that WSS to the hosting service is allowed. Free services may take around a minute to wake; the desktop reconnects automatically. Wait for the connected status before generating a QR.
+- If the internet QR is absent, the desktop is not registered. If the PC is off, there is no source for PC-assisted sync. The broker is not a cloud music library.
+- The transport uses ordinary outbound HTTPS/WSS (443), not a VPN. Use only on networks that permit this traffic; there is no guarantee that a managed network allows it. Do not bypass institutional policies.
+- Hosting limits, bandwidth, cold starts and outages apply. One free test deployment is suitable for personal testing, not an unlimited public service. Operator can observe route IDs, connection times and sizes, not inner encrypted media or device credentials. A malicious operator can disrupt connections. No external security audit has been performed.
+- If a phone changes networks, normal sync retries and byte-range resume remain in use. On route failure use Test connection or rescan a fresh Internet QR. Android Full and Lite must be at least 5.7.0. Apple web edition remains LAN/previously supported connection only.
+- Use Disable internet connection to disconnect the broker; Disable device access also disables internet connectivity. Unpair all devices revokes device cookies. Remove the old public Wi-Fi firewall rule if it is no longer needed: `Remove-NetFirewallRule -DisplayName "Relay Music - Public WiFi"` in Administrator PowerShell. Leave Windows Firewall enabled.
+
+## Tests
+
+`python -m pip install -r connect/requirements.txt websocket-client==1.9.0` then `python connect/test_connect.py` exercises the real desktop TLS server through a local broker, with pairing, auth, full and ranged byte transfers, local-file access denial and revocation. Local test uses WS only on loopback; production clients require WSS with normal public CA validation, and the PC's original pinned inner TLS. GitHub Actions runs the broker test and builds both Android editions. Android runtime and publicly hosted TLS need device testing.
+
+Render documentation: https://render.com/docs/infrastructure-as-code ; https://render.com/docs/blueprint-spec ; https://render.com/docs/free ; https://render.com/docs/websocket .

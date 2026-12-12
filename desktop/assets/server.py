@@ -6,6 +6,7 @@ import shares
 import streaming
 import transfers
 import local_music
+from internet_connect import InternetConnect
 import base64
 from importlib.metadata import version, PackageNotFoundError
 import argparse, json, re, shutil, subprocess, sys, tempfile, threading, mimetypes, importlib.util, os, html
@@ -32,7 +33,7 @@ VIDEO_ID = re.compile(r'^[A-Za-z0-9_-]{11}$')
 DOWNLOAD = threading.BoundedSemaphore(1)
 SEARCH = threading.BoundedSemaphore(2)
 CAPTIONS = threading.BoundedSemaphore(1)
-STREAM = threading.BoundedSemaphore(1)
+STREAM = threading.BoundedSemaphore(2)
 STREAM_TICKETS = {}
 TICKET_LOCK = threading.Lock()
 
@@ -58,6 +59,7 @@ SHARES = None
 DEVICE_SERVER = None
 DEVICE_LOCK = threading.Lock()
 DEVICE_PORT = 8766
+CONNECT = InternetConnect(ROOT.parent/"internet-connect.json", DEVICE_PORT)
 TRANSFER_LOCK=threading.Lock()
 TRANSFER_STATE={}
 
@@ -124,7 +126,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.6.2','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.8.1','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -157,6 +159,17 @@ def parse_progress(job,line):
     elif 'RELAY_POST ' in line or '[ExtractAudio]' in line:
         progress(job,'preparing_conversion',percent=None,speed=None,eta=None)
 
+def source_hint(info):
+    if not isinstance(info,dict): raise RuntimeError('No downloadable finite-length audio returned.')
+    dur=finite(info.get('duration'))
+    if not dur or info.get('is_live'): raise RuntimeError('Live streams and unknown-length videos are not supported.')
+    hint={'codec':str(info.get('acodec') or 'unknown'),'kbps':finite(info.get('abr')),'size':finite(info.get('filesize')) or finite(info.get('filesize_approx')),'duration':dur,'sampleRate':finite(info.get('asr')),'channels':finite(info.get('audio_channels')),'estimated':True}
+    if not hint['size'] and hint['kbps']: hint['size']=round(dur*hint['kbps']*125)
+    return hint
+
+def download_options(folder,url):
+    return ['--no-playlist','--retries','0','--fragment-retries','0','--concurrent-fragments','6','--abort-on-unavailable-fragments','--continue','-f','bestaudio','--max-filesize','750M','--fixup','never','--match-filter','!is_live & duration > 0','--no-simulate','--print','before_dl:RELAY_INFO %(duration,acodec,abr,filesize,filesize_approx,asr,audio_channels,is_live)j','-o',str(Path(folder)/'source.%(ext)s'),'--',url]
+
 def run_with_progress(args, job, timeout=1800):
     # Read output on a separate thread so a quiet subprocess cannot defeat the timeout.
     cmd=BASE+browser_args()+['--newline','--progress','--progress-template','download:RELAY_PROGRESS %(progress)j','--progress-template','postprocess:RELAY_POST %(progress)j']+args
@@ -167,7 +180,7 @@ def run_with_progress(args, job, timeout=1800):
             for line in proc.stdout: lines.put(line)
         finally: lines.put(None)
     reader=threading.Thread(target=read,daemon=True); reader.start()
-    deadline=time.monotonic()+timeout; last_error=''
+    deadline=time.monotonic()+timeout; last_error=''; info=None
     try:
         while True:
             remaining=deadline-time.monotonic()
@@ -175,11 +188,18 @@ def run_with_progress(args, job, timeout=1800):
             try: line=lines.get(timeout=min(1,remaining))
             except queue.Empty: continue
             if line is None: break
+            if line.startswith('RELAY_INFO '):
+                try:
+                    info=json.loads(line[len('RELAY_INFO '):]); hint=source_hint(info)
+                    progress(job,'connecting',sourceAudio=hint)
+                except (ValueError,TypeError,RuntimeError): raise RuntimeError('Missing or invalid audio duration.') from None
+                continue
             parse_progress(job,line)
             if 'RELAY_PROGRESS ' not in line and 'RELAY_POST ' not in line:
                 print(line.rstrip(),file=sys.stderr,flush=True)
                 if 'ERROR:' in line: last_error=line.strip()[:350]
         if proc.wait(timeout=max(.1,deadline-time.monotonic())): raise RuntimeError(last_error or 'Audio download failed. See the Relay terminal.')
+        return info
     except subprocess.TimeoutExpired: raise RuntimeError('Audio download or conversion timed out.') from None
     finally:
         if proc.poll() is None: proc.kill(); proc.wait()
@@ -233,27 +253,17 @@ def process_local_audio(source, folder, quality, limit, job, expected_duration, 
         return source,mime,meta,meta,True
     rate=choose_mp3_rate(meta,quality,limit)
     progress(job,'preparing_conversion',sourceAudio=meta,outputEstimate={'codec':'mp3','kbps':rate,'size':round(meta['duration']*rate*125)},conversionSkipped=False)
-    target=convert_mp3(source,Path(folder)/'audio.mp3',rate,limit,job,expected_duration)
-    output=audio_info(target)
+    output={}
+    target=convert_mp3(source,Path(folder)/'audio.mp3',rate,limit,job,expected_duration,source_meta=meta,output_meta=output)
     return target,'audio/mpeg',meta,output,False
 
-def convert_mp3(source, target, quality, limit, job, expected_duration=None, idle_timeout=90, timeout=1800):
+def convert_mp3(source, target, quality, limit, job, expected_duration=None, idle_timeout=90, timeout=1800, *, source_meta=None, output_meta=None):
     """Encode a completed local file, measure encoded media time, and validate output."""
     ffmpeg, probe = providers.tool('ffmpeg'), providers.tool('ffprobe')
     if not ffmpeg or not probe: raise RuntimeError('FFmpeg and FFprobe are required for conversion.')
     progress(job,'preparing_conversion',percent=None,speed=None,eta=None,encodeSpeed=None,encodedSeconds=None,mediaSeconds=None)
-    def inspect(path):
-        try:
-            p=subprocess.run([probe,'-v','error','-show_entries','format=duration,format_name:stream=codec_name,codec_type','-of','json',str(path)],capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=30)
-            if p.returncode: raise ValueError()
-            data=json.loads(p.stdout)
-            if not any(x.get('codec_type')=='audio' for x in data.get('streams',[])): raise ValueError()
-            return data
-        except (ValueError,subprocess.TimeoutExpired,OSError): raise RuntimeError('FFprobe could not validate the local audio file.') from None
-    metadata=inspect(source)
-    try: duration=finite(float(metadata['format']['duration'])) or None
-    except (KeyError,ValueError,TypeError): duration=None
-    duration=duration or finite(expected_duration)
+    metadata=source_meta if source_meta is not None else audio_info(source)
+    duration=finite(metadata.get('duration')) or finite(expected_duration)
     if not duration: raise RuntimeError('Cannot determine audio duration for conversion.')
     if duration*quality*125>limit*1000000: raise RuntimeError('Estimated MP3 exceeds the cache limit.')
     cmd=[ffmpeg,'-hide_banner','-nostdin','-loglevel','error','-progress','pipe:1','-nostats','-i',str(source),'-map','0:a:0','-vn','-map_metadata','-1','-c:a','libmp3lame','-b:a',f'{quality}k']+(['-ar','24000'] if 16<=quality<64 else ['-ar','8000'] if quality<16 else [])+['-y',str(target)]
@@ -300,15 +310,15 @@ def convert_mp3(source, target, quality, limit, job, expected_duration=None, idl
         reader.join(timeout=2);proc.stdout.close()
     if not target.is_file() or not 0<target.stat().st_size<=limit*1000000: raise RuntimeError('Conversion output is missing or exceeds the storage limit.')
     progress(job,'validating',percent=None,speed=None,eta=None,encodeSpeed=None,encodedSeconds=None,mediaSeconds=None)
-    metadata=inspect(target)
-    if metadata.get('format',{}).get('format_name')!='mp3' or not any(x.get('codec_name')=='mp3' for x in metadata.get('streams',[])) or any(x.get('codec_type')=='video' for x in metadata.get('streams',[])): raise RuntimeError('FFmpeg output is not a valid MP3.')
-    try: actual=float(metadata['format']['duration'])
-    except (KeyError,TypeError,ValueError): raise RuntimeError('Cannot validate MP3 duration.') from None
-    if not math.isfinite(actual) or actual<duration-max(2,duration*.01): raise RuntimeError('Encoded MP3 is incomplete.')
+    metadata=audio_info(target)
+    if original_type(metadata)!='audio/mpeg': raise RuntimeError('FFmpeg output is not a valid MP3.')
+    actual=metadata['duration']
+    if actual<duration-max(2,duration*.01): raise RuntimeError('Encoded MP3 is incomplete.')
+    if output_meta is not None: output_meta.update(metadata)
     print(f'[Relay conversion] Validated {target.stat().st_size} bytes in {time.monotonic()-start:.1f}s',flush=True)
     return target
 
-BASE = [sys.executable,'-m','yt_dlp','--ignore-config','--no-cache-dir','--no-colors','--socket-timeout','20']
+BASE = [sys.executable,'-m','yt_dlp','--ignore-config','--cache-dir',str(ROOT.parent/'extractor-cache'),'--no-colors','--socket-timeout','20']
 # PATH already includes verified tool directories; explicitly select Deno and co-located FFmpeg tools.
 if os.environ.get('RELAY_DENO') and providers.tool('deno'): BASE += ['--js-runtimes','deno:'+providers.tool('deno')]
 if os.environ.get('RELAY_FFMPEG') and providers.tool('ffmpeg') and providers.tool('ffprobe') and Path(providers.tool('ffmpeg')).parent == Path(providers.tool('ffprobe')).parent: BASE += ['--ffmpeg-location',str(Path(providers.tool('ffmpeg')).parent)]
@@ -409,6 +419,7 @@ class Handler(BaseHTTPRequestHandler):
         host=self.headers.get('Host','').lower(); peer=self.client_address[0]
         if not self.remote(): return peer=='127.0.0.1' and host in {f'localhost:{self.server.server_port}',f'127.0.0.1:{self.server.server_port}'}
         if not (devices.private_ip(peer) or peer=='127.0.0.1'): return False
+        if peer=='127.0.0.1' and CONNECT.route() and host==urlsplit(CONNECT.route()).netloc: return True
         if peer=='127.0.0.1' and (re.fullmatch(r'[a-z0-9.-]+\.ts\.net(?::443)?',host) or host==f'127.0.0.1:{self.server.server_port}' or host==f'localhost:{self.server.server_port}'): return True
         name,sep,port=host.rpartition(':'); return bool(sep and port==str(self.server.server_port) and devices.private_ip(name))
     def device_auth(self): return not self.remote() or (DEVICE_STORE is not None and DEVICE_STORE.authorized(self.headers.get('Cookie')))
@@ -429,6 +440,9 @@ class Handler(BaseHTTPRequestHandler):
             if not self.remote() or not DEVICE_STORE or AUTH_BROWSER: return self.send_json(403,{'error':'Pairing unavailable; use guest mode on the PC.'})
             return self.send_json(200,{'ready':True})
         if u.path=='/api/devices': return self.send_json(200,self.device_info())
+        if u.path=='/api/devices/connect':
+            if self.remote(): return self.send_json(403,{'error':'Host only'})
+            return self.send_json(200,CONNECT.status())
         if u.path.startswith('/api/') and not self.device_auth(): return self.send_json(401,{'error':'Pair this device with Relay on your computer first.'})
         if u.path in ('/api/local-library','/api/local-audio'):
             if self.remote(): return self.send_json(403,{'error':'Host only'})
@@ -439,7 +453,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.6.2','addresses':[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.8.1','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream':
             vid=parse_qs(u.query).get('id',[''])[0]
@@ -452,12 +466,21 @@ class Handler(BaseHTTPRequestHandler):
             if not STREAM.acquire(timeout=2): return self.send_json(429,{'error':'Another online stream is active. Stop it first.'})
             started=False; iterator=None
             try:
-                # Same existing local engine; no alternate client or refusal bypass.
-                cmd=BASE+browser_args()+['--no-playlist','--no-progress','--no-warnings','--retries','0','--fragment-retries','0','--abort-on-unavailable-fragments','-f','bestaudio','-o','-','--','https://www.youtube.com/watch?v='+vid]
-                iterator=streaming.chunks(cmd,ffmpeg)
-                first=next(iterator)
+                common=BASE+browser_args()+['--no-playlist','--no-progress','--no-warnings','--retries','0','--fragment-retries','0','--abort-on-unavailable-fragments']
+                suffix=['-o','-','--','https://www.youtube.com/watch?v='+vid]
+                mime='audio/mpeg'
+                if not self.remote() and parse_qs(u.query).get('format',[''])[0]=='webm':
+                    iterator=streaming.native_chunks(common+['-f','bestaudio[ext=webm][acodec=opus][protocol=https]']+suffix)
+                    try:
+                        first=next(iterator); mime='audio/webm'
+                    except RuntimeError as e:
+                        iterator.close(); iterator=None
+                        if 'requested format is not available' not in str(e).lower(): raise
+                if iterator is None:
+                    iterator=streaming.chunks(common+['-f','bestaudio']+suffix,ffmpeg)
+                    first=next(iterator)
                 self.connection.settimeout(20)
-                self.send_response(200); self.send_header('Content-Type','audio/mpeg'); self.send_header('Cache-Control','no-store'); self.send_header('Accept-Ranges','none'); self.send_header('Connection','close'); self.end_headers(); started=True; self.close_connection=True
+                self.send_response(200); self.send_header('Content-Type',mime); self.send_header('Cache-Control','no-store'); self.send_header('Accept-Ranges','none'); self.send_header('Connection','close'); self.end_headers(); started=True; self.close_connection=True
                 self.wfile.write(first)
                 for data in iterator: self.wfile.write(data)
             except (BrokenPipeError,ConnectionResetError,TimeoutError): pass
@@ -565,13 +588,20 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(vid,str) or not VIDEO_ID.fullmatch(vid) or data.get('authorized') is not True: raise ValueError()
                 return self.send_json(200,{'ticket':stream_ticket(vid,self.headers.get('Cookie') if self.remote() else None)})
             except (ValueError,TypeError): return self.send_json(400,{'error':'Invalid video or missing authorization'})
+        if self.path=='/api/usb-inventory':
+            if self.remote(): return self.send_json(403,{'error':'Host only'})
+            try: self.json_body(4096)
+            except (ValueError,TypeError): return self.send_json(400,{'error':'Invalid request'})
+            return self.send_json(200,{'inventory':transfers.read_usb_inventory()})
         if self.path=='/api/transfer-export':
             if self.remote() or not SHARES: return self.send_json(403,{'error':'Host only'})
             try:
-                data=self.json_body(100000); mode=data.get('mode');
+                data=self.json_body(2000000); mode=data.get('mode');
                 if mode not in ('usb','bluetooth','folder'): raise ValueError('Invalid transfer mode')
-                folder,n=transfers.stage(SHARES,data.get('keys'),ROOT.parent/'transfer-exports');
-                if mode in ('usb','bluetooth'): transfers.make_bundle(folder,SHARES,data.get('keys'))
+                keys=data.get('keys'); metadata=data.get('metadata',[])
+                if mode in ('usb','bluetooth'):
+                    folder,_=transfers.bundle_stage(SHARES,keys,ROOT.parent/'transfer-exports',metadata); n=len(keys)
+                else: folder,n=transfers.stage(SHARES,keys,ROOT.parent/'transfer-exports')
                 transfers.launch_transfer(folder,mode)
                 return self.send_json(200,{'count':n,'folder':str(folder)})
             except (ValueError,RuntimeError,OSError,TypeError) as e: return self.send_json(400,{'error':str(e)[:300]})
@@ -594,10 +624,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith('/api/devices/'):
             if self.remote() or AUTH_BROWSER or not DEVICE_STORE: return self.send_json(403,{'error':'Manage devices on your computer in guest mode.'})
             try:
-                self.json_body(4096)
+                data=self.json_body(4096)
+                if self.path=='/api/devices/connect':
+                    if data.get('enabled') is False: CONNECT.disable(); return self.send_json(200,CONNECT.status())
+                    enable_devices(); CONNECT.configure(data.get('url',''),data.get('key','')); DEVICE_STORE.set_enabled(True); return self.send_json(200,CONNECT.status())
                 if self.path=='/api/devices/invite':
-                    enable_devices(); DEVICE_STORE.set_enabled(True); code=DEVICE_STORE.invite(); info=self.device_info(); info['code']=code; _,fp=tls_identity(); info['links']=[f'https://{ip}:{DEVICE_PORT}/#pair={code}&pin={fp}' for ip in devices.addresses()]; info['qr']=[base64.b64encode(invite_qr(link).encode()).decode() for link in info['links']]; ips=[urlsplit(link).hostname for link in info['links']][:6]; info['autoLink']=(info['links'][0]+'&alt='+','.join(ips[1:])) if len(ips)>1 else (info['links'][0] if ips else ''); info['autoQR']=base64.b64encode(invite_qr(info['autoLink']).encode()).decode() if info['autoLink'] else ''; return self.send_json(200,info)
-                if self.path=='/api/devices/disable': disable_devices(); DEVICE_STORE.set_enabled(False); return self.send_json(200,self.device_info())
+                    enable_devices(); DEVICE_STORE.set_enabled(True); code=DEVICE_STORE.invite(); info=self.device_info(); info['code']=code; _,fp=tls_identity(); info['links']=[f'https://{ip}:{DEVICE_PORT}/#pair={code}&pin={fp}' for ip in devices.addresses()]; info['qr']=[base64.b64encode(invite_qr(link).encode()).decode() for link in info['links']]; ips=[urlsplit(link).hostname for link in info['links']][:6]; info['autoLink']=(info['links'][0]+'&alt='+','.join(ips[1:])) if len(ips)>1 else (info['links'][0] if ips else ''); info['autoQR']=base64.b64encode(invite_qr(info['autoLink']).encode()).decode() if info['autoLink'] else ''; route=CONNECT.route() if CONNECT.status()['connected'] else ''; info['internetLink']=route+'/#pair='+code+'&pin='+fp+('&alt='+','.join(ips[:5]) if ips else '') if route else ''; info['internetQR']=base64.b64encode(invite_qr(info['internetLink']).encode()).decode() if route else ''; return self.send_json(200,info)
+                if self.path=='/api/devices/disable': CONNECT.disable(); disable_devices(); DEVICE_STORE.set_enabled(False); return self.send_json(200,self.device_info())
                 if self.path=='/api/devices/revoke': DEVICE_STORE.revoke(); return self.send_json(200,self.device_info())
             except (OSError,ValueError,TypeError) as e: return self.send_json(400,{'error':f'Device setup failed: {e}'})
             return self.send_json(404,{'error':'Not found'})
@@ -622,27 +655,19 @@ class Handler(BaseHTTPRequestHandler):
                     output_meta=audio_info(path)
                 else:
                     url='https://www.youtube.com/watch?v='+vid
-                    # Check duration before fetching audio; enforce the output limit again after conversion.
-                    info=json.loads(run(['--no-playlist','-f','bestaudio','--skip-download','--dump-single-json','--',url],90,authenticated=True))
-                    dur=info.get('duration')
-                    if not isinstance(dur,(int,float)) or dur<=0 or info.get('is_live'): raise RuntimeError('Live streams and unknown-length videos are not supported.')
-                    hint={'codec':str(info.get('acodec') or 'unknown'),'kbps':finite(info.get('abr')),'size':finite(info.get('filesize')) or finite(info.get('filesize_approx')),'duration':dur,'sampleRate':finite(info.get('asr')),'channels':finite(info.get('audio_channels')),'estimated':True}
-                    if not hint['size'] and hint['kbps']: hint['size']=round(dur*hint['kbps']*125)
-                    progress(job,'connecting',sourceAudio=hint)
-                    info_file=Path(d)/'resolved.json'
-                    info_file.write_text(json.dumps(info),encoding='utf-8')
-                    download_args=['--no-playlist','--retries','0','--fragment-retries','0','--concurrent-fragments','4','--abort-on-unavailable-fragments','--continue','-f','bestaudio','--max-filesize','750M','--fixup','never','-o',str(Path(d)/'source.%(ext)s')]
-                    resolved_args=download_args+['--load-info-json',str(info_file)]
-                    # Only retry transient transport failures, never refusals or rate limits.
+                    # One extractor process performs the duration filter, metadata report and fetch.
+                    # The report contains only public technical fields, never source URLs or cookies.
+                    download_args=download_options(d, url)
                     for attempt in range(2):
                         try:
-                            run_with_progress(resolved_args if attempt==0 else download_args+['--',url],job,1800)
+                            info=run_with_progress(download_args,job,1800)
                             break
                         except RuntimeError as e:
                             if attempt or diagnose(str(e))[0]!='transient': raise
                             progress(job,'retrying',percent=None,speed=None,eta=None,attempt=2)
-                            time.sleep(3)
+                            time.sleep(1)
                             progress(job,'connecting',percent=None,speed=None,eta=None)
+                    dur=source_hint(info)['duration']
 
                     candidates=[p for p in Path(d).glob('source.*') if p.is_file() and p.suffix not in ('.part','.ytdl','.tmp') and p.name.count('.')==1]
                     if len(candidates)!=1: raise RuntimeError('Download did not produce a single completed source audio file.')
@@ -683,7 +708,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.6.2: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.8.1: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'
@@ -695,6 +720,6 @@ if __name__=='__main__':
             time.sleep(300); SHARES.prune(); transfers.prune(ROOT.parent/"transfer-exports")
     threading.Thread(target=expire_shares,daemon=True).start()
     if DEVICE_STORE.data.get('enabled') and not AUTH_BROWSER:
-        try: enable_devices(); print(f'Paired device access enabled on private network port {DEVICE_PORT}.',flush=True)
+        try: enable_devices(); CONNECT.start(); print(f'Paired device access enabled on private network port {DEVICE_PORT}.',flush=True)
         except OSError as e: print(f'Device listener unavailable: {e}',flush=True)
     ThreadingHTTPServer((args.host,args.port),Handler).serve_forever()

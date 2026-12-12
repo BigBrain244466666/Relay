@@ -26,3 +26,8 @@
 
 local-music-index.json
 local-music-index.tmp
+
+**/internet-connect.json
+**/internet-connect.tmp
+
+**/extractor-cache/

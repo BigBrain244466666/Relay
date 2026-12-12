@@ -10,13 +10,15 @@ import java.util.*;
 final class Standalone {
  // Independent extraction processes; exclusive lock only for engine updates.
  private static final java.util.concurrent.locks.ReadWriteLock ENGINE=new java.util.concurrent.locks.ReentrantReadWriteLock(true);
+ private static final Object[] RESOLVE_LOCKS=new Object[16];
+ static {for(int i=0;i<RESOLVE_LOCKS.length;i++)RESOLVE_LOCKS[i]=new Object();}
  private static final Map<String,Entry> CACHE=new LinkedHashMap<>(16,.75f,true);
  private static final class Entry {final long until;final android.net.Network network;final String json;Entry(long until,android.net.Network network,String json){this.until=until;this.network=network;this.json=json;}}
  private static android.net.Network network(Context c){return ((android.net.ConnectivityManager)c.getSystemService(Context.CONNECTIVITY_SERVICE)).getActiveNetwork();}
  static void warm(Context c)throws Exception{ENGINE.readLock().lockInterruptibly();try{YoutubeDL.getInstance().init(c.getApplicationContext());}finally{ENGINE.readLock().unlock();}}
  static void invalidate(String id){synchronized(CACHE){CACHE.remove(id);}}
  private static JSONObject cached(Context c,String id)throws Exception{synchronized(CACHE){Entry e=CACHE.get(id);if(e==null)return null;if(e.until<=android.os.SystemClock.elapsedRealtime()||e.network==null||!e.network.equals(network(c))){CACHE.remove(id);return null;}return new JSONObject(e.json);}}
- private static void remember(Context c,String id,JSONObject media,android.net.Network before){if(before==null||!before.equals(network(c)))return;long ttl=120000;String query=android.net.Uri.parse(media.optString("url")).getQueryParameter("expire");if(query!=null)try{ttl=Math.min(ttl,Long.parseLong(query)*1000L-System.currentTimeMillis()-60000);}catch(NumberFormatException ignored){}if(ttl<=0)return;synchronized(CACHE){CACHE.put(id,new Entry(android.os.SystemClock.elapsedRealtime()+ttl,before,media.toString()));while(CACHE.size()>12)CACHE.remove(CACHE.keySet().iterator().next());}}
+ private static void remember(Context c,String id,JSONObject media,android.net.Network before){if(before==null||!before.equals(network(c)))return;long ttl=300000;String query=android.net.Uri.parse(media.optString("url")).getQueryParameter("expire");if(query!=null)try{ttl=Math.min(ttl,Long.parseLong(query)*1000L-System.currentTimeMillis()-60000);}catch(NumberFormatException ignored){}if(ttl<=0)return;synchronized(CACHE){CACHE.put(id,new Entry(android.os.SystemClock.elapsedRealtime()+ttl,before,media.toString()));while(CACHE.size()>12)CACHE.remove(CACHE.keySet().iterator().next());}}
 
  private static YoutubeDLRequest request(String target){return new YoutubeDLRequest(target).addOption("--ignore-config").addOption("--socket-timeout",15).addOption("--retries",1).addOption("--extractor-retries",1).addOption("--no-warnings");}
  private static JSONObject execute(Context c,YoutubeDLRequest r)throws Exception{ENGINE.readLock().lockInterruptibly();try{YoutubeDL engine=YoutubeDL.getInstance();engine.init(c.getApplicationContext());String result=engine.execute(r,UUID.randomUUID().toString()).getOut();return new JSONObject(result.trim());}finally{ENGINE.readLock().unlock();}}
@@ -28,11 +30,13 @@ final class Standalone {
  }
  static JSONObject resolve(Context c,String id)throws Exception{
   if(!id.matches("[A-Za-z0-9_-]{11}"))throw new IOException("Invalid video ID");
+  synchronized(RESOLVE_LOCKS[Math.floorMod(id.hashCode(),RESOLVE_LOCKS.length)]){
   JSONObject prior=cached(c,id);if(prior!=null)return prior;android.net.Network before=network(c);
   JSONObject e=execute(c,request("https://www.youtube.com/watch?v="+id).addOption("--no-playlist").addOption("--skip-download").addOption("--dump-single-json").addOption("-f","bestaudio[ext=m4a][protocol=https]/bestaudio[ext=webm][protocol=https]/bestaudio[protocol=https]"));
   String url=e.optString("url");URI u=new URI(url);if(!"https".equalsIgnoreCase(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null||!"none".equals(e.optString("vcodec")))throw new IOException("No compatible HTTPS audio-only stream available. Try another track or open YouTube.");
   JSONObject h=e.optJSONObject("http_headers"),safe=new JSONObject();if(h!=null){Iterator<String> it=h.keys();while(it.hasNext()){String k=it.next(),v=h.optString(k);if(Arrays.asList("user-agent","accept","accept-language","referer","origin").contains(k.toLowerCase(Locale.ROOT))&&!v.contains("\r")&&!v.contains("\n"))safe.put(k,v);}}
   JSONObject media=new JSONObject().put("url",url).put("headers",safe).put("duration",e.optDouble("duration",0)).put("size",e.optLong("filesize",e.optLong("filesize_approx",-1))).put("codec",e.optString("acodec")).put("kbps",e.optDouble("abr",0));remember(c,id,media,before);return media;
+  }
  }
  static String captions(Context c,String id)throws Exception{
   if(!id.matches("[A-Za-z0-9_-]{11}"))throw new IOException("Invalid video ID");

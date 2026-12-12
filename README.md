@@ -1,3 +1,21 @@
+# Relay Music 5.8.1 — Faster Playback
+
+This update enables the media engine’s reusable extractor cache, streams compatible original WebM/Opus audio on desktop without transcoding, and combines duration filtering, metadata reporting and downloading in one engine process. MP3 conversion validates input and output once each. Android Full shares concurrent same-track resolutions and retains valid stream URLs for up to five minutes on the same network. Automatic captions wait for playback startup. Remote Android streaming retains MP3 compatibility. Cold provider response times, long downloads and source refusals are not guaranteed to improve.
+
+**No external service is needed for nearby transfers.** Windows USB File Transfer (MTP) is the recommended connection for isolated public Wi-Fi. Android Full and Lite receive verified bundles and maintain a phone inventory. Once you choose Music / Relay Inbox, the Windows client attempts to read the inventory automatically, skipping identical audio on later transfers. Bluetooth uses the native system file transfer wizard, and experimental Wi-Fi Direct creates an Android-owned private group for Windows to join. See [Universal Sync instructions](docs/UNIVERSAL-SYNC.md).
+
+Playlist memberships are merged additively, empty folders filled, and newer timestamped favorites exchanged for existing saved tracks. Offline retry skips verified tracks, not arbitrary partially copied ZIP bytes. Direct wireless and Windows MTP need real-device testing. Remote internet sync remains optional.
+
+## Optional internet transport (introduced in 5.7)
+
+**Internet pairing without a separate VPN app.** 5.7 adds an optional self-hosted outbound WebSocket relay for Windows/macOS desktop and Android Full/Lite. Local LAN, USB and existing VPN routes remain available. The relay forwards the existing PC-to-phone pinned TLS connection as opaque bytes; the pairing code, device session and audio remain encrypted inside that connection. This is not a general-purpose network proxy.
+
+**One-time hosting required:** deploy the included `render.yaml` from this repository (or run `connect/server.py` behind your own HTTPS WebSocket-capable host), then enter the service HTTPS URL and its deployment access key in Desktop → Send to phone → Relay Connect. Wait for `Internet relay connected`, generate a new QR, and scan the Internet QR with Android 5.7.0 or later. See [the deployment guide](docs/RELAY-CONNECT.md). A server is not bundled as a publicly hosted service; GitHub releases alone cannot provide it. Use only where network policy permits. Free hosting has sleep, quotas and bandwidth limits. No claim of unlimited free relaying.
+
+The PC must stay awake and Relay must be running for PC-assisted playback and transfers. Android Full remains standalone for direct media playback; internet pairing is optional. iOS web does not support the new pinned WebSocket transport. The Windows build and local broker/PC TLS integration test are verified; hosted WSS and physical Android operation require testing. Build APKs through GitHub Actions, then use tag `v5.8.1` for the usual automatic prerelease.
+
+---
+
 # Relay Music 5.6 — Immersive player & library update
 
 **New:** duration-aware stream timelines, pitch-preserving rate control, adaptive loudness, room reverb, folder import, library grouping/sorting, named playlists, lyrics attachment, artwork-tinted UI and stronger bass-responsive lighting. Desktop Now Playing hides the duplicate bottom player. Android Full integrates its controls under the spectrum.

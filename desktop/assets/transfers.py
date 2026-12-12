@@ -1,5 +1,6 @@
 """Host-only staging for Windows MTP/USB and OS Bluetooth transfers."""
 import os, re, shutil, subprocess, time, tempfile, zipfile, hashlib, json, uuid
+from offline_sync import clean_metadata
 from pathlib import Path
 EXT={'audio/mpeg':'mp3','audio/mp4':'m4a','audio/webm':'webm','audio/ogg':'ogg','audio/aac':'aac','audio/wav':'wav','audio/flac':'flac'}
 def filename(row):
@@ -34,9 +35,12 @@ def stage(shares,keys,root):
         return dest,n
     except Exception:shutil.rmtree(dest,ignore_errors=True);raise
 
-def make_bundle(folder,shares,keys):
+def make_bundle(folder,shares,keys,metadata=None):
     """Standard ZIP with bounded manifest, stable IDs, and per-track SHA-256."""
     folder=Path(folder); rows=[]; sources=[]
+    if not isinstance(keys,list) or len(keys)>500 or len(set(keys))!=len(keys): raise ValueError('Invalid track selection')
+    metadata=clean_metadata(metadata or [])
+    if not keys and not metadata: raise ValueError('Nothing to transfer')
     for i,key in enumerate(keys):
         row,stream=shares.open(key)
         with stream:
@@ -51,13 +55,38 @@ def make_bundle(folder,shares,keys):
         rows.append(item);sources.append(shares.root/(key+'.audio'))
     path=folder/('Relay-transfer-'+uuid.uuid4().hex[:12]+'.zip')
     with zipfile.ZipFile(path,'w',compression=zipfile.ZIP_STORED,allowZip64=True) as z:
-        z.writestr('relay.json',json.dumps({'format':'relay-music-1','tracks':rows},ensure_ascii=False))
+        z.writestr('relay.json',json.dumps({'format':'relay-music-1','tracks':rows,'metadata':metadata},ensure_ascii=False))
         for row,src in zip(rows,sources):z.write(src,row['entry'])
         z.writestr('relay.complete','complete')
     # Keep only the bundle in the OS transfer folder (share originals remain intact).
     for f in folder.iterdir():
         if f!=path and f.is_file():f.unlink()
     return path
+
+def bundle_stage(shares,keys,root,metadata=None):
+    root=Path(root); root.mkdir(parents=True,exist_ok=True); prune(root)
+    folder=Path(tempfile.mkdtemp(prefix='Relay-',dir=root))
+    try: return folder,make_bundle(folder,shares,keys,metadata)
+    except Exception: shutil.rmtree(folder,ignore_errors=True); raise
+
+def read_usb_inventory():
+    """Try to copy a receipt from exactly one unlocked Windows MTP device.
+
+    Shell CopyHere is asynchronous. Never mistake a missing receipt for success.
+    No ADB, USB debugging, driver installation or arbitrary file access.
+    """
+    if os.name!='nt': return None
+    with tempfile.TemporaryDirectory(prefix='Relay-receipt-') as tmp:
+        env=os.environ.copy(); env['RELAY_RECEIPT_FOLDER']=tmp
+        script=r"""$ErrorActionPreference='Stop';$s=New-Object -ComObject Shell.Application;$hits=@();$stores=0;foreach($d in $s.NameSpace(17).Items()){if(!$d.IsFolder -or $d.IsFileSystem){continue};try{foreach($st in $d.GetFolder.Items()){if(!$st.IsFolder){continue};$music=$st.GetFolder.ParseName('Music');if(!$music){continue};$stores++;$inbox=$music.GetFolder.ParseName('Relay Inbox');if($inbox){$f=$inbox.GetFolder.ParseName('Relay-library.json');if($f){$hits+=@($f)}}}}catch{}};if($stores -ne 1 -or $hits.Count -ne 1){exit 0};$dst=$s.NameSpace($env:RELAY_RECEIPT_FOLDER);if(!$dst){exit 0};$dst.CopyHere($hits[0],20);$p=Join-Path $env:RELAY_RECEIPT_FOLDER 'Relay-library.json';for($i=0;$i -lt 30;$i++){Start-Sleep -Milliseconds 200;if(Test-Path -LiteralPath $p){try{$v=Get-Content -LiteralPath $p -Raw -Encoding UTF8|ConvertFrom-Json;if($v.format -eq 'relay-inventory-1'){exit 0}}catch{}}}"""
+        try:
+            subprocess.run([str(Path(os.environ['SystemRoot'])/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'),'-NoProfile','-STA','-NonInteractive','-Command',script],env=env,timeout=12,capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
+            p=Path(tmp)/'Relay-library.json'
+            if not p.is_file() or p.stat().st_size>2_000_000:return None
+            data=json.loads(p.read_text(encoding='utf-8-sig'))
+            if not isinstance(data,dict) or data.get('format')!='relay-inventory-1' or not isinstance(data.get('tracks'),list) or len(data['tracks'])>500:return None
+            return data
+        except (OSError,ValueError,subprocess.SubprocessError):return None
 
 def launch_transfer(folder,mode):
     if os.name!='nt':raise RuntimeError('Windows transfer dialogs are only available in the desktop app.')

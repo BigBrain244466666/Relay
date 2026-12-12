@@ -29,6 +29,13 @@ def tailscale_addresses():
 
 def addresses():
     found=tailscale_addresses()
+    if os.name=='nt':
+        # Include newly joined Wi-Fi Direct / USB tethering interface addresses.
+        try:
+            exe=str(Path(os.environ['SystemRoot'])/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe')
+            out=subprocess.run([exe,'-NoProfile','-NonInteractive','-Command','Get-NetIPAddress -AddressFamily IPv4 | Where-Object {$_.AddressState -eq "Preferred"} | Select-Object -ExpandProperty IPAddress'],capture_output=True,text=True,timeout=4,creationflags=subprocess.CREATE_NO_WINDOW,check=True)
+            found.update(x.strip() for x in out.stdout.splitlines() if private_ip(x.strip()))
+        except (KeyError,OSError,subprocess.SubprocessError): pass
     try: found.update(x[4][0] for x in socket.getaddrinfo(socket.gethostname(),None,socket.AF_INET))
     except OSError: pass
     try:

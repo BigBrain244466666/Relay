@@ -54,3 +54,35 @@ def chunks(source_cmd, ffmpeg, *, timeout=45):
     finally:
         done.set()
         stop(encoder); stop(source)
+
+
+def native_chunks(source_cmd, *, timeout=45):
+    """Pass supported original audio through without a transcoder, bounded in memory."""
+    proc=subprocess.Popen(source_cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    q=queue.Queue(maxsize=8); done=threading.Event(); errors=[]
+    def put(value):
+        while not done.is_set():
+            try: q.put(value,timeout=.25); return
+            except queue.Full: continue
+    def read_audio():
+        try:
+            while not done.is_set():
+                data=proc.stdout.read1(8192)
+                if not data: break
+                put(data)
+        finally: put(None)
+    def read_errors():
+        for line in proc.stderr:
+            errors.append(re.sub(r'https?://\S+','[URL redacted]',line.decode('utf8','replace').strip())[:250]); del errors[:-8]
+    reader=threading.Thread(target=read_audio,daemon=True); err=threading.Thread(target=read_errors,daemon=True)
+    reader.start(); err.start(); total=0
+    try:
+        while True:
+            try: data=q.get(timeout=timeout)
+            except queue.Empty: raise RuntimeError('Audio stream stalled.') from None
+            if data is None: break
+            total+=len(data); yield data
+        rc=proc.wait(timeout=5); err.join(timeout=1)
+        if rc or not total: raise RuntimeError(' '.join(errors[-3:]) or 'Source did not provide playable audio.')
+    finally:
+        done.set(); stop(proc); reader.join(timeout=1); err.join(timeout=1)
