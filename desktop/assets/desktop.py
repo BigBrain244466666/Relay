@@ -2,7 +2,7 @@
 import os, pathlib, ctypes, uuid, json
 from ctypes import wintypes
 
-APP_ID = 'RelayMusic.Desktop.Player'
+from windows_identity import APP_ID, register_start_shortcut, set_taskbar_properties
 root = pathlib.Path(__file__).resolve().parent.parent
 icon_path = pathlib.Path(__file__).resolve().with_name('relay.ico')
 # Identify the actual window-host process, not just the Go launcher.
@@ -76,6 +76,29 @@ class Bridge:
     def show_mini(self):
         mini.show()
 
+def migrate_previous_backup():
+    if os.name!='nt':return
+    source=os.environ.get('RELAY_MIGRATED_FROM');target=os.environ.get('RELAY_LAUNCHER_EXE')
+    if not source or not target or pathlib.Path(source).resolve()==pathlib.Path(target).resolve():return
+    import release_update, shutil, tempfile
+    for candidate in release_update.rollback_candidates('Desktop',source):
+        if candidate.get('legacy'):continue
+        try:
+            backup=pathlib.Path(candidate['path']);digest=release_update.fingerprint(backup)
+            if digest!=candidate['digest']:continue
+            if any(b.get('digest')==digest for b in release_update.rollback_candidates('Desktop',target)):return
+            stage=pathlib.Path(tempfile.mkdtemp(prefix='.relay-update-',dir=pathlib.Path(target).parent))
+            try:
+                shutil.copy2(backup,stage/'previous')
+                if release_update.fingerprint(stage/'previous')!=digest:raise ValueError('Backup copy mismatch')
+                (stage/'backup.json').write_text(json.dumps({'platform':'Desktop','version':candidate['version'],'target':str(pathlib.Path(target).resolve()),'digest':digest}),encoding='utf-8')
+            except Exception:
+                shutil.rmtree(stage,ignore_errors=True);raise
+            return
+        except Exception as e:print('Previous backup migration:',e,flush=True)
+try:migrate_previous_backup()
+except Exception as e:print('Backup migration:',e,flush=True)
+
 APP_VERSION = json.loads(pathlib.Path(__file__).with_name('release.json').read_text(encoding='utf-8'))['version']
 window = webview.create_window('Relay Music '+APP_VERSION, 'http://localhost:8765/?relay='+APP_VERSION, width=1180, height=800, min_size=(720,520), text_select=True, background_color='#11151d', js_api=Bridge())
 
@@ -139,49 +162,6 @@ window.events.closing += close_to_tray
 window.events.closed += close_main
 mini.events.closing += close_mini
 
-class GUID(ctypes.Structure):
-    _fields_ = [('bytes', ctypes.c_ubyte * 16)]
-    @classmethod
-    def parse(cls, value): return cls.from_buffer_copy(uuid.UUID(value).bytes_le)
-
-class PROPERTYKEY(ctypes.Structure):
-    _fields_ = [('fmtid', GUID), ('pid', ctypes.c_uint32)]
-
-class PROPVARIANT(ctypes.Structure):
-    # Native PROPVARIANT layout (VT_LPWSTR uses the first union pointer).
-    _fields_ = [('vt',ctypes.c_ushort), ('reserved',ctypes.c_ushort*3), ('value',ctypes.c_void_p*2)]
-
-
-def set_taskbar_properties(hwnd):
-    """Set per-window shell properties before showing the native form."""
-    shell = ctypes.WinDLL('shell32')
-    get = shell.SHGetPropertyStoreForWindow
-    get.argtypes = [wintypes.HWND, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)]
-    get.restype = ctypes.c_long
-    iid = GUID.parse('886d8eeb-8cf2-4446-8d02-cdba1dbdcf99')
-    fmtid = GUID.parse('9f4c2855-9f79-4b39-a8d0-e1d42de1d5f3')
-    store = ctypes.c_void_p()
-    def check(hr):
-        if hr < 0: raise OSError(f'Property store HRESULT {hr:#x}')
-    check(get(hwnd, ctypes.byref(iid), ctypes.byref(store)))
-    vtable = ctypes.cast(store, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
-    release = ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(vtable[2])
-    set_value = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.POINTER(PROPERTYKEY), ctypes.POINTER(PROPVARIANT))(vtable[6])
-    try:
-        values = [(3, str(icon_path)+',0')]
-        launcher = os.environ.get('RELAY_LAUNCHER_EXE', '')
-        if launcher and pathlib.Path(launcher).is_file():
-            values.insert(0, (2, '"'+launcher+'"'))
-        values.append((5, APP_ID))  # Explicit window ID must be set last.
-        for pid, value in values:
-            key = PROPERTYKEY(fmtid, pid)
-            pv = PROPVARIANT()
-            buf = ctypes.create_unicode_buffer(value)
-            pv.vt = 31  # VT_LPWSTR; SetValue copies the string.
-            pv.value[0] = ctypes.addressof(buf)
-            check(set_value(store, ctypes.byref(key), ctypes.byref(pv)))
-    finally: release(store)
-
 _native_icon = None
 
 def install_icon():
@@ -196,7 +176,11 @@ def install_icon():
         form.ShowIcon = True
         form.ShowInTaskbar = True
         hwnd = int(form.Handle.ToInt64())
-        try: set_taskbar_properties(hwnd)
+        launcher=os.environ.get('RELAY_LAUNCHER_EXE','')
+        if launcher and pathlib.Path(launcher).is_file():
+            try: register_start_shortcut(launcher)
+            except Exception as e: print('Start menu registration:',e,flush=True)
+        try: set_taskbar_properties(hwnd, launcher, icon_path)
         except Exception as e: print('Taskbar shell properties:', e, flush=True)
         print('Relay native window icon assigned:', icon_path, flush=True)
     except Exception as e: print('Window icon:', e, flush=True)

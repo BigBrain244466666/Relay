@@ -20,5 +20,5 @@ class PlaybackRoutes(unittest.TestCase):
         gradle=(ROOT/'app/build.gradle').read_text()
         self.assertIn("applicationId 'com.relaymusic.player'",gradle)
         self.assertIn("applicationIdSuffix '.full'",gradle)
-        self.assertIn("versionCode 606; versionName '5.9.16'",gradle)
+        self.assertIn("versionCode 607; versionName '5.9.17'",gradle)
 if __name__=='__main__': unittest.main()

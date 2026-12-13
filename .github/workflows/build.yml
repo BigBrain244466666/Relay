@@ -52,6 +52,21 @@ jobs:
           name: Relay-iOS-Web
           path: Relay-iOS-Web.zip
           if-no-files-found: error
+  windows-identity:
+    runs-on: windows-latest
+    needs: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Relay-Windows
+          path: windows-test
+      - name: Verify native application identity
+        shell: powershell
+        run: ./desktop/test-windows-identity.ps1 -Executable ./windows-test/Relay-Desktop.exe
   android:
     runs-on: ubuntu-latest
     steps:
@@ -205,7 +220,7 @@ jobs:
   release:
     name: Publish version release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [desktop, android, macos]
+    needs: [desktop, android, macos, windows-identity]
     runs-on: ubuntu-latest
     permissions:
       contents: write
