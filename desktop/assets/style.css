@@ -105,3 +105,15 @@ button.repeat-active{color:var(--accent)!important;background:rgba(var(--song-rg
 body[data-standalone] #playlistSearch,body[data-standalone] #playlistLink{display:none!important}
 
 #listeningStatsDialog{width:min(670px,94vw)}.listen-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.listen-stat-card{padding:12px;border:1px solid var(--line,#34414f);border-radius:12px;background:rgba(128,150,180,.07)}.listen-stat-card strong,.listen-stat-card small,.listen-rank small{display:block}.listen-stat-card strong{font-size:1.25rem}.listen-stat-card small,.listen-rank small{color:var(--muted)}.listen-day{display:grid;grid-template-columns:36px 1fr 90px;gap:12px;align-items:center;margin:9px 0;font-size:.85rem}.listen-meter{background:rgba(128,150,180,.17);height:7px;border-radius:8px;overflow:hidden}.listen-meter div{height:100%;background:var(--accent,#a8f5d1);border-radius:8px}.listen-rank{display:grid;grid-template-columns:25px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line,#34414f)}.listen-rank strong{overflow-wrap:anywhere}.listen-rank>span:last-child{color:var(--muted);font-size:.85rem}#listeningStatsBody h3{margin-top:22px}
+
+/* 5.10.6 — breathing room without another control row; centered studio. */
+@media(min-width:1101px){.player{padding:12px 24px 10px}.player .progress{margin-top:5px}.player-top{gap:14px}.player-extra{gap:10px}}
+.visual-details{display:contents}
+@media(min-width:950px) and (min-aspect-ratio:4/3){
+  .now-playing .visual-content{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto minmax(min-content,1fr);align-content:stretch;align-items:center;justify-items:center;row-gap:16px;padding:clamp(16px,2.6vw,40px);min-height:100%;}
+  .now-playing .visual-top{grid-column:1/-1;grid-row:1;align-self:start}
+  .now-playing .visual-stage{grid-column:1;grid-row:2;align-self:center;width:min(100%,68vh,640px);height:auto}
+  .now-playing .visual-details{grid-column:2;grid-row:2;display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:center;gap:12px;width:min(100%,720px);min-width:0;padding-block:12px}
+  .now-playing .visual-details>*{max-width:100%}
+  .now-playing .visual-details h2{margin:0}
+}

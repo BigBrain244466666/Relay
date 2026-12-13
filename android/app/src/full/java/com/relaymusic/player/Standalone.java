@@ -17,7 +17,8 @@ final class Standalone {
  private static final Map<String,Entry> CACHE=new LinkedHashMap<>(16,.75f,true);
  private static final class Entry {final long until;final android.net.Network network;final String json;Entry(long until,android.net.Network network,String json){this.until=until;this.network=network;this.json=json;}}
  private static android.net.Network network(Context c){return ((android.net.ConnectivityManager)c.getSystemService(Context.CONNECTIVITY_SERVICE)).getActiveNetwork();}
- private static synchronized void initialize(YoutubeDL engine,Context c)throws Exception{engine.init(c.getApplicationContext());}
+ private static boolean initialized=false;
+ private static synchronized void initialize(YoutubeDL engine,Context c)throws Exception{if(!initialized){engine.init(c.getApplicationContext());initialized=true;}}
  static void warm(Context c)throws Exception{ENGINE.readLock().lockInterruptibly();try{initialize(YoutubeDL.getInstance(),c);}finally{ENGINE.readLock().unlock();}}
  static void invalidate(String id){synchronized(CACHE){CACHE.remove(id);}}
  private static JSONObject cached(Context c,String id)throws Exception{synchronized(CACHE){Entry e=CACHE.get(id);if(e==null)return null;if(e.until<=android.os.SystemClock.elapsedRealtime()||e.network==null||!e.network.equals(network(c))){CACHE.remove(id);return null;}return new JSONObject(e.json);}}

@@ -13,6 +13,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.SeekParameters;
 import androidx.media3.exoplayer.audio.AudioSink;
@@ -44,7 +45,7 @@ import java.util.Collections;
             }
         };
         renderers.setEnableDecoderFallback(true);
-        p=new ExoPlayer.Builder(context,renderers).build();
+        p=new ExoPlayer.Builder(context,renderers).setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(15000,50000,500,2000).build()).build();
         p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,true).build());
         p.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),false);
         p.setWakeMode(C.WAKE_MODE_LOCAL);

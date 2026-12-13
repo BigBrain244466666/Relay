@@ -101,7 +101,7 @@ Import supported metadata exports from Spotify, Apple Music, YouTube Music and o
 - Desktop and web: **Offline library → Import playlists**.
 - Android Full: **Settings → Import playlists** (JSON, CSV or extended M3U; convert Apple XML to CSV first).
 
-Direct service-account connections, playlist URL importing and subscription-audio extraction are not provided. Matching cannot guarantee that every commercial track is available. See [Playlist Import](docs/PLAYLIST-IMPORT.md).
+On desktop and host-connected web, choose **YouTube playlists** in the search source menu to discover public playlists without an API key, or use **Open playlist link**. Preview and save authorized tracks using the download queue. Standalone GitHub Pages and native Android do not have YouTube playlist discovery. Direct service-account connections and subscription-audio extraction are not provided. Matching cannot guarantee that every commercial track is available. See [Playlist Import](docs/PLAYLIST-IMPORT.md).
 
 ## Connect your devices
 
