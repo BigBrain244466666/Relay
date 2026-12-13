@@ -67,7 +67,7 @@ Download the package for your device from [GitHub Releases](https://github.com/B
 ## Platform capabilities
 
 | Capability | Windows | macOS¹ | Android Full | Android Lite | Web / iOS¹ |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| --- | :---: | :---: | :---: | :---: | :---: |
 | Local/offline playback | ✓ | ✓ | ✓ | ✓ | ✓² |
 | Independent YouTube discovery / audio engine³ | ✓ | ✓ | ✓ | PC-assisted | PC-assisted |
 | Speed controls and enhanced audio effects⁴ | ✓ | ✓ | ✓ | — | Limited |

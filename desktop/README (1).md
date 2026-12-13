@@ -1,0 +1,187 @@
+<p align="center">
+  <img src="desktop/assets/icon-512.png" alt="Relay Music logo" width="96" />
+</p>
+
+<h1 align="center">Relay Music</h1>
+
+<p align="center">
+  <strong>Your music. Your devices. Your library.</strong>
+  <br />
+  A local-first music player for discovering, organizing, playing and transferring audio.
+</p>
+
+<p align="center">
+  <a href="https://github.com/BigBrain244466666/Relay/releases"><img src="https://img.shields.io/badge/Download-Releases-68d6b1?style=flat-square" alt="Downloads" /></a>
+  <a href="https://github.com/BigBrain244466666/Relay/actions/workflows/build.yml"><img src="https://github.com/BigBrain244466666/Relay/actions/workflows/build.yml/badge.svg" alt="Build Relay Music" /></a>
+  <a href="https://github.com/BigBrain244466666/Relay/releases"><img src="https://img.shields.io/github/v/release/BigBrain244466666/Relay?include_prereleases&amp;sort=semver&amp;style=flat-square" alt="Release version" /></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/BigBrain244466666/Relay/releases"><strong>Download Relay</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://bigbrain244466666.github.io/Relay/">Open Web App</a>
+  &nbsp;·&nbsp;
+  <a href="#documentation">Documentation</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/BigBrain244466666/Relay/issues">Report an Issue</a>
+</p>
+
+---
+
+## About
+
+Relay Music brings local music, online discovery and offline playback into a single library. It is designed around device-local storage, a customizable player and optional transfers between computers and phones, without requiring a Relay account or a subscription to Relay.
+
+Keep your music organized, personalize how it sounds and take saved tracks with you. Online providers may impose their own access requirements, and available features depend on the platform.
+
+## Features
+
+| | |
+| --- | --- |
+| **Your music library** | Import local files and folders, organize tracks into playlists, browse favourites and listen offline. |
+| **Personalized playback** | Adjust playback speed, choose pitch-preserving or smooth slowdown, use echo-style reverb and match track loudness. |
+| **Immersive Now Playing** | Album artwork, bass-responsive visualization, adaptive colours and available timed lyrics. Empty lyric panels stay hidden. |
+| **Playlist migration** | Import compatible Spotify JSON, Apple Music XML, CSV and M3U exports; reuse saved tracks and find authorized audio matches. |
+| **Device transfers** | Move music from a computer to Android over paired Wi-Fi, USB or Bluetooth, with optional private remote connectivity. |
+| **Library protection** | Verified file copies, backup and recovery tools, and storage limits that do not automatically erase saved music. |
+| **In-app updates** | Release notifications, cumulative changelogs, manual update checks and desktop rollback when a compatible backup is available. |
+
+## Download & install
+
+Download the package for your device from [GitHub Releases](https://github.com/BigBrain244466666/Relay/releases). Select the newest suitable published version, rather than an individual CI artifact.
+
+| Platform | Package | Getting started |
+| --- | --- | --- |
+| Windows x64 | `Relay-Desktop-<version>.exe` | Run the executable; Relay registers a Start menu shortcut and installs to a stable per-user path. |
+| Android Full | `Relay-Android-Full-<version>.apk` | Install the signed APK. Android 8.0 or later. Independent audio engine and enhanced player. |
+| Android Lite | `Relay-Android-Lite-<version>.apk` | Install the signed APK. Android 8.0 or later. Smaller player with offline playback and optional PC pairing. |
+| macOS (experimental) | `Relay-macOS-<version>.zip` | Extract the application bundle and follow the [macOS setup guide](docs/APPLE.md). |
+| iOS / iPadOS / Web | [Hosted web app](https://bigbrain244466666.github.io/Relay/) | Open the deployed site in a compatible browser. On iPhone or iPad, use Safari → Share → Add to Home Screen. |
+
+**Windows:** Internet access may be required during first-run setup to install missing media dependencies. Pin Relay Music from the Start menu, rather than pinning its Python backend. Closing the player can keep it running in the notification area; use **Quit Relay** from the tray to exit completely.
+
+**Android:** Keep the same edition and signing identity when updating. Full and Lite have separate libraries. Install updates over the existing app, not by uninstalling it first. Back up saved music before updating. On Huawei/Honor or older Android versions, use the recommended browser-based update route; see [compatibility guidance](docs/ANDROID-COMPATIBILITY.md).
+
+**Apple:** The macOS bundle is experimental, unsigned and unnotarized, and requires additional local dependencies. The iOS edition is a web app, not an APK or native IPA. The hosted site is available when Pages deployment is enabled and successful. Standalone web playback supports local and authorized sources; PC-assisted YouTube functionality requires a reachable Relay host. See [Apple setup](docs/APPLE.md).
+
+## Platform capabilities
+
+| Capability | Windows | macOS¹ | Android Full | Android Lite | Web / iOS¹ |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| Local/offline playback | ✓ | ✓ | ✓ | ✓ | ✓² |
+| Independent YouTube discovery / audio engine³ | ✓ | ✓ | ✓ | PC-assisted | PC-assisted |
+| Speed controls and enhanced audio effects⁴ | ✓ | ✓ | ✓ | — | Limited |
+| Bass visualizer and artwork | ✓ | ✓ | ✓ | — | Browser-dependent |
+| Playlist file import | ✓ | ✓ | ✓ | — | ✓ |
+| Native Wi-Fi device pairing | Host | Host | ✓ | ✓ | Host-connected web |
+| Windows USB / Bluetooth transfer | Host | — | Receive | Receive | — |
+| In-app update checks | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Local application rollback | ✓ | ✓ | — | — | — |
+
+¹ Experimental platforms; device and browser support may vary. ² Subject to browser storage quotas and eviction. ³ Source authorization, verification and media compatibility apply; not all media is available. ⁴ Effects apply to Relay's audio player, not third-party embedded video. Unmeasured streams may retain original loudness.
+
+## Your library stays local
+
+GitHub hosts Relay's code and release packages, not users' music collections. Saved audio is stored on the device, and transfers are optional.
+
+| Platform | Library storage |
+| --- | --- |
+| Windows / macOS | Audio files in `~/Music/Relay/Songs`, indexed by `library.sqlite`. Legacy browser copies remain during migration. |
+| Android | Private playback files, redundant library metadata and optional verified copies in a user-selected shared music folder. |
+| Web / iOS | Origin Private File System (OPFS) where supported, with IndexedDB fallback. Storage remains browser-managed. |
+
+Existing audio is copied and verified before the new desktop or web storage path is used. The original copies are retained as a migration safety net. Lowering the storage allowance prevents additional saves rather than deleting existing songs.
+
+Keep independent backups, particularly before upgrading or clearing browser data. Desktop storage can be relocated with `RELAY_MUSIC_DIR`; Android shared-folder copies and portable ZIP backups are available in Settings. See the [Library Engine guide](docs/LIBRARY-ENGINE.md) for migration details and current limitations.
+
+## Bring your playlists
+
+Import supported metadata exports from Spotify, Apple Music, YouTube Music and other services. Relay checks your saved library first and searches openly licensed audio sources for matching tracks. Uncertain or unavailable tracks remain in the import queue.
+
+- Desktop and web: **Offline library → Import playlists**.
+- Android Full: **Settings → Import playlists** (JSON, CSV or extended M3U; convert Apple XML to CSV first).
+
+Direct service-account connections, playlist URL importing and subscription-audio extraction are not provided. Matching cannot guarantee that every commercial track is available. See [Playlist Import](docs/PLAYLIST-IMPORT.md).
+
+## Connect your devices
+
+Relay can transfer saved music from a computer to an Android device using authenticated pairing or local file transfers. Music already saved on the phone works without the computer.
+
+| Connection | Recommended use |
+| --- | --- |
+| Wi-Fi | Nearby devices on a reachable private network. |
+| USB | Large libraries and networks that isolate devices. |
+| Bluetooth | Small transfers without Wi-Fi. |
+| Private VPN / Relay Connect | Optional remote access, with additional setup and a reachable running host. |
+
+Start with **Send to phone** on desktop and the connection or receiving options on Android. Transfers support verification and duplicate detection; network transfers can resume when interrupted. This is not a fully bidirectional cloud library. Do not expose the local admin interface or publicly forward Relay's ports.
+
+See [transfer instructions](docs/UNIVERSAL-SYNC.md), [remote connectivity](docs/REMOTE-SYNC.md) and [self-hosted Relay Connect](docs/RELAY-CONNECT.md).
+
+## Updates & recovery
+
+Open **Settings → Check for updates** to find a published release. Relay can combine release notes for skipped versions and download the newest compatible package. Choose **Later** to defer the prompt.
+
+Windows and writable macOS installations support local application rollback when a compatible backup exists. Android relies on the system installer, consistent signing and verified library backups; older-device compatibility mode may open a browser instead. iOS web updates depend on deployment of the same hosted origin.
+
+For recovery instructions, signing and release setup, see [Updates](docs/UPDATES.md). Version-specific changes are in [release notes](docs/releases/) and [GitHub Releases](https://github.com/BigBrain244466666/Relay/releases).
+
+## Development
+
+Relay combines a Go desktop launcher, Python media backend and web interface with a native Java Android application. The Windows player uses WebView2; macOS uses WebKit. Android Full uses Media3 for enhanced audio playback.
+
+```text
+Relay/
+├── desktop/       Desktop launcher, backend, interface and tests
+├── android/       Native Full and Lite applications
+├── macos/         macOS application packaging
+├── ios/           Standalone web application packaging
+├── connect/       Optional self-hosted relay service
+├── docs/          Guides and release notes
+├── licenses/      Third-party license materials
+└── .github/       Automated build and release workflow
+```
+
+Clone the repository:
+
+```bash
+git clone https://github.com/BigBrain244466666/Relay.git
+cd Relay
+```
+
+| Target | Build command | Toolchain |
+| --- | --- | --- |
+| Windows x64 | `bash desktop/Build-Windows.sh` | Go 1.23+, Python 3, Bash (Linux/macOS) |
+| Android | `android\Build-APK.bat` | Windows, JDK 17, Gradle 8.9, Android SDK 35 |
+| macOS | `bash macos/Build-Mac.sh` | macOS, Bash |
+| Web | `bash ios/Build-Web.sh` | Bash, Python 3 |
+
+See [GitHub Actions](https://github.com/BigBrain244466666/Relay/actions) for build logs, regression tests and artifacts. Push source changes to `main`, verify the build, then push the matching `vX.Y.Z` tag to publish versioned binaries and SHA-256 checksums. Tagged Android releases require persistent signing credentials. Optional Pages deployment requires `RELAY_PAGES=true` and a deployment environment that permits release tags.
+
+Never commit app data, audio collections, API credentials, browser sessions or signing keys.
+
+## Documentation
+
+| Guide | Description |
+| --- | --- |
+| [Windows application](docs/WINDOWS-APP.md) | Installation, taskbar pinning and application identity |
+| [Apple platforms](docs/APPLE.md) | macOS, iPhone, iPad and web installation |
+| [Android compatibility](docs/ANDROID-COMPATIBILITY.md) | Older devices and update troubleshooting |
+| [Library Engine](docs/LIBRARY-ENGINE.md) | Storage, migration, backups and recovery |
+| [Playlist Import](docs/PLAYLIST-IMPORT.md) | Supported formats and matching behavior |
+| [Universal Sync](docs/UNIVERSAL-SYNC.md) | USB, Bluetooth and Wi-Fi transfers |
+| [Remote Sync](docs/REMOTE-SYNC.md) · [Relay Connect](docs/RELAY-CONNECT.md) | Private remote connections and self-hosting |
+| [Connection troubleshooting](docs/Connection-Troubleshooting.md) | Pairing, routing and firewall checks |
+| [Updates](docs/UPDATES.md) · [Release notes](docs/releases/) | Publishing, signing, update behavior and recovery |
+
+## Feedback & responsible use
+
+Report bugs or suggest features through [GitHub Issues](https://github.com/BigBrain244466666/Relay/issues). For bug reports, include your Relay version, platform, steps to reproduce and any relevant redacted diagnostics. Do not attach passwords, tokens, private pairing codes or personal media.
+
+Relay is intended for authorized personal media playback and transfers. Respect copyright, source licenses and service terms. Provider restrictions and verification requirements may prevent retrieval; Relay does not guarantee access or bypass those restrictions.
+
+Third-party components retain their respective licenses and notices. See [Third-party notices](THIRD-PARTY-NOTICES.md). No license for original Relay code is asserted by this README; refer to any repository license provided by the project owner.
+
+---
+
+<p align="center"><strong>Relay Music</strong> · <a href="https://github.com/BigBrain244466666/Relay/releases">Releases</a> · <a href="https://github.com/BigBrain244466666/Relay/issues">Feedback</a></p>
