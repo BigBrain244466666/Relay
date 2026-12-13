@@ -77,7 +77,7 @@ class Bridge:
         from audio_activity import other_audio
         return other_audio()
     def show_mini(self):
-        mini.show()
+        show_mini_window()
 
 def migrate_previous_backup():
     if os.name!='nt':return
@@ -116,8 +116,8 @@ class MiniBridge:
         if command=='volume': value=max(0,min(200,int(value)))
         try: return window.evaluate_js('window.relayMiniCommand('+json.dumps(command)+','+json.dumps(value)+')')
         except Exception: return None
-    def hide(self): mini.hide()
-    def restore(self): window.show(); mini.hide()
+    def hide(self): hide_mini_window()
+    def restore(self): restore_main_window(); hide_mini_window()
 mini=webview.create_window('Relay mini player',html="""<!doctype html><meta charset=utf-8><style>
 html,body{height:100%;overflow:hidden}html{--mini-accent:#99efcc}*{box-sizing:border-box}body{margin:0;padding:0;background:transparent;color:#eef7f4;font:13px Inter,Segoe UI,system-ui,sans-serif}
 .overlay{height:100%;display:flex;flex-direction:column;justify-content:center;padding:10px;background:linear-gradient(180deg,rgba(21,27,36,.98),rgba(16,22,29,.98));border:1px solid rgba(168,245,209,.22);border-radius:22px;box-shadow:0 18px 45px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.03)}
@@ -132,19 +132,42 @@ _quitting=False
 _tray=None
 _tray_timer=None
 
+mini_visible=False
+main_hidden=False
+
+def show_mini_window():
+    global mini_visible
+    mini.show()
+    mini_visible=True
+
+def restore_main_window():
+    global main_hidden
+    window.show()
+    main_hidden=False
+
+def hide_mini_window():
+    global mini_visible
+    # Without a tray, the last visible window must never disappear.
+    if main_hidden and _tray is None and not _quitting:
+        restore_main_window()
+    mini.hide()
+    mini_visible=False
+
 def close_to_tray():
-    # Never hide unless a working recovery/exit surface exists.
-    if os.name != 'nt' or _quitting or _tray is None:
+    global main_hidden
+    if _quitting or (_tray is None and not mini_visible):
         return True
     try:
-        from System import Action
-        def hide_windows():
-            try: mini.hide()
-            finally: window.native.Hide()
-        window.native.BeginInvoke(Action(hide_windows))
+        # Keep the hidden main WebView alive: it owns the audio engine.
+        if os.name == 'nt' and _tray is not None:
+            from System import Action
+            window.native.BeginInvoke(Action(lambda: window.native.Hide()))
+        else:
+            window.hide()
+        main_hidden=True
         return False
     except Exception as e:
-        print('Tray hide:', e, flush=True)
+        print('Window hide:', e, flush=True)
         return True
 
 def close_main():
@@ -159,7 +182,7 @@ def close_main():
     mini.destroy()
 def close_mini():
     if not closing_main:
-        mini.hide()
+        hide_mini_window()
         return False
 window.events.closing += close_to_tray
 window.events.closed += close_main
@@ -203,6 +226,8 @@ def install_tray():
             tray.Text='Relay Music'
             menu=ContextMenuStrip()
             def restore(sender=None,event=None):
+                global main_hidden
+                main_hidden=False
                 form.Show()
                 if form.WindowState == FormWindowState.Minimized: form.WindowState=FormWindowState.Normal
                 form.Activate()

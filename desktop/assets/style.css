@@ -106,7 +106,7 @@ body[data-standalone] #playlistSearch,body[data-standalone] #playlistLink{displa
 
 #listeningStatsDialog{width:min(670px,94vw)}.listen-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.listen-stat-card{padding:12px;border:1px solid var(--line,#34414f);border-radius:12px;background:rgba(128,150,180,.07)}.listen-stat-card strong,.listen-stat-card small,.listen-rank small{display:block}.listen-stat-card strong{font-size:1.25rem}.listen-stat-card small,.listen-rank small{color:var(--muted)}.listen-day{display:grid;grid-template-columns:36px 1fr 90px;gap:12px;align-items:center;margin:9px 0;font-size:.85rem}.listen-meter{background:rgba(128,150,180,.17);height:7px;border-radius:8px;overflow:hidden}.listen-meter div{height:100%;background:var(--accent,#a8f5d1);border-radius:8px}.listen-rank{display:grid;grid-template-columns:25px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line,#34414f)}.listen-rank strong{overflow-wrap:anywhere}.listen-rank>span:last-child{color:var(--muted);font-size:.85rem}#listeningStatsBody h3{margin-top:22px}
 
-/* 5.10.7 — breathing room without another control row; centered studio. */
+/* 5.10.8 — breathing room without another control row; centered studio. */
 @media(min-width:1101px){.player{padding:12px 24px 10px}.player .progress{margin-top:5px}.player-top{gap:14px}.player-extra{gap:10px}}
 .visual-details{display:contents}
 @media(min-width:950px) and (min-aspect-ratio:4/3){
@@ -120,3 +120,63 @@ body[data-standalone] #playlistSearch,body[data-standalone] #playlistLink{displa
 
 /* Compact player readability and per-track sound controls */
 .player .now-text strong{font-size:15px}.player .now-text span{font-size:12px}.player .progress span,.player #volumeLabel,.player .speed-control span,.player .bar-reverb span{font-size:12px}.player #speedMode,.player .player-actions button{font-size:12px}.song-sound-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:100%}.song-sound-actions button{font-size:12px}@media(min-width:1101px){.player .speed-control{width:88px}.player .bar-reverb{width:78px}.player #speedMode{width:93px;max-width:93px}.player .now-text strong{font-size:15px}.player .now-text span{font-size:12px}}
+
+/* Fit the actual Now Playing viewport, not just its width. Secondary controls live in a dialog. */
+.now-playing .visual-page{overflow:hidden;min-height:0;height:100dvh}
+.now-playing .visual-content{height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;align-content:stretch;align-items:center;gap:clamp(6px,1.2vh,14px);padding:clamp(8px,2vh,26px) clamp(10px,2.5vw,40px)}
+.now-playing .visual-top{grid-row:1;grid-column:1/-1;align-self:start;min-width:0;gap:8px}
+.now-playing .visual-top button{min-height:32px;padding:6px 10px;white-space:nowrap}
+.now-playing .visual-stage{grid-column:1;grid-row:2;align-self:center;width:min(100%,60vw,30dvh,400px);height:auto;min-height:0;max-height:100%;aspect-ratio:1;overflow:hidden}
+.now-playing .visual-details{grid-column:1;grid-row:3;display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:center;gap:clamp(5px,1vh,12px);width:min(100%,720px);max-width:100%;min-width:0;min-height:0;padding:0}
+.now-playing .visual-details h2{font-size:clamp(18px,2.5vw,32px);line-height:1.13;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.now-playing .visual-details p{overflow:hidden;max-width:100%;white-space:nowrap;text-overflow:ellipsis;margin:0}
+.now-playing #visualStatus{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now-playing .visual-controls{margin:0;gap:clamp(4px,1.5vw,16px);flex-wrap:nowrap;max-width:100%}
+.now-playing .visual-controls button{min-width:34px;min-height:34px;padding:5px 8px}
+.now-playing .visual-controls #visualPlay{min-width:48px;min-height:48px;font-size:21px}
+.now-playing .speed-control{width:min(100%,400px);margin:0;gap:2px}
+.now-playing .visual-seek{width:100%;min-width:0}
+.now-playing .inline-lyrics{padding:5px 10px;max-height:75px;overflow:hidden}
+.now-playing #inlineLyric{max-height:2.5em;overflow:hidden;margin:2px 0;font-size:clamp(13px,1.6vw,19px)}
+.now-playing #inlineLyricNext{max-height:1.3em}
+#visualSound{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin:0;gap:8px}
+#visualSound:empty,#visualMoreSound:empty{display:none}
+#visualSound label{min-height:38px;padding:6px 9px}
+.visual-primary-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:8px}
+.visual-primary-actions button,.visual-more-options button,.visual-more-options label,.visual-more-sound label{min-height:34px;padding:7px 10px;border:1px solid rgba(180,195,215,.22);border-radius:10px;background:#121824a0;font-size:12px;min-width:0;white-space:normal}
+#visualMoreDialog{width:min(420px,92vw);max-height:90dvh;overflow:auto}
+.visual-more-options,.visual-more-sound{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.visual-more-options label{display:flex;align-items:center;gap:7px;grid-column:1/-1}
+.visual-more-sound label{display:grid;grid-template-columns:1fr auto;gap:4px}
+.visual-more-sound input[type=range]{grid-column:1/-1;min-width:0;width:100%}
+@media(min-width:700px) and (min-aspect-ratio:6/5){
+ .now-playing .visual-content{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:clamp(16px,4vw,60px)}
+ .now-playing .visual-stage{grid-column:1;grid-row:2;width:min(100%,calc(100dvh - 80px),640px);height:auto}
+ .now-playing .visual-details{grid-column:2;grid-row:2}
+}
+@media(max-height:650px), (max-width:650px){
+ .now-playing .visual-details{gap:5px}
+ .now-playing .inline-lyrics,.now-playing #visualStatus{display:none!important}
+ .now-playing .visual-top{font-size:9px;letter-spacing:.1em}
+ .now-playing .visual-details h2{font-size:clamp(17px,2.6vw,24px)}
+ .now-playing .visual-controls{gap:5px}
+ .now-playing .visual-controls #visualPlay{min-width:42px;min-height:42px}
+ .visual-primary-actions{gap:5px}
+ .visual-primary-actions button{font-size:11px;padding:5px;min-height:30px}
+}
+@media(max-height:440px){
+ .now-playing .visual-content{padding:6px 10px;gap:3px}
+ .now-playing .visual-top button{min-height:26px;padding:3px 6px;font-size:11px}
+ .now-playing .visual-details h2{-webkit-line-clamp:1;font-size:16px}
+ .now-playing .visual-details p{font-size:11px}
+ .now-playing #visualBack,.now-playing #visualForward{display:none}
+ .now-playing .visual-controls button{min-height:27px;min-width:27px;padding:3px 6px}
+ .now-playing .visual-controls #visualPlay{min-height:34px;min-width:34px}
+ .now-playing .visual-details{gap:3px}
+ .now-playing .speed-control{font-size:10px}
+ .now-playing .speed-control select{min-height:22px;padding-block:2px}
+}
+@media(max-width:699px) and (max-height:440px){.now-playing .visual-stage{display:none}.now-playing .visual-content{grid-template-rows:auto minmax(0,1fr)}.now-playing .visual-details{grid-row:2}}
+
+/* Shared library selection toolbar */
+#selectionBar{align-items:center;position:sticky;top:0;z-index:3;background:var(--bg);padding:8px;border:1px solid var(--line);border-radius:12px}#selectionBar button[hidden]{display:none!important}#groupSelected{border-color:rgba(var(--accent-rgb),.45)}
