@@ -34,7 +34,7 @@ def invite_qr(link):
 
 FILES = {'index.html','app.js','release-ui.js','release.json','style.css','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png'}
 VIDEO_ID = re.compile(r'^[A-Za-z0-9_-]{11}$')
-DOWNLOAD = threading.BoundedSemaphore(2)
+DOWNLOAD = threading.BoundedSemaphore(4)
 SEARCH = threading.BoundedSemaphore(2)
 CAPTIONS = threading.BoundedSemaphore(1)
 LEVEL = threading.BoundedSemaphore(1)
@@ -143,7 +143,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.10.4','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.10.5','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -428,6 +428,56 @@ def search_videos(q, limit=20):
     return result,'yt-dlp'
 
 
+PLAYLIST_ID = re.compile(r'[A-Za-z0-9_-]{10,100}')
+PLAYLIST_LIMIT = 250
+
+def playlist_search(q):
+    key=api_key()
+    if not key: raise ValueError('Playlist search needs a YouTube Data API key. You can still paste a public playlist link.')
+    data=api_get('search',key,part='snippet',q=q,type='playlist',maxResults=50)
+    rows=[]
+    for item in data.get('items',[]):
+        pid=item.get('id',{}).get('playlistId','')
+        if not PLAYLIST_ID.fullmatch(pid): continue
+        sn=item.get('snippet',{})
+        rows.append({'id':pid,'title':html.unescape(sn.get('title') or 'Playlist'),'artist':html.unescape(sn.get('channelTitle') or 'YouTube'),'art':sn.get('thumbnails',{}).get('medium',{}).get('url','')})
+    return rows
+
+def playlist_tracks(pid):
+    if not isinstance(pid,str) or not PLAYLIST_ID.fullmatch(pid): raise ValueError('Invalid YouTube playlist ID')
+    # Public metadata only. No credentials or retries to bypass access restrictions.
+    key=api_key(); entries=[]; title='YouTube playlist'; truncated=False
+    if key:
+        info=api_get('playlists',key,part='snippet,contentDetails',id=pid).get('items',[])
+        if not info: raise ValueError('Playlist not available')
+        title=info[0].get('snippet',{}).get('title') or title
+        token=None; pages=0
+        while True:
+            pages+=1
+            params=dict(part='snippet,contentDetails',playlistId=pid,maxResults=50)
+            if token: params['pageToken']=token
+            data=api_get('playlistItems',key,**params)
+            for item in data.get('items',[]):
+                sn=item.get('snippet',{}); vid=item.get('contentDetails',{}).get('videoId','')
+                if sn.get('title') in ('Private video','Deleted video'):continue
+                entries.append({'id':vid,'title':sn.get('title'),'channel':sn.get('videoOwnerChannelTitle') or sn.get('channelTitle')})
+            token=data.get('nextPageToken')
+            if not token: break
+            if pages>=5 or len(entries)>=PLAYLIST_LIMIT: truncated=True; break
+        ids=[e['id'] for e in entries if isinstance(e['id'],str) and VIDEO_ID.fullmatch(e['id'])][:PLAYLIST_LIMIT]
+        details={}
+        for i in range(0,len(ids),50):
+            for x in api_get('videos',key,part='contentDetails,snippet',id=','.join(ids[i:i+50])).get('items',[]):
+                details[x['id']]=(seconds(x.get('contentDetails',{}).get('duration')),x.get('snippet',{}).get('liveBroadcastContent'))
+        for e in entries:
+            duration,live=details.get(e['id'],(0,None));e['duration']=duration;e['live_status']={'live':'is_live','upcoming':'is_upcoming'}.get(live)
+    else:
+        raw=run(['--flat-playlist','--skip-download','--dump-single-json','--playlist-end',str(PLAYLIST_LIMIT+1),'--','https://www.youtube.com/playlist?list='+pid],90)
+        data=json.loads(raw);title=data.get('title') or title;entries=data.get('entries') or []
+        truncated=len(entries)>PLAYLIST_LIMIT or (data.get('playlist_count') or 0)>PLAYLIST_LIMIT
+    return {'title':html.unescape(str(title)),'results':normalize_entries(entries[:PLAYLIST_LIMIT]),'truncated':truncated,'limit':PLAYLIST_LIMIT}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         super().log_message(fmt, *(re.sub(r"ticket=[A-Za-z0-9_-]+","ticket=[redacted]",a) if isinstance(a,str) else a for a in args))
@@ -485,7 +535,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.10.4','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.10.5','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream-status':
             query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
@@ -622,6 +672,18 @@ class Handler(BaseHTTPRequestHandler):
             except (RuntimeError,OSError) as e: self.send_json(502,{'error':'Caption retrieval failed: '+str(e)[:300]})
             finally: CAPTIONS.release()
             return
+        if u.path in ('/api/playlist-search','/api/playlist-tracks'):
+            if not self.same_origin(): return self.send_json(403,{'error':'Cross-origin request denied'})
+            if not SEARCH.acquire(False): return self.send_json(429,{'error':'Search busy. Try again shortly.'})
+            try:
+                params=parse_qs(u.query)
+                if u.path=='/api/playlist-search':
+                    q=params.get('q',[''])[0].strip()
+                    if not 0<len(q)<=200: raise ValueError('Enter a search of 1–200 characters.')
+                    return self.send_json(200,{'results':playlist_search(q)})
+                return self.send_json(200,playlist_tracks(params.get('id',[''])[0]))
+            except (ValueError,RuntimeError,TypeError) as e: return self.send_json(502,{'error':str(e)})
+            finally: SEARCH.release()
         if u.path == '/api/search':
             if not self.same_origin(): return self.send_json(403,{'error':'Cross-origin request denied'})
             q = parse_qs(u.query).get('q',[''])[0].strip()
@@ -788,7 +850,7 @@ class Handler(BaseHTTPRequestHandler):
             if job is not None and (not isinstance(job,str) or not JOB_ID.fullmatch(job)): raise ValueError()
             if mode not in ('auto','mp3') or not isinstance(supported,list) or any(x not in ('audio/webm','audio/ogg','audio/mp4','audio/mpeg') for x in supported) or provider not in ('local','cobalt') or not isinstance(vid,str) or not VIDEO_ID.fullmatch(vid) or quality not in (64,96,128,192) or not 20<=limit<=500 or data.get('authorized') is not True: raise ValueError()
         except (KeyError,ValueError,TypeError,AttributeError): return self.send_json(400,{'error':'Invalid request or missing authorization confirmation.'})
-        if not DOWNLOAD.acquire(False): return self.send_json(429,{'error':'Both download slots are busy. Try again after a download finishes.'})
+        if not DOWNLOAD.acquire(False): return self.send_json(429,{'error':'Download slots are busy. Try again after a download finishes.'})
         begin_job(job,vid)
         progress(job,'preparing',provider=provider)
         print(f'[Relay download] Started job {job or "none"} via {provider}',flush=True)
@@ -854,7 +916,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.10.4: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.10.5: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'

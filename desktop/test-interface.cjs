@@ -5,7 +5,7 @@ assert.deepEqual(noteRows(raw).map(x=>x.kind),['version','heading','bullet','bul
 assert.equal(noteRows(raw)[2].text,'Faster search');assert.equal(noteRows(raw)[7].text,'Details');
 const make=tag=>({tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]}});
 const dest=make('div');renderNotes(dest,raw,{createElement:make});assert.equal(dest.children.length,2);assert.equal(dest.children[0].children[2].tag,'ul');assert.equal(dest.children[0].children[2].children[1].textContent,'<img src=x onerror=alert(1)>');
-const src=fs.readFileSync(__dirname+'/assets/app.js','utf8').split('// Keyboard controls and light-dismiss:')[1];
+const src=fs.readFileSync(__dirname+'/assets/app.js','utf8').split('// Keyboard controls and light-dismiss:')[1].split('// Listening statistics are independent')[0];
 let modal=null,events={},calls=[],prefs={volume:.85};const play={click(){calls.push('play')}};const later={click(){calls.push('later');modal.close()}};const vis={hidden:true};
 const context={document:{querySelector:()=>modal,addEventListener:(k,f)=>events[k]=f},$:id=>({play,releaseLater:later,visualDialog:vis})[id],current:{id:'song'},prefs,seekBy:n=>calls.push(n),step:n=>calls.push('step'+n),applyVolume:()=>calls.push('volume'),persist:()=>{},setTab:()=>{},tab:'search'};
 vm.runInNewContext('// Keyboard controls and light-dismiss:'+src,context);
