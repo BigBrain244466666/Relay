@@ -1,22 +1,15 @@
-# One-click nearby sync (Windows + Android)
+# One-click nearby sync
 
-This requires both desktop and Android 5.8.2 or newer. Internet, a VPN and a relay service are not needed.
+## USB (Windows + Android 5.10.4 or newer)
 
-## Bluetooth (wireless)
+1. Connect an unlocked Android phone using a data cable, select USB File transfer, and open Relay on both devices.
+2. Once, in Android Relay select Receive / inbox → Set up USB sync. Choose the internal storage Music folder in Android's system picker. Relay creates Relay Inbox itself; grant access. An existing Relay Inbox grant is reused. Keep the selected edition open (Full or Lite, not both).
+3. On Windows choose Send to phone → Sync devices. USB is the default. There is no additional Relay confirmation. The first successful connection remembers the phone/edition; explicitly change the remembered connection before using another phone.
 
-1. Pair the PC and phone in the operating systems' Bluetooth settings, approving the pairing code.
-2. In Android Relay select **Nearby setup → Set up / change Bluetooth computer (once)**, allow Nearby devices access, and select your paired PC. The receiver accepts only this bonded computer and uses the authenticated, encrypted Bluetooth RFCOMM service. Keep the app open.
-3. In Windows Relay choose **Send to phone → Set up / change phone → Bluetooth (direct)**, select the paired phone, and click **Remember connection**.
-4. Click **Sync to phone**. No ZIP chooser, system send wizard, or phone-side confirmation is needed after setup. The phone reports a successful import only after verifying the bundle.
+USB merges missing saved track IDs in both directions, preserves existing IDs (even if differently encoded), and merges supported metadata. It verifies every returning file before import, and waits for the phone receipt before reporting success. No saved song is deleted by sync. Temporary transfer files are not the music library. Current limits: combined library below 500 tracks; return ZIP up to 2 GB; storage budgets still apply. Failed transfers can be retried without duplicating successful copies. MTP requires OS file transfer mode and may show Windows copy UI; both apps must remain open. Bluetooth and network paths retain their existing behavior.
 
-## USB (fast)
+## Bluetooth
 
-1. Plug in your phone, unlock it, and choose USB **File transfer** mode. Use a data-capable cable.
-2. On Android Relay select **Nearby setup → Set up USB sync (once)**. Select the folder `Internal storage/Music/Relay Inbox`, creating it if necessary. Approve the Android folder permission. Keep Relay open.
-3. In Windows Relay select **Send to phone → Set up / change phone → USB cable → Remember connection**, then **Sync to phone**. The first successful inventory lookup remembers the phone ID; later sync refuses to use a different phone until you explicitly change the connection.
+Pair devices in OS settings, select the paired computer in Android Nearby setup and choose Bluetooth in Windows Relay. After one-time setup, Sync devices sends desktop music to the phone. Bluetooth remains one-way.
 
-The USB path requests the native MTP copy to the specific detected storage, and waits for the phone's receipt. Windows may still show operating-system copy dialogs, and Android may require the phone to be unlocked or File transfer mode selected on each reconnect. Only one connected phone/storage with a matching receiving folder is supported by automatic USB discovery. If Windows reports a pending copy, keep both apps open; a subsequent sync can safely retry. Legacy transfers remain under Advanced file transfers.
-
-## Limitations
-
-Only the desktop's saved music is synchronized. Audio transfers are incremental and one-way PC to phone; matching metadata is merged. No background receiver when the phone app is closed. Bluetooth is slower than USB; availability and driver behavior vary. Physical Windows/Android Bluetooth and MTP, plus Android APK compilation, require testing. Don't select an untrusted computer or share a receiving folder with untrusted applications.
+Only transfer audio you have permission to copy. Actual USB and Android permission behavior depends on the OS, cable and drivers.

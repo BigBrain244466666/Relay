@@ -43,6 +43,7 @@ jobs:
           node test-playlist-import.cjs
           node test-file-library.cjs
           node test-download-queue.cjs
+          node test-search-selection.cjs
           (cd assets && python3 -m unittest discover -p 'test_*.py' -q)
           bash Build-Windows.sh "$GITHUB_WORKSPACE/Relay-Desktop.exe"
       - uses: actions/upload-artifact@v4

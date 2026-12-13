@@ -27,7 +27,7 @@ final class Standalone {
  private static JSONObject execute(Context c,YoutubeDLRequest r)throws Exception{ENGINE.readLock().lockInterruptibly();try{YoutubeDL engine=YoutubeDL.getInstance();initialize(engine,c);String result=engine.execute(r,UUID.randomUUID().toString()).getOut();return new JSONObject(result.trim());}finally{ENGINE.readLock().unlock();}}
  static JSONArray search(Context c,String q)throws Exception{
   if(q==null||q.trim().isEmpty()||q.length()>200)throw new IOException("Enter a search of 1–200 characters");
-  JSONObject response;ACTIVE_MEDIA.incrementAndGet();try{response=execute(c,request(c,"ytsearch20:"+q).addOption("--flat-playlist").addOption("--dump-single-json").addOption("--skip-download"));}finally{ACTIVE_MEDIA.decrementAndGet();}
+  JSONObject response;ACTIVE_MEDIA.incrementAndGet();try{response=execute(c,request(c,"ytsearch60:"+q).addOption("--flat-playlist").addOption("--dump-single-json").addOption("--skip-download"));}finally{ACTIVE_MEDIA.decrementAndGet();}
   JSONArray entries=response.optJSONArray("entries"),out=new JSONArray();Set<String> seen=new HashSet<>();if(entries==null)return out;
   for(int i=0;i<entries.length();i++){JSONObject e=entries.optJSONObject(i);if(e==null)continue;String id=e.optString("id");if(!id.matches("[A-Za-z0-9_-]{11}")||!seen.add(id))continue;out.put(new JSONObject().put("id",id).put("youtubeId",id).put("title",e.optString("title","Untitled")).put("artist",e.optString("uploader",e.optString("channel","YouTube"))).put("duration",e.optDouble("duration",0)));}return out;
  }

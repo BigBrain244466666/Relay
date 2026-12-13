@@ -1,5 +1,5 @@
 """Relay private local server. Run only for authorized downloads."""
-import time, queue, math, http.client, ssl, hashlib, secrets
+import time, queue, math, http.client, ssl, hashlib, secrets, zipfile
 import providers
 import devices
 import shares
@@ -143,7 +143,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.10.3','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.10.4','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -395,21 +395,27 @@ def normalize_entries(entries):
         result.append({'id':vid,'title':html.unescape(e.get('title') or 'Untitled'),'artist':html.unescape(e.get('channel') or e.get('uploader') or 'YouTube'),'duration':dur,'art':f'https://i.ytimg.com/vi/{vid}/mqdefault.jpg'})
     return result
 
-def search_videos(q):
+def search_videos(q, limit=20):
+    limit=max(1,min(60,int(limit)))
     key=api_key()
     if key:
-        data=api_get('search',key,part='snippet',q=q,type='video',maxResults=20)
+        data=api_get('search',key,part='snippet',q=q,type='video',maxResults=min(50,limit))
         items=data.get('items',[])
+        if len(items)<limit and data.get('nextPageToken'):
+            extra=api_get('search',key,part='snippet',q=q,type='video',maxResults=min(50,limit-len(items)),pageToken=data['nextPageToken'])
+            items+=extra.get('items',[])
+        items=items[:limit]
         ids=[x.get('id',{}).get('videoId','') for x in items]
         ids=[x for x in ids if VIDEO_ID.fullmatch(x)]
         details={}
         if ids:
             try:
-                details={x['id']:seconds(x.get('contentDetails',{}).get('duration')) for x in api_get('videos',key,part='contentDetails',id=','.join(ids)).get('items',[])}
+                for start in range(0,len(ids),50):
+                    details.update({x['id']:seconds(x.get('contentDetails',{}).get('duration')) for x in api_get('videos',key,part='contentDetails',id=','.join(ids[start:start+50])).get('items',[])})
             except RuntimeError as e: print('Duration lookup:',e,file=sys.stderr,flush=True)
         entries=[{'id':x.get('id',{}).get('videoId'),'title':x.get('snippet',{}).get('title'),'channel':x.get('snippet',{}).get('channelTitle'),'duration':details.get(x.get('id',{}).get('videoId'),0),'live_status':{'live':'is_live','upcoming':'is_upcoming'}.get(x.get('snippet',{}).get('liveBroadcastContent'))} for x in items]
         return normalize_entries(entries),'YouTube Data API'
-    raw=run(['--flat-playlist','--dump-json','--skip-download','--',f'ytsearch20:{q}'],90)
+    raw=run(['--flat-playlist','--dump-json','--skip-download','--',f'ytsearch{limit}:{q}'],90)
     entries=[]
     for line in raw.splitlines():
         if not line.strip(): continue
@@ -479,7 +485,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.10.3','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.10.4','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream-status':
             query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
@@ -622,7 +628,8 @@ class Handler(BaseHTTPRequestHandler):
             if not q or len(q)>200: return self.send_json(400,{'error':'Enter a search of 1–200 characters.'})
             if not SEARCH.acquire(False): return self.send_json(429,{'error':'Search busy. Try again shortly.'})
             try:
-                result, provider = search_videos(q)
+                limit=parse_qs(u.query).get('limit',['20'])[0]
+                result, provider = search_videos(q,int(limit))
                 self.send_json(200,{'results':result,'provider':provider})
             except (RuntimeError, ValueError) as e: self.send_json(502,{'error':str(e)})
             finally: SEARCH.release()
@@ -702,13 +709,31 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 data=self.json_body(2000000);mode=data.get('mode')
                 if mode not in ('usb','bluetooth'):raise ValueError('Invalid nearby mode')
-                folder,bundle=transfers.bundle_stage(SHARES,data.get('keys'),ROOT.parent/'transfer-exports',data.get('metadata',[]))
+                if mode=='usb':
+                    fresh=transfers.read_usb_inventory()
+                    if not fresh or fresh.get('deviceId')!=data.get('deviceId') or fresh.get('usbTarget')!=data.get('target'):raise ValueError('Connected phone changed; retry sync')
+                folder,bundle=transfers.bundle_stage(SHARES,data.get('keys'),ROOT.parent/'transfer-exports',data.get('metadata',[]),additive=mode=='usb',device_id=data.get('deviceId') if mode=='usb' else None)
                 if mode=='usb':
                     transfers.copy_usb(folder,data.get('target'));result={'requested':True,'bundle':bundle.name}
                 else:
                     result=nearby.send_bundle(data.get('address',''),bundle)
                 return self.send_json(200,result)
             except (ValueError,OSError,RuntimeError,TypeError) as e:return self.send_json(400,{'error':str(e)[:300]})
+        if self.path in ('/api/usb-return-request','/api/usb-return-import'):
+            if self.remote():return self.send_json(403,{'error':'Host only'})
+            try:
+                data=self.json_body(2000000);fresh=transfers.read_usb_inventory()
+                if not fresh or fresh.get('deviceId')!=data.get('deviceId') or fresh.get('usbTarget')!=data.get('target') or fresh.get('usbTwoWay') is not True:raise ValueError('Connected phone changed or does not support two-way sync')
+                if self.path.endswith('request'):
+                    token=transfers.usb_request(fresh['usbTarget'],fresh['deviceId'],data.get('ids'),ROOT.parent/'transfer-exports')
+                    return self.send_json(200,{'token':token})
+                token=data.get('token');expected=fresh.get('exportBytes')
+                if not isinstance(token,str) or fresh.get('lastExport')!='Relay-return-'+token+'.zip':raise ValueError('Phone has not prepared this return bundle')
+                with tempfile.TemporaryDirectory(prefix='Relay-return-') as tmp:
+                    path=transfers.pull_usb(fresh['usbTarget'],token,expected,tmp)
+                    saved=transfers.import_usb_return(path,disk_library.LIBRARY,fresh['deviceId'],token,data.get('ids'),data.get('budget'))
+                return self.send_json(200,{'tracks':saved})
+            except (ValueError,OSError,RuntimeError,TypeError,KeyError,subprocess.SubprocessError,zipfile.BadZipFile) as e:return self.send_json(400,{'error':str(e)[:300]})
         if self.path=='/api/usb-inventory':
             if self.remote(): return self.send_json(403,{'error':'Host only'})
             try: self.json_body(4096)
@@ -829,7 +854,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.10.3: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.10.4: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'
