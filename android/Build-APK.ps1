@@ -27,7 +27,7 @@ function Fetch-Zip([string]$url,[string]$name,[string]$destination) {
   Remove-Item $zip
 }
 try {
-  Write-Host 'Relay Music Android 5.9.3 | Full + Lite APK builder' -ForegroundColor Green
+  Write-Host 'Relay Music Android 5.9.4 | Full + Lite APK builder' -ForegroundColor Green
   Write-Host 'This builds a debug-signed APK locally. First setup needs internet, free disk space and Android SDK license acceptance.'
   $jdk=Find-Jdk
   if (!$jdk) {
@@ -57,12 +57,12 @@ try {
   }
   $gradle=Join-Path $tools 'gradle-8.9\bin\gradle.bat'
   if (!(Test-Path $gradle)) { Fetch-Zip 'https://services.gradle.org/distributions/gradle-8.9-bin.zip' 'gradle.zip' $tools }
-  & $gradle --no-daemon :app:assembleLiteDebug :app:assembleFullDebug
+  & $gradle --no-daemon --console=plain --stacktrace --continue :app:assembleLiteDebug :app:assembleFullDebug
   Require-Success 'APK compilation'
   foreach ($edition in @('lite','full')) {
     $apk=Join-Path $PSScriptRoot "app\build\outputs\apk\$edition\debug\app-$edition-debug.apk"
     if (!(Test-Path $apk)) { throw "Gradle did not produce $edition APK." }
-    $dest=Join-Path $PSScriptRoot "Relay-Music-Android-$edition-5.9.3.apk"; Copy-Item $apk $dest -Force
+    $dest=Join-Path $PSScriptRoot "Relay-Music-Android-$edition-5.9.4.apk"; Copy-Item $apk $dest -Force
     Write-Host "APK ready: $dest" -ForegroundColor Green
   }
   Start-Process explorer.exe -ArgumentList "`"$PSScriptRoot`""

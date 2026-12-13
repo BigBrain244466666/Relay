@@ -20,6 +20,9 @@ webview.settings['ALLOW_DOWNLOADS'] = True
 webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
 webview.settings['OPEN_DEVTOOLS_IN_DEBUG'] = False
 class Bridge:
+    def audio_route(self):
+        from audio_route import personal_output
+        return personal_output()
     def show_mini(self):
         mini.show()
 

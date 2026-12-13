@@ -31,6 +31,7 @@ jobs:
           GO111MODULE=off go test ./...
           node test-online-fallback.cjs
           node test-embedded-video.cjs
+          node test-headphones.cjs
           (cd assets && python3 -m unittest discover -p 'test_*.py' -q)
           bash Build-Windows.sh "$GITHUB_WORKSPACE/Relay-Desktop.exe"
       - uses: actions/upload-artifact@v4
@@ -103,15 +104,32 @@ jobs:
           mkdir -p "$RUNNER_TEMP/relay-java-tests"
           javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/YouTubeEmbed.java tests/YouTubeEmbedTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.YouTubeEmbedTest
-      - name: Build both editions
+      - name: Test headphone playback transitions
         working-directory: android
-        run: gradle --no-daemon :app:assembleLiteDebug :app:assembleFullDebug
+        run: |
+          mkdir -p "$RUNNER_TEMP/relay-java-tests"
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/HeadphonePolicy.java tests/HeadphonePolicyTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.HeadphonePolicyTest
+      - name: Build Android Lite and Full with detailed diagnostics
+        working-directory: android
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain --stacktrace --continue :app:assembleLiteDebug :app:assembleFullDebug 2>&1 | tee "$RUNNER_TEMP/relay-android-build.log"
+      - name: Upload Android failure log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Relay-Android-Build-Log
+          path: ${{ runner.temp }}/relay-android-build.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
+        if: ${{ always() && hashFiles('android/app/build/outputs/apk/lite/debug/app-lite-debug.apk') != '' }}
         with:
           name: Relay-Android-Lite
           path: android/app/build/outputs/apk/lite/debug/app-lite-debug.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: ${{ always() && hashFiles('android/app/build/outputs/apk/full/debug/app-full-debug.apk') != '' }}
         with:
           name: Relay-Android-Full
           path: android/app/build/outputs/apk/full/debug/app-full-debug.apk
