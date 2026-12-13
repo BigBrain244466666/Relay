@@ -1,3 +1,11 @@
+# Relay 5.9.11 — cleanup and recovery
+
+Related music is optional; desktop recovery restores local backups. See docs/UPDATES.md for platform limits. The library and search fixes from 5.9.10 remain intact.
+
+# Relay 5.9.10 — library rendering repair
+
+Fixes a missing empty-state paragraph that prevented desktop/web track rows from rendering. No storage migration or deletion.
+
 # Relay Android 5.9.9
 
 In-app release updates require the same signing key as the installed app. See [update setup](https://github.com/BigBrain244466666/Relay/blob/main/docs/UPDATES.md).

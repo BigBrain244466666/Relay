@@ -76,3 +76,6 @@ button.repeat-active{color:var(--accent)!important;background:rgba(var(--song-rg
 .recommend-video-wrap>button:last-child{border:1px solid var(--line);border-radius:8px;padding:5px;}
 
 .speed-control select{font-size:11px;width:100%;padding:3px 6px;border-radius:6px;min-height:24px}
+
+/* Compact library and settings; preserve all interactive elements. */
+.hero>.eyebrow:empty{display:none}.hero{padding:16px 20px}.hero h1{font-size:22px!important;margin:0 0 9px}.hero #chips{display:none}nav{overflow-x:hidden}nav .tab,nav .subtle,nav .import{min-width:0;max-width:100%}#settings h3{font-size:14px;color:var(--muted);margin:18px 0 4px}#settings .setting{gap:10px;flex-wrap:wrap}#settings .setting>span{min-width:140px;flex:1}#settings #libraryDiagnostics{width:100%;margin:0;color:var(--muted)}.advanced-settings{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}.advanced-settings>summary{cursor:pointer;font-weight:650;padding:8px 0}#rollbackStatus{overflow-wrap:anywhere}

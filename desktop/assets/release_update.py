@@ -3,7 +3,7 @@ import hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, 
 REPO='BigBrain244466666/Relay'
 BASE='https://github.com/'+REPO+'/releases/download/'
 API='https://api.github.com/repos/'+REPO+'/releases?per_page=100'
-VERSION='5.9.9'
+VERSION='5.9.11'
 MAX=512*1024*1024
 
 def version(s):
@@ -96,6 +96,66 @@ def prepare(platform,release,target):
     except BaseException:
         shutil.rmtree(stage,ignore_errors=True); raise
 
+# Backups stay next to the installation; no profile, database or audio files are touched.
+LEGACY_HELPER_SHA='7c1314b23ed39744df0789451ad788ed886d2dcb26ce34ab4d7af70223beaf78'
+def fingerprint(path):
+    path=pathlib.Path(path); h=hashlib.sha256()
+    files=[path] if path.is_file() else sorted(path.rglob('*'))
+    for f in files:
+        if f.is_symlink(): raise ValueError('Unsafe backup link')
+        if not f.is_file(): continue
+        if f!=path: h.update(str(f.relative_to(path)).encode()+b'\0')
+        with f.open('rb') as src:
+            for b in iter(lambda:src.read(256*1024),b''): h.update(b)
+    return h.hexdigest()
+def valid_backup(platform,p):
+    if p.is_symlink(): return False
+    if platform=='Desktop':
+        if not p.is_file():return False
+        with p.open('rb') as f:return f.read(2)==b'MZ'
+    if platform=='macOS':
+        import plistlib
+        with (p/'Contents/Info.plist').open('rb') as f: info=plistlib.load(f)
+        return info.get('CFBundleIdentifier')=='com.relaymusic.desktop' and (p/'Contents/MacOS/Relay').is_file()
+    return False
+
+def rollback_candidates(platform,target):
+    target=pathlib.Path(target).resolve(); out=[]; legacy=[]
+    if not target.exists():return []
+    for stage in target.parent.glob('.relay-update-*'):
+        try:
+            if stage.is_symlink() or not stage.is_dir() or (stage/'update-error.txt').exists():continue
+            backup=stage/'previous'; marker=stage/'backup.json'
+            if not valid_backup(platform,backup):continue
+            if marker.is_file():
+                m=json.loads(marker.read_text()); v=m['version']
+                if m['platform']!=platform or pathlib.Path(m['target']).resolve()!=target or not version(v) or version(v)>=version(VERSION):continue
+                out.append({'version':v,'id':stage.name,'path':str(backup),'digest':m['digest'],'legacy':False})
+            # 5.9.10's helper did not record the original target. Offer only a single
+            # recognizable legacy backup and explicitly disclose its location.
+            elif version(VERSION)>version('5.9.10') and (stage/'release_update.py').is_file() and fingerprint(stage/'release_update.py')==LEGACY_HELPER_SHA:
+                legacy.append({'version':'5.9.10','id':stage.name,'path':str(backup),'legacy':True})
+        except (OSError,ValueError,KeyError,TypeError):continue
+    if not out and len(legacy)==1:out=legacy
+    return sorted(out,key=lambda x:version(x['version']),reverse=True)
+
+def prepare_rollback(platform,target,backup_id):
+    target=pathlib.Path(target).resolve()
+    candidate=next((x for x in rollback_candidates(platform,target) if x['id']==backup_id),None)
+    if not candidate:raise ValueError('No compatible local backup found.')
+    backup=pathlib.Path(candidate['path']); digest=fingerprint(backup)
+    if not candidate['legacy'] and digest!=candidate['digest']:raise ValueError('Backup integrity check failed.')
+    stage=pathlib.Path(tempfile.mkdtemp(prefix='.relay-update-',dir=target.parent))
+    try:
+        ready=stage/'payload'
+        if platform=='Desktop':shutil.copy2(backup,ready)
+        else:shutil.copytree(backup,ready,symlinks=False)
+        if fingerprint(ready)!=digest:raise ValueError('Backup copy verification failed.')
+        helper=stage/'release_update.py';shutil.copyfile(__file__,helper)
+        return stage,ready,helper
+    except BaseException:
+        shutil.rmtree(stage,ignore_errors=True);raise
+
 def handoff(platform,stage,ready,helper,target,parent):
     kwargs={'start_new_session':True} if os.name!='nt' else {'creationflags':0x00000008|0x00000200|0x08000000}
     subprocess.Popen([sys.executable,str(helper),'apply',platform,str(stage),str(ready),str(target),str(parent)],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,close_fds=True,**kwargs)
@@ -120,12 +180,14 @@ def apply(platform,stage,ready,target,parent):
     try:
         os.replace(target,backup)
         try:
+            marker={'target':str(target.resolve()),'platform':platform,'version':VERSION,'digest':fingerprint(backup)}
+            (stage/'backup.json').write_text(json.dumps(marker),encoding='utf-8')
             os.replace(ready,target)
             if platform=='Desktop': subprocess.Popen([str(target)],close_fds=True)
             else: subprocess.Popen(['/usr/bin/open',str(target)],close_fds=True)
         except BaseException:
             if target.exists():os.replace(target,ready)
-            os.replace(backup,target); raise
+            os.replace(backup,target); (stage/'backup.json').unlink(missing_ok=True); raise
     finally:
         # Keep previous executable/bundle available for manual recovery after successful swap.
         pass

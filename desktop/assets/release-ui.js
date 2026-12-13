@@ -1,5 +1,5 @@
 (()=>{
-const CURRENT='5.9.9', API='https://api.github.com/repos/BigBrain244466666/Relay/releases?per_page=100';
+const CURRENT='5.9.11', API='https://api.github.com/repos/BigBrain244466666/Relay/releases?per_page=100';
 function parse(s){const m=/^v?(\d{1,8})\.(\d{1,8})\.(\d{1,8})$/.exec(s||'');return m?m.slice(1).map(Number):null}
 function compare(a,b){a=parse(a);b=parse(b);if(!a||!b)return 0;for(let i=0;i<3;i++)if(a[i]!==b[i])return a[i]-b[i];return 0}
 function combinedNotes(list,current,target,complete=true){const history=new Map();for(const r of list){if(r.draft||!parse(r.tag_name)||compare(r.tag_name,current)<=0||compare(r.tag_name,target)>0)continue;const v=parse(r.tag_name).join('.');if(!history.has(v))history.set(v,(r.body||'').trim()||'No release notes supplied.')}let text=[...history.entries()].sort((a,b)=>compare(b[0],a[0])).map(([v,n])=>'v'+v+'\n'+n).join('\n\n');if(text.length>128000)text=text.slice(0,128000)+'\n\n[More notes on GitHub Releases.]';if(!complete)text+='\n\n[Release history limit reached; older notes may be missing. See GitHub Releases.]';return text||'No release notes supplied.'}
@@ -28,6 +28,16 @@ async function check(force=false,manual=false){
   else if(deferred!==found.version&&!dialog.open&&!document.hidden){defer();show()}
  }catch(e){console.debug('Relay update check:',e.message);if(manual)manualStatus.textContent='Could not check: '+e.message}
  finally{checking=false;if(manual)manualButton.disabled=false}
+}
+const rollbackButton=by('rollbackButton'), rollbackStatus=by('rollbackStatus');
+if(rollbackButton&&rollbackStatus){
+ let backup=null;
+ async function checkBackup(){
+  if(!window.pywebview?.api?.rollback_status){rollbackStatus.textContent='Web recovery requires the site owner to redeploy the working version.';rollbackButton.textContent='Recovery releases';return}
+  try{const r=await window.pywebview.api.rollback_status();if(r.error)throw Error(r.error);backup=r.backup;rollbackStatus.textContent=backup?'Previous version: '+backup.version+(backup.legacy?' (older backup)':''):'No local rollback backup. Keep your music and settings intact.';rollbackButton.textContent=backup?'Roll back to '+backup.version:'Recovery releases'}catch(e){rollbackStatus.textContent=e.message}
+ }
+ rollbackButton.onclick=async()=>{if(!backup){window.open('https://github.com/BigBrain244466666/Relay/releases','_blank','noopener');return}rollbackButton.disabled=true;try{const r=await window.pywebview.api.rollback_release(backup.id);if(r.error)throw Error(r.error);if(!r.cancelled){try{localStorage.setItem('relayReleaseDeferred',CURRENT)}catch{}rollbackStatus.textContent='Restoring and restarting…';return}}catch(e){rollbackStatus.textContent=e.message}finally{rollbackButton.disabled=false}};
+ window.addEventListener('pywebviewready',checkBackup);by('settingsOpen')?.addEventListener('click',checkBackup);checkBackup();
 }
 if(manualButton)manualButton.onclick=()=>check(true,true);
 badge.onclick=show;by('releaseLater').onclick=()=>{defer();dialog.close()};dialog.addEventListener('cancel',defer);

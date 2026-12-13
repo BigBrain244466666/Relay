@@ -7,7 +7,7 @@ def release(v,platform='Desktop',**changes):
     a={'name':name,'state':'uploaded','browser_download_url':r.BASE+tag+'/'+name,'digest':'sha256:'+'a'*64,'size':42};a.update(changes)
     return {'tag_name':tag,'body':'New feature','draft':False,'prerelease':True,'assets':[a]}
 class Releases(unittest.TestCase):
-    def test_order(self):self.assertEqual(r.select([release('5.9.9'),release('5.9.10'),release('5.9.6')],'Desktop')['version'],'5.9.10')
+    def test_order(self):self.assertEqual(r.select([release('5.9.9'),release('5.9.10'),release('5.9.6')],'Desktop',current='5.9.6')['version'],'5.9.10')
     def test_wrong_edition(self):self.assertIsNone(r.select([release('6.0.0','macOS')],'Desktop'))
     def test_bad_asset(self):
         for changes in ({'digest':None},{'state':'new'},{'browser_download_url':'https://example.org/x'},{'size':r.MAX+1}):self.assertIsNone(r.select([release('6.0.0',**changes)],'Desktop'))
@@ -43,8 +43,8 @@ class Releases(unittest.TestCase):
         self.assertIn('More notes on GitHub',r.combined_notes([item('5.9.8','x'*130000)],'5.9.7','5.9.8'))
     def test_paged_history(self):
         import json
-        pages=[io.BytesIO(json.dumps([release('5.9.8')]*100).encode()),io.BytesIO(json.dumps([release('5.9.10')]).encode())]
+        pages=[io.BytesIO(json.dumps([release('5.9.8')]*100).encode()),io.BytesIO(json.dumps([release('5.9.12')]).encode())]
         with patch.object(r,'fetch',side_effect=pages) as fetch:
-            self.assertEqual(r.check('Desktop')['version'],'5.9.10')
+            self.assertEqual(r.check('Desktop')['version'],'5.9.12')
             self.assertEqual(fetch.call_count,2);self.assertTrue(fetch.call_args.args[0].endswith('page=2'))
 if __name__=='__main__':unittest.main()

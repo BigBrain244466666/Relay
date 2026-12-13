@@ -42,6 +42,34 @@ class Bridge:
             threading.Timer(.5,quit_update).start()
             return {'ok':True}
         except Exception as e: return {'error':str(e)}
+    def rollback_status(self):
+        import release_update
+        platform='Desktop' if os.name=='nt' else 'macOS'
+        target=os.environ.get('RELAY_LAUNCHER_EXE' if os.name=='nt' else 'RELAY_MAC_APP','')
+        try:
+            choices=release_update.rollback_candidates(platform,target) if target else []
+            return {'backup':choices[0] if choices else None}
+        except Exception as e:return {'error':str(e)}
+    def rollback_release(self, backup_id):
+        import release_update, threading
+        platform='Desktop' if os.name=='nt' else 'macOS'
+        target=os.environ.get('RELAY_LAUNCHER_EXE' if os.name=='nt' else 'RELAY_MAC_APP','')
+        try:
+            if not target:raise ValueError('Open the installed Relay app first.')
+            b=next((x for x in release_update.rollback_candidates(platform,target) if x['id']==backup_id),None)
+            if not b:raise ValueError('Backup is no longer available.')
+            message='Restore Relay '+b['version']+' and restart? Music and settings are not replaced.'
+            if b['legacy']:message+='\nOlder backup (not linked to a specific executable): '+b['path']+'\nConfirm this is your previous Relay installation.'
+            if not window.create_confirmation_dialog('Roll back Relay',message):return {'cancelled':True}
+            stage,ready,helper=release_update.prepare_rollback(platform,target,backup_id)
+            release_update.handoff(platform,stage,ready,helper,target,os.getppid())
+            def quit_rollback():
+                global _quitting
+                _quitting=True
+                window.destroy()
+            threading.Timer(.5,quit_rollback).start()
+            return {'ok':True}
+        except Exception as e:return {'error':str(e)}
     def audio_route(self):
         from audio_route import personal_output
         return personal_output()
