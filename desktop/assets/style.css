@@ -85,3 +85,5 @@ button.repeat-active{color:var(--accent)!important;background:rgba(var(--song-rg
 
 /* Crisp large artwork: retain source pixels; avoid inherited thumbnail sizing. */
 .visual-cover img{display:block;width:100%;height:100%;object-fit:cover;image-rendering:auto;max-width:none}
+
+.download-queue{display:grid;gap:8px;max-height:240px;overflow:auto;margin:12px 0}.download-queue-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 10px;padding:8px;border:1px solid var(--border,#394451);border-radius:10px}.download-queue-row small{grid-column:1;color:var(--muted)}.download-queue-row progress{grid-column:1;width:100%;height:5px;accent-color:var(--accent)}.download-queue-row button:last-child:not(.download-queue-name){grid-column:2;grid-row:1 / span 3}.download-queue-name{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:transparent;padding:3px;min-width:0}

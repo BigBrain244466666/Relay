@@ -4,7 +4,7 @@ const snippet=source.slice(source.indexOf('// Official YouTube player:'),source.
 const elements={};let toasts=[],revoked=[],stops=0;
 function node(){return {open:false,children:[],attributes:{},events:{},replaceChildren(){this.children=[]},append(x){this.children.push(x)},showModal(){this.open=true},close(){this.open=false;this.events.close?.()},setAttribute(k,v){this.attributes[k]=v},addEventListener(k,v){this.events[k]=v}}}
 function el(){return {paused:false,src:'audio',pause(){this.paused=true},removeAttribute(k){delete this[k]},load(){this.loaded=true}}}
-const context={ $:id=>elements[id]??=node(),document:{createElement:()=>node()},navigator:{onLine:true},localAudio:el(),directAudio:el(),job:{manual:true},stopJob(){stops++},resetSeek(){},cancelRouteResume(){},savePosition(){},playToken:1,onlineAttempt:{},loadedId:'old',pendingResume:20,liveId:'old',objectUrl:'blob:old',URL:{revokeObjectURL:x=>revoked.push(x)},updatePlayer(){},toast:x=>toasts.push(x)};
+const context={ $:id=>elements[id]??=node(),document:{createElement:()=>node()},navigator:{onLine:true},localAudio:el(),directAudio:el(),job:{manual:true},cancelAutoDownloads(){if(!context.job?.manual)stops++},resetSeek(){},cancelRouteResume(){},savePosition(){},playToken:1,onlineAttempt:{},loadedId:'old',pendingResume:20,liveId:'old',objectUrl:'blob:old',URL:{revokeObjectURL:x=>revoked.push(x)},updatePlayer(){},toast:x=>toasts.push(x)};
 const c=vm.createContext(context);vm.runInContext(snippet,c);
 const run=s=>vm.runInContext(s,c);
 assert.equal(run('validVideoId("abcDEF_12-3")'),true);
