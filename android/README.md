@@ -1,4 +1,4 @@
-# Relay Android 5.9.6
+# Relay Android 5.9.8
 
 In-app release updates require the same signing key as the installed app. See [update setup](https://github.com/BigBrain244466666/Relay/blob/main/docs/UPDATES.md).
 

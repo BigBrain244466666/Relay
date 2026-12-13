@@ -2,12 +2,12 @@
 import hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, urllib.request, urllib.parse, zipfile
 REPO='BigBrain244466666/Relay'
 BASE='https://github.com/'+REPO+'/releases/download/'
-API='https://api.github.com/repos/'+REPO+'/releases?per_page=30'
-VERSION='5.9.6'
+API='https://api.github.com/repos/'+REPO+'/releases?per_page=100'
+VERSION='5.9.8'
 MAX=512*1024*1024
 
 def version(s):
-    m=re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)',s or '')
+    m=re.fullmatch(r'v?(\d{1,8})\.(\d{1,8})\.(\d{1,8})',s or '')
     return tuple(map(int,m.groups())) if m else ()
 class GithubRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -16,7 +16,19 @@ class GithubRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req,fp,code,msg,headers,newurl)
 def fetch(url):
     return urllib.request.build_opener(GithubRedirect()).open(urllib.request.Request(url,headers={'User-Agent':'RelayMusic/'+VERSION,'Accept':'application/vnd.github+json' if 'api.github.com' in url else 'application/octet-stream'}),timeout=25)
-def select(releases, platform, current=VERSION):
+def combined_notes(releases, current, target, complete=True):
+    history={}
+    for r in releases:
+        v=version(r.get('tag_name'))
+        if r.get('draft') or not v or not version(current)<v<=version(target): continue
+        body=r.get('body') or 'No release notes supplied.'
+        history.setdefault(v,body.strip() or 'No release notes supplied.')
+    notes='\n\n'.join('v'+'.'.join(map(str,v))+'\n'+history[v] for v in sorted(history,reverse=True))
+    if len(notes)>128000: notes=notes[:128000]+'\n\n[More notes on GitHub Releases.]'
+    if not complete: notes+='\n\n[Release history limit reached; older notes may be missing. See GitHub Releases.]'
+    return notes or 'No release notes supplied.'
+
+def select(releases, platform, current=VERSION, complete=True):
     if platform not in ('Desktop','macOS'): return None
     choices=[]
     for r in releases:
@@ -25,11 +37,23 @@ def select(releases, platform, current=VERSION):
         name='Relay-'+platform+'-'+tag.removeprefix('v')+('.exe' if platform=='Desktop' else '.zip')
         for a in r.get('assets',[]):
             if a.get('name')==name and a.get('state')=='uploaded' and a.get('browser_download_url')==BASE+tag+'/'+name and re.fullmatch(r'sha256:[a-fA-F0-9]{64}',a.get('digest') or '') and 0<a.get('size',0)<=MAX:
-                choices.append((v,{'version':tag.removeprefix('v'),'notes':(r.get('body') or 'No release notes supplied.')[:16000],'url':a['browser_download_url'],'digest':a['digest'][7:].lower(),'size':a['size']}))
-    return max(choices,key=lambda x:x[0])[1] if choices else None
+                choices.append((v,{'version':tag.removeprefix('v'),'url':a['browser_download_url'],'digest':a['digest'][7:].lower(),'size':a['size']}))
+    if not choices: return None
+    best=max(choices,key=lambda x:x[0])[1]
+    best['notes']=combined_notes(releases,current,best['version'],complete)
+    return best
 
 def check(platform):
-    with fetch(API) as f: return select(json.loads(f.read(4*1024*1024)),platform)
+    releases=[]
+    for page in range(1,11):
+        with fetch(API+'&page='+str(page)) as f:
+            data=f.read(4*1024*1024+1)
+            if len(data)>4*1024*1024: raise ValueError('Release response too large')
+            batch=json.loads(data)
+            if not isinstance(batch,list): raise ValueError('Invalid release response')
+        releases.extend(batch)
+        if len(batch)<100: return select(releases,platform)
+    return select(releases,platform,complete=False)
 def download(release, destination):
     h=hashlib.sha256(); n=0
     with fetch(release['url']) as src, open(destination,'wb') as out:

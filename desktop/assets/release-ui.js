@@ -1,13 +1,35 @@
 (()=>{
-const CURRENT='5.9.6', API='https://api.github.com/repos/BigBrain244466666/Relay/releases?per_page=30';
+const CURRENT='5.9.8', API='https://api.github.com/repos/BigBrain244466666/Relay/releases?per_page=100';
+function parse(s){const m=/^v?(\d{1,8})\.(\d{1,8})\.(\d{1,8})$/.exec(s||'');return m?m.slice(1).map(Number):null}
+function compare(a,b){a=parse(a);b=parse(b);if(!a||!b)return 0;for(let i=0;i<3;i++)if(a[i]!==b[i])return a[i]-b[i];return 0}
+function combinedNotes(list,current,target,complete=true){const history=new Map();for(const r of list){if(r.draft||!parse(r.tag_name)||compare(r.tag_name,current)<=0||compare(r.tag_name,target)>0)continue;const v=parse(r.tag_name).join('.');if(!history.has(v))history.set(v,(r.body||'').trim()||'No release notes supplied.')}let text=[...history.entries()].sort((a,b)=>compare(b[0],a[0])).map(([v,n])=>'v'+v+'\n'+n).join('\n\n');if(text.length>128000)text=text.slice(0,128000)+'\n\n[More notes on GitHub Releases.]';if(!complete)text+='\n\n[Release history limit reached; older notes may be missing. See GitHub Releases.]';return text||'No release notes supplied.'}
+function selectWeb(list,current,complete=true){const rel=list.filter(x=>!x.draft&&parse(x.tag_name)&&compare(x.tag_name,current)>0&&x.assets?.some(a=>a.name==='Relay-iOS-Web-'+x.tag_name.replace(/^v/,'')+'.zip'&&a.state==='uploaded')).sort((a,b)=>compare(b.tag_name,a.tag_name))[0];if(!rel)return null;return {version:rel.tag_name.replace(/^v/,''),notes:combinedNotes(list,current,rel.tag_name,complete)}}
+async function fetchHistory(fetcher){const list=[];for(let page=1;page<=10;page++){const r=await fetcher(API+'&page='+page,{cache:'no-store'});if(!r.ok)throw Error('Release check unavailable');const batch=await r.json();if(!Array.isArray(batch))throw Error('Invalid release response');list.push(...batch);if(batch.length<100)return {list,complete:true}}return {list,complete:false}}
+if(typeof module!=='undefined'&&module.exports){module.exports={combinedNotes,selectWeb,fetchHistory};return}
 const by=id=>document.getElementById(id), badge=by('releaseBadge'), dialog=by('releaseDialog'), notes=by('releaseNotes'), status=by('releaseStatus'), install=by('releaseInstall');
 let pending=null,busy=false,last=0,checking=false;
-function parse(s){const m=/^v?(\d+)\.(\d+)\.(\d+)$/.exec(s||'');return m?m.slice(1).map(Number):null}
-function compare(a,b){a=parse(a);b=parse(b);if(!a||!b)return 0;for(let i=0;i<3;i++)if(a[i]!==b[i])return a[i]-b[i];return 0}
 function defer(){if(pending)try{localStorage.setItem('relayReleaseDeferred',pending.version)}catch{}}
 function show(){if(!pending||dialog.open)return;by('releaseTitle').textContent='Relay '+pending.version;notes.textContent=pending.notes||'No release notes supplied.';status.textContent=pending.hosted===false?'This site must deploy the new release before it can update.':'';install.textContent=pending.hosted===false?'View release':'Update now';dialog.showModal()}
-async function webCheck(){const r=await fetch(API,{cache:'no-store'});if(!r.ok)throw Error('Release check unavailable');const list=await r.json();const rel=list.filter(x=>!x.draft&&parse(x.tag_name)&&compare(x.tag_name,CURRENT)>0&&x.assets?.some(a=>a.name==='Relay-iOS-Web-'+x.tag_name.replace(/^v/,'')+'.zip'&&a.state==='uploaded')).sort((a,b)=>compare(b.tag_name,a.tag_name))[0];if(!rel)return null;let hosted=false;try{const p=await fetch('./release.json',{cache:'no-store'});hosted=p.ok&&compare((await p.json()).version,rel.tag_name)>=0}catch{}return {version:rel.tag_name.replace(/^v/,''),notes:rel.body,hosted}}
-async function check(force=false){if(pending&&!dialog.open&&!document.hidden){let d="";try{d=localStorage.getItem("relayReleaseDeferred")}catch{}if(d!==pending.version){defer();show()}}if(checking||busy||!navigator.onLine||(!force&&Date.now()-last<600000))return;checking=true;last=Date.now();try{let found;if(window.pywebview?.api?.check_release){const r=await window.pywebview.api.check_release();if(r.error)throw Error(r.error);found=r.release}else if(document.body.dataset.standalone==='true')found=await webCheck();else return;if(!found){pending=null;badge.hidden=true;return}pending=found;badge.textContent='↑ '+found.version;badge.hidden=false;let deferred='';try{deferred=localStorage.getItem('relayReleaseDeferred')}catch{}if(deferred!==found.version&&!dialog.open&&!document.hidden){defer();show()}}catch(e){console.debug('Relay update check:',e.message)}finally{checking=false}}
+async function webCheck(){const {list,complete}=await fetchHistory(fetch);const rel=selectWeb(list,CURRENT,complete);if(!rel)return null;let hosted=false;try{const p=await fetch('./release.json',{cache:'no-store'});hosted=p.ok&&compare((await p.json()).version,rel.version)>=0}catch{}return {...rel,hosted}}
+const manualButton=by('manualUpdateCheck'), manualStatus=by('manualUpdateStatus');
+async function check(force=false,manual=false){
+ if(checking||busy){if(manual)manualStatus.textContent=busy?'Update in progress':'Already checking…';return}
+ if(!navigator.onLine){if(manual)manualStatus.textContent='Offline. Connect and try again.';return}
+ if(!manual&&pending&&!dialog.open&&!document.hidden){let d='';try{d=localStorage.getItem('relayReleaseDeferred')}catch{}if(d!==pending.version){defer();show()}}
+ if(!manual&&!force&&Date.now()-last<600000)return;
+ if(manual){manualButton.disabled=true;manualStatus.textContent='Checking…'}
+ checking=true;last=Date.now();try{let found;
+  if(window.pywebview?.api?.check_release){const r=await window.pywebview.api.check_release();if(r.error)throw Error(r.error);found=r.release}
+  else if(document.body.dataset.standalone==='true')found=await webCheck();
+  else{if(manual)manualStatus.textContent='Check for updates in the installed Relay app.';return}
+  if(!found){pending=null;badge.hidden=true;if(manual)manualStatus.textContent='You’re up to date.';return}
+  pending=found;badge.textContent='↑ '+found.version;badge.hidden=false;let deferred='';try{deferred=localStorage.getItem('relayReleaseDeferred')}catch{}
+  if(manual){manualStatus.textContent='Update '+found.version+' available';by('settings').close();show()}
+  else if(deferred!==found.version&&!dialog.open&&!document.hidden){defer();show()}
+ }catch(e){console.debug('Relay update check:',e.message);if(manual)manualStatus.textContent='Could not check: '+e.message}
+ finally{checking=false;if(manual)manualButton.disabled=false}
+}
+if(manualButton)manualButton.onclick=()=>check(true,true);
 badge.onclick=show;by('releaseLater').onclick=()=>{defer();dialog.close()};dialog.addEventListener('cancel',defer);
 install.onclick=async()=>{if(!pending||busy)return;busy=true;install.disabled=true;status.textContent='Preparing update…';try{if(window.pywebview?.api?.install_release){const r=await window.pywebview.api.install_release(pending.version);if(r.error)throw Error(r.error);status.textContent=r.cancelled?'Update deferred.':'Restarting…';if(r.cancelled){defer();dialog.close()}}else if(!pending.hosted){window.open('https://github.com/BigBrain244466666/Relay/releases/tag/v'+pending.version,'_blank','noopener');dialog.close()}else{const reg=await navigator.serviceWorker?.getRegistration();if(reg){await reg.update();if(!reg.waiting&&reg.installing){await new Promise(resolve=>{const w=reg.installing;const timer=setTimeout(resolve,15000);w.addEventListener('statechange',()=>{if(w.state==='installed'||w.state==='redundant'){clearTimeout(timer);resolve()}})})}if(reg.waiting){await new Promise(resolve=>{const timer=setTimeout(resolve,10000);navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(timer);resolve()},{once:true});reg.waiting.postMessage('RELAY_ACTIVATE')})}}location.reload()}}catch(e){status.textContent=e.message}finally{busy=false;install.disabled=false}};
 window.addEventListener('pywebviewready',()=>check(true));window.addEventListener('online',()=>check(true));window.addEventListener('focus',()=>check());document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});setInterval(()=>check(),1800000);check();

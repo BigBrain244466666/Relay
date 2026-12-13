@@ -33,6 +33,9 @@ jobs:
           node test-embedded-video.cjs
           node test-headphones.cjs
           node test-speed.cjs
+          node test-release-history.cjs
+          node test-library-recovery.cjs
+          node test-manual-update.cjs
           (cd assets && python3 -m unittest discover -p 'test_*.py' -q)
           bash Build-Windows.sh "$GITHUB_WORKSPACE/Relay-Desktop.exe"
       - uses: actions/upload-artifact@v4

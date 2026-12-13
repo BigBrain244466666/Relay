@@ -25,3 +25,9 @@ The iOS edition is a web app, not a native IPA. A browser cannot install a ZIP i
 
 ## Desktop
 The Windows updater replaces the original EXE, not its local data directory. macOS replaces its `.app` bundle only if writable; read-only disk images and protected installation locations are not supported. macOS package remains experimental and is not notarized. The updater stages in the executable/bundle directory, validates asset digest and size, waits for the launcher to exit, and leaves the previous binary or bundle in the `.relay-update-*` directory for recovery. Do not delete this backup until the new app opens successfully. Release integrity uses the authenticated GitHub HTTPS API and SHA-256 digest (not an independent code signature). Windows and macOS should be tested on real systems.
+
+## Skipped versions (5.9.7 onward)
+The update dialog lists published non-draft numeric versions strictly newer than the installed version and no newer than the selected compatible target, newest first. Intermediate releases need not contain an asset for the current platform; only the target must. Only the target is downloaded. All platforms read up to ten pages of 100 releases; exceptionally long history/notes are marked incomplete rather than silently omitted. The first 5.9.6 → 5.9.7 upgrade tests the existing updater. A client on 5.9.7 or later must skip at least one subsequently published version to test combined notes live.
+
+## Manual check (5.9.8)
+Settings → Check for updates bypasses the automatic check interval, reports current/no connection/errors, and reopens a deferred release.
