@@ -84,6 +84,12 @@ jobs:
           javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/TimelineMath.java app/src/main/java/com/relaymusic/player/SpectrumSignal.java tests/TimelineMathTest.java tests/SpectrumSignalTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.TimelineMathTest
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.SpectrumSignalTest
+      - name: Test decoded PCM analysis
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/relay-java-tests"
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/PcmAnalysis.java app/src/main/java/com/relaymusic/player/SpectrumSignal.java tests/PcmAnalysisTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.PcmAnalysisTest
       - name: Test download progress
         working-directory: android
         run: |

@@ -19,3 +19,7 @@ This is not a comprehensive legal clearance. Review all dependencies, attributio
 - OkHttp 4.12.0 and Okio (Android WebSocket transport, Apache-2.0): https://github.com/square/okhttp and https://github.com/square/okio . Kotlin runtime is Apache-2.0; retain original transitive notices.
 - websocket-client 1.9.0 (desktop dependency installed when Relay Connect is enabled, Apache-2.0): https://github.com/websocket-client/websocket-client .
 - aiohttp (hosted broker, Apache-2.0): https://github.com/aio-libs/aiohttp . Its transitive dependency notices also apply.
+
+## Android Full 5.9.3 playback engine
+
+- AndroidX Media3 ExoPlayer 1.5.1 (Apache-2.0), including its PCM audio processor chain and Sonic time stretching. Source: https://github.com/androidx/media/tree/1.5.1 . Preserve upstream notices and license, including third-party notices for transitive dependencies.
