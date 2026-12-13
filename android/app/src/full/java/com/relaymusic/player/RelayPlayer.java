@@ -65,7 +65,7 @@ import java.util.Collections;
     boolean canSeek(){return p.isCurrentMediaItemSeekable()&&getDuration()>0;}
     void seekTo(long pos,int mode){awaitSeek=true;p.setSeekParameters(SeekParameters.EXACT);p.seekTo(pos);}
     void setVolume(float l,float r){p.setVolume((l+r)/2);}
-    void setRate(float rate){p.setPlaybackParameters(new PlaybackParameters(rate,1f));}
+    void setRate(float rate,float pitch){p.setPlaybackParameters(new PlaybackParameters(rate,pitch));}
     void attachAuxEffect(int id){effectId=id;p.setAuxEffectInfo(new AuxEffectInfo(id,wet));}
     void setAuxEffectSendLevel(float level){wet=level;p.setAuxEffectInfo(new AuxEffectInfo(effectId,wet));}
     PcmAnalysis.Frame frame(){return pcm.latest();}

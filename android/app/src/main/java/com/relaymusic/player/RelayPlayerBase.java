@@ -20,7 +20,7 @@ abstract class RelayPlayerBase {
     abstract boolean isPlaying(); abstract int getCurrentPosition(); abstract int getDuration(); abstract int getAudioSessionId();
     abstract void seekTo(long position,int mode);
     void seekTo(int position){seekTo(position,android.media.MediaPlayer.SEEK_CLOSEST);}
-    abstract void setVolume(float l,float r); abstract void setRate(float rate);
+    abstract void setVolume(float l,float r); abstract void setRate(float rate,float pitch);
     abstract void attachAuxEffect(int effect); abstract void setAuxEffectSendLevel(float level);
     PcmAnalysis.Frame frame(){return null;}
     boolean canSeek(){return getDuration()>0;}

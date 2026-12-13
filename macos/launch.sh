@@ -7,6 +7,7 @@ mkdir -p "$BASE"
 exec >>"$BASE/relay.log" 2>&1
 show_error(){ /usr/bin/osascript -e 'display alert "Relay Music" message "Relay could not start. Install Homebrew Python, FFmpeg and Deno as described in the README. See Library/Application Support/Relay Music/relay.log for details." as critical' || true; }
 trap show_error ERR
+export RELAY_MAC_APP="$(cd "$(dirname "$0")/../.." && pwd)"
 RESOURCE="$(cd "$(dirname "$0")/../Resources" && pwd)"
 for dep in python3 ffmpeg ffprobe deno; do command -v "$dep" >/dev/null || { echo "Missing $dep"; show_error; exit 1; }; done
 # Do not attach to an existing unknown service.

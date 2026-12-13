@@ -74,3 +74,5 @@ button.repeat-active{color:var(--accent)!important;background:rgba(var(--song-rg
 .recommend-video-wrap{display:flex;flex-direction:column;min-width:0;gap:4px;}
 .recommend-video-wrap>.recommend-card{width:100%;}
 .recommend-video-wrap>button:last-child{border:1px solid var(--line);border-radius:8px;padding:5px;}
+
+.speed-control select{font-size:11px;width:100%;padding:3px 6px;border-radius:6px;min-height:24px}

@@ -30,7 +30,7 @@ def invite_qr(link):
     path="".join(f"M{x} {y}h1v1h-1z" for y,row in enumerate(matrix) for x,on in enumerate(row) if on)
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n} {n}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="white"/><path fill="black" d="{path}"/></svg>'
 
-FILES = {'index.html','app.js','style.css','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png'}
+FILES = {'index.html','app.js','release-ui.js','release.json','style.css','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png'}
 VIDEO_ID = re.compile(r'^[A-Za-z0-9_-]{11}$')
 DOWNLOAD = threading.BoundedSemaphore(1)
 SEARCH = threading.BoundedSemaphore(2)
@@ -116,13 +116,15 @@ def browser_args():
 def auth_help(message):
     low=message.lower()
     if 'confirm' in low and ('not a bot' in low or 'sign in' in low):
-        return ('YouTube still requires sign-in verification. ' + ('Make sure the selected browser is signed in to YouTube. If the error persists, use YouTube directly.' if AUTH_BROWSER else 'Open Relay Settings > YouTube sign-in for the optional local browser-session mode.'))
+        return 'YouTube requires verification. Open YouTube to listen, or import an authorized file. No automatic retry.'
     if AUTH_BROWSER and ('cookie database' in low or 'dpapi' in low or 'decrypt' in low or 'cookies database' in low):
         return 'Could not read the selected browser session. Close that browser and retry, or try Firefox. Do not share or export session cookies.'
     return message
 
 def diagnose(message):
     low=message.lower()
+    if 'not a bot' in low or 'sign in' in low or 'sign-in' in low or 'captcha' in low:
+        return 'authentication', 'YouTube requires verification. Open YouTube to listen, or import an authorized file. No automatic retry.'
     if '403' in low or 'forbidden' in low or 'provider refused' in low:
         return 'access_denied', ('The source refused the audio request (HTTP 403). This may be a compatibility or access restriction. Check Settings > Diagnostics for dependency status. If the request remains forbidden, play the video on YouTube or import an authorized audio file. Your previous cached mix is unchanged.')
     if '429' in low or 'too many requests' in low:
@@ -138,7 +140,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.9.4','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.9.6','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -468,7 +470,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.9.4','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.9.6','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream-status':
             query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
@@ -796,7 +798,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.9.4: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.9.6: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'

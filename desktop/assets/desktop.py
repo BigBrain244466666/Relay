@@ -20,6 +20,28 @@ webview.settings['ALLOW_DOWNLOADS'] = True
 webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
 webview.settings['OPEN_DEVTOOLS_IN_DEBUG'] = False
 class Bridge:
+    def check_release(self):
+        import release_update
+        try: return {'release':release_update.check('Desktop' if os.name=='nt' else 'macOS')}
+        except Exception as e: return {'error':str(e)}
+    def install_release(self, version):
+        import release_update, threading
+        platform='Desktop' if os.name=='nt' else 'macOS'
+        target=os.environ.get('RELAY_LAUNCHER_EXE' if os.name=='nt' else 'RELAY_MAC_APP','')
+        try:
+            if not target: raise ValueError('Open Relay from its installed app first.')
+            release=release_update.check(platform)
+            if not release or release['version']!=version: raise ValueError('Release changed; check again.')
+            if not window.create_confirmation_dialog('Relay update', 'Install Relay '+version+' and restart now?'): return {'cancelled':True}
+            stage,ready,helper=release_update.prepare(platform,release,target)
+            release_update.handoff(platform,stage,ready,helper,target,os.getppid())
+            def quit_update():
+                global _quitting
+                _quitting=True
+                window.destroy()
+            threading.Timer(.5,quit_update).start()
+            return {'ok':True}
+        except Exception as e: return {'error':str(e)}
     def audio_route(self):
         from audio_route import personal_output
         return personal_output()
@@ -51,14 +73,40 @@ html,body{height:100%;overflow:hidden}html{--mini-accent:#99efcc}*{box-sizing:bo
 .badge{width:12px;height:12px;border-radius:50%;background:var(--mini-accent);box-shadow:0 0 18px rgba(153,239,204,.55)}
 </style><div class=overlay><div class=top><div class=badge></div><div class=meta><div id=t class=title>Relay Music</div><div id=tm class=time>0:00 / 0:00</div></div><div class=actions><button class=chip onclick="api('restore')" aria-label="Open full player">↗</button><button class=chip onclick="api('hide')" aria-label="Close mini player">✕</button></div></div><div class=row><div class=controls><button class=btn onclick="cmd('prev')" aria-label="Previous">⏮</button><button id=play class="btn big" onclick="cmd('toggle')" aria-label="Play or pause">▶</button><button class=btn onclick="cmd('stop')" aria-label="Stop">■</button><button class=btn onclick="cmd('next')" aria-label="Next">⏭</button><button id=repeat class=btn onclick="cmd('repeat')" aria-label="Repeat one">↻1</button></div><div class=volwrap><input id=vol type=range min=0 max=200 value=85 aria-label="Volume"><div id=v class=pct>85%</div></div></div></div><script>let busy=false,drag=false;const el=id=>document.getElementById(id);function show(s){if(!s)return;if(s.accent)document.documentElement.style.setProperty('--mini-accent',s.accent);el('t').textContent=s.title;el('tm').textContent=s.position+' / '+s.duration;el('play').textContent=s.playing?'Ⅱ':'▶';el('repeat').style.color=s.repeatOne?'var(--mini-accent)':'';el('repeat').setAttribute('aria-pressed',String(s.repeatOne));if(!drag)el('vol').value=s.volume;el('v').textContent=(drag?el('vol').value:s.volume)+'%'}async function api(n){return window.pywebview.api[n]()}async function cmd(c,v=0){try{show(await window.pywebview.api.command(c,v))}catch{}}el('vol').onpointerdown=()=>drag=true;el('vol').oninput=()=>{el('v').textContent=el('vol').value+'%'};el('vol').onchange=()=>{drag=false;cmd('volume',Number(el('vol').value))};window.addEventListener('pywebviewready',()=>{setInterval(async()=>{if(busy||document.hidden)return;busy=true;try{show(await api('state'))}catch{}finally{busy=false}},700)})</script>""",width=500,height=146,min_size=(500,146),on_top=True,hidden=True,resizable=False,js_api=MiniBridge(),background_color='#000000',frameless=True,easy_drag=True)
 closing_main=False
+_quitting=False
+_tray=None
+_tray_timer=None
+
+def close_to_tray():
+    # Never hide unless a working recovery/exit surface exists.
+    if os.name != 'nt' or _quitting or _tray is None:
+        return True
+    try:
+        from System import Action
+        def hide_windows():
+            try: mini.hide()
+            finally: window.native.Hide()
+        window.native.BeginInvoke(Action(hide_windows))
+        return False
+    except Exception as e:
+        print('Tray hide:', e, flush=True)
+        return True
+
 def close_main():
     global closing_main
     closing_main=True
+    if _tray_timer is not None:
+        _tray_timer.Stop()
+        _tray_timer.Dispose()
+    if _tray is not None:
+        _tray.Visible=False
+        _tray.Dispose()
     mini.destroy()
 def close_mini():
     if not closing_main:
         mini.hide()
         return False
+window.events.closing += close_to_tray
 window.events.closed += close_main
 mini.events.closing += close_mini
 
@@ -124,10 +172,54 @@ def install_icon():
         print('Relay native window icon assigned:', icon_path, flush=True)
     except Exception as e: print('Window icon:', e, flush=True)
 
+def install_tray():
+    global _tray, _tray_timer
+    if os.name != 'nt' or _tray is not None: return
+    try:
+        from System import Action
+        from System.Drawing import Icon
+        from System.Windows.Forms import NotifyIcon, ContextMenuStrip, ToolStripMenuItem, Timer, FormWindowState
+        form=window.native
+        def create():
+            global _tray, _tray_timer
+            tray=NotifyIcon()
+            tray.Icon=_native_icon if _native_icon is not None else Icon(str(icon_path))
+            tray.Text='Relay Music'
+            menu=ContextMenuStrip()
+            def restore(sender=None,event=None):
+                form.Show()
+                if form.WindowState == FormWindowState.Minimized: form.WindowState=FormWindowState.Normal
+                form.Activate()
+            def quit_app(sender,event):
+                global _quitting
+                _quitting=True
+                form.Close()
+            open_item=ToolStripMenuItem('Open Relay'); open_item.Click += restore
+            exit_item=ToolStripMenuItem('Quit Relay'); exit_item.Click += quit_app
+            menu.Items.Add(open_item); menu.Items.Add(exit_item)
+            tray.ContextMenuStrip=menu
+            tray.DoubleClick += restore
+            tray.Visible=True
+            _tray=tray
+            marker=root/'show-window'
+            timer=Timer(); timer.Interval=750
+            def check_show(sender,event):
+                try:
+                    if marker.exists():
+                        marker.unlink(); restore()
+                except OSError: pass
+            timer.Tick += check_show
+            timer.Start(); _tray_timer=timer
+        if form.InvokeRequired: form.Invoke(Action(create))
+        else: create()
+    except Exception as e:
+        print('Tray unavailable; close will quit:', e, flush=True)
+
 def ready():
     marker = os.environ.get('RELAY_DESKTOP_READY')
     if marker: pathlib.Path(marker).write_text('ready', encoding='utf-8')
 
 window.events.before_show += install_icon
+window.events.before_show += install_tray
 window.events.loaded += ready
 webview.start(gui='edgechromium' if os.name=='nt' else None, private_mode=False, storage_path=str(root/'desktop-profile'), debug=False)

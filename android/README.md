@@ -1,3 +1,11 @@
+# Relay Android 5.9.6
+
+In-app release updates require the same signing key as the installed app. See [update setup](https://github.com/BigBrain244466666/Relay/blob/main/docs/UPDATES.md).
+
+# Relay Android 5.9.5
+
+Full: new Auto / Original pitch / Smooth modes. Auto uses natural rate/pitch conversion at 0.65× and below. Smooth is deeper at slow speeds and avoids pitch-preserving time-stretch splices; Original pitch remains available. Lite stays normal-speed. Existing tracks, signing and IDs preserved. Android build and physical listening tests are not verified locally.
+
 # Relay 5.9.4 — Headphone-aware playback
 
 - Android Full and Lite now track confirmed personal audio-output connection transitions. Losing the last recognized headphone route pauses only active/pending playback; reconnecting resumes only the same automatically paused track. Manual play/pause, track changes and stop cancel the pending resume. Generic USB device/accessory events and charger-only events no longer trigger the route policy. A genuine audio-focus loss can still pause playback. A USB DAC that Android reports as a generic USB device is deliberately not treated as headphones.

@@ -1,0 +1,2 @@
+package com.relaymusic.player;
+public class ReleaseVersionTest {public static void main(String[] args){String[][] pairs={{"5.9.10","5.9.9"},{"v6.0.0","5.9.6"},{"5.9.6","v5.9.6"},{"5.9.5","5.9.6"},{"v5.9.7-beta","5.9.6"},{"bad","5.9.6"}};int[] expected={1,1,0,-1,0,0};for(int i=0;i<pairs.length;i++)if(Integer.signum(ReleaseVersion.compare(pairs[i][0],pairs[i][1]))!=expected[i])throw new AssertionError(i);System.out.println("6 release version assertions passed");}}

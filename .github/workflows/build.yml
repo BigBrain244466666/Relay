@@ -32,6 +32,7 @@ jobs:
           node test-online-fallback.cjs
           node test-embedded-video.cjs
           node test-headphones.cjs
+          node test-speed.cjs
           (cd assets && python3 -m unittest discover -p 'test_*.py' -q)
           bash Build-Windows.sh "$GITHUB_WORKSPACE/Relay-Desktop.exe"
       - uses: actions/upload-artifact@v4
@@ -110,11 +111,50 @@ jobs:
           mkdir -p "$RUNNER_TEMP/relay-java-tests"
           javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/HeadphonePolicy.java tests/HeadphonePolicyTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.HeadphonePolicyTest
+      - name: Test speed modes
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/relay-java-tests"
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/SpeedPolicy.java tests/SpeedPolicyTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.SpeedPolicyTest
+      - name: Configure persistent Android signing (optional for CI, recommended for releases)
+        env:
+          KEY_B64: ${{ secrets.RELAY_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.RELAY_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELAY_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.RELAY_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEY_B64" ]; then
+            echo '::warning::No persistent Android signing key. CI debug APKs may not upgrade prior installations.'
+            exit 0
+          fi
+          test -n "$STORE_PASS" && test -n "$KEY_ALIAS" && test -n "$KEY_PASS"
+          key="$RUNNER_TEMP/relay-release.keystore"
+          umask 077
+          printf '%s' "$KEY_B64" | base64 -d > "$key"
+          printf 'RELAY_KEYSTORE=%s\nRELAY_STORE_PASSWORD=%s\nRELAY_KEY_ALIAS=%s\nRELAY_KEY_PASSWORD=%s\n' "$key" "$STORE_PASS" "$KEY_ALIAS" "$KEY_PASS" >> "$GITHUB_ENV"
+      - name: Test update version comparison
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/relay-java-tests"
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/ReleaseVersion.java tests/ReleaseVersionTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.ReleaseVersionTest
       - name: Build Android Lite and Full with detailed diagnostics
         working-directory: android
         run: |
           set -o pipefail
-          gradle --no-daemon --console=plain --stacktrace --continue :app:assembleLiteDebug :app:assembleFullDebug 2>&1 | tee "$RUNNER_TEMP/relay-android-build.log"
+          log="$RUNNER_TEMP/relay-android-build.log"
+          : > "$log"
+          for attempt in 1 2 3; do
+            current="$RUNNER_TEMP/relay-android-attempt.log"
+            if gradle --no-daemon --console=plain --stacktrace --continue :app:assembleLiteDebug :app:assembleFullDebug 2>&1 | tee "$current"; then
+              cat "$current" >> "$log"; exit 0
+            fi
+            cat "$current" >> "$log"
+            if [ "$attempt" -eq 3 ] || ! grep -Eqi 'status code 429|Too Many Requests|status code 50[234]' "$current"; then exit 1; fi
+            sleep "$((30 * attempt))"
+          done
       - name: Upload Android failure log
         if: failure()
         uses: actions/upload-artifact@v4
@@ -153,6 +193,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: Relay-*
@@ -178,4 +219,32 @@ jobs:
           VERSION_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          gh release create "$VERSION_TAG" release/* --verify-tag --generate-notes --title "Relay Music $VERSION_TAG" --prerelease
+          notes=()
+          [ ! -f "docs/releases/${VERSION_TAG#v}.md" ] || notes=(--notes-file "docs/releases/${VERSION_TAG#v}.md")
+          gh release create "$VERSION_TAG" release/* --verify-tag --generate-notes "${notes[@]}" --title "Relay Music $VERSION_TAG" --prerelease
+
+  web-deploy:
+    name: Deploy web edition (opt-in)
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.RELAY_PAGES == 'true' }}
+    needs: [release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Relay-iOS-Web
+          path: web-package
+      - run: mkdir -p site && unzip -q web-package/Relay-iOS-Web.zip -d site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Publish updated site
+        id: deployment
+        uses: actions/deploy-pages@v4

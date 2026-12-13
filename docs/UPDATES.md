@@ -1,0 +1,27 @@
+# Relay release updates
+
+## Publish
+1. Bump desktop server, launcher, release UI, release JSON, Android versionCode/versionName, macOS plist, SW cache and scripts together. Commit `docs/releases/<version>.md` with concise human-readable changes.
+2. Push main and verify CI. Create and push the matching `vX.Y.Z` tag. CI publishes the versioned release assets and notes. App checks use the published release list (including prereleases), not CI artifacts.
+3. Keep GitHub account and signing credentials secure. Never embed private keystores or tokens in app source.
+
+## Android signing (one-time)
+Existing installed APK and the next APK must be signed with the same key. GitHub's ephemeral debug key normally changes between runners. If you already have a signing key used by an installed APK, use that exact key. Otherwise create a dedicated key for future builds, store it securely offline, and plan a one-time migration for any incompatible previous APK. Export/back up your music before changing signing identity. Never uninstall as part of an update.
+
+Example (Java keytool; prompts for password):
+```
+keytool -genkeypair -keystore relay-release.keystore -alias relay -keyalg RSA -keysize 2048 -validity 10000
+```
+Set repository Settings > Secrets and variables > Actions > repository secrets:
+- RELAY_KEYSTORE_BASE64: base64 of the binary keystore, single line
+- RELAY_STORE_PASSWORD
+- RELAY_KEY_ALIAS
+- RELAY_KEY_PASSWORD
+On PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .\relay-release.keystore)))`.
+For local builds, set RELAY_KEYSTORE (absolute path), RELAY_STORE_PASSWORD, RELAY_KEY_ALIAS and RELAY_KEY_PASSWORD in the shell environment before running Build-APK. CI without secrets still builds debug APKs, but cross-build updates are not assured. Android will reject a mismatched key before installation. Android schedules network-constrained periodic update checks with JobScheduler; notifications require permission and scheduling is controlled by the OS. On first update allow installation from Relay in Android settings and confirm the system installer. This is a normal in-place update, not an uninstall/reinstall.
+
+## iOS/Web
+The iOS edition is a web app, not a native IPA. A browser cannot install a ZIP into its own hosted origin. Host the extracted site over HTTPS and update the same origin at each release. For automatic GitHub hosting, set repository Settings > Pages > Source to GitHub Actions, then set Actions repository variable `RELAY_PAGES` to `true`. Release workflow deploys the web artifact after successful release publication. Install the app from that site's URL. Existing installations on another origin cannot migrate automatically; preserve their storage by deploying to that origin. Service-worker activation is deferred until approval while the current app is open; browser lifecycle may activate an update automatically if all old tabs close. IndexedDB is not cleared. If a new release is published but not deployed, the UI links to it instead of falsely claiming to install it.
+
+## Desktop
+The Windows updater replaces the original EXE, not its local data directory. macOS replaces its `.app` bundle only if writable; read-only disk images and protected installation locations are not supported. macOS package remains experimental and is not notarized. The updater stages in the executable/bundle directory, validates asset digest and size, waits for the launcher to exit, and leaves the previous binary or bundle in the `.relay-update-*` directory for recovery. Do not delete this backup until the new app opens successfully. Release integrity uses the authenticated GitHub HTTPS API and SHA-256 digest (not an independent code signature). Windows and macOS should be tested on real systems.

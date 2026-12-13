@@ -1,3 +1,14 @@
+# Relay 5.9.6 — In-app GitHub updates
+
+See [release notes](docs/releases/5.9.6.md) and [update and signing setup](docs/UPDATES.md).
+
+# Relay 5.9.5 — Smooth speed and Windows tray
+
+- Auto speed mode uses natural rate/pitch conversion at 0.65× and below, avoiding the pitch-preserving time-stretch splices. Original pitch remains selectable; Smooth follows playback speed at any rate. At half speed, Smooth lowers pitch by one octave. Desktop and Android Full commit slider changes on release. Android Lite remains minimal (normal speed only). Original audio files remain unchanged.
+- Windows native close button hides the player in the notification area, retaining the existing audio and server. Double-click the icon, select Open Relay, or launch the EXE again to restore it. Right-click → Quit Relay stops the player and backend. If tray initialization fails, closing exits normally. macOS and iOS do not acquire a native Windows tray; web audio modes are shared. Actual Windows tray and phone listening tests are still required.
+- Shorter interface copy; existing controls, access permissions, storage, visualizer and headphone handling are retained. YouTube verification errors stop retries and offer official playback or authorized file import, not a bypass. The official embedded player remains independent of Relay effects.
+- The supplied 5.9.3 CI log shows a Maven Central HTTP 429 while resolving kotlin-bom:1.8.0. CI now retries dependency 429/502/503/504 with bounded backoff and excludes AndroidX groups from Central; it does not retry Java errors. Android compilation remains unverified here. Use the existing signing key and install over the old app. Tag v5.9.5 after CI succeeds.
+
 # Relay 5.9.4 — Headphone-aware playback
 
 - Android Full and Lite now track confirmed personal audio-output connection transitions. Losing the last recognized headphone route pauses only active/pending playback; reconnecting resumes only the same automatically paused track. Manual play/pause, track changes and stop cancel the pending resume. Generic USB device/accessory events and charger-only events no longer trigger the route policy. A genuine audio-focus loss can still pause playback. A USB DAC that Android reports as a generic USB device is deliberately not treated as headphones.
