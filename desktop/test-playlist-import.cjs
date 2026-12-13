@@ -1,0 +1,13 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const s=fs.readFileSync(__dirname+'/assets/app.js','utf8');const c=vm.createContext({});vm.runInContext(s.slice(s.indexOf('function parsePlaylist('),s.indexOf('let importState=')),c);
+const parse=(text,name)=>JSON.parse(JSON.stringify(c.parsePlaylist(text,name)));
+const spotify={playlists:[{name:'Mix',items:[{track:{trackName:'One',artistName:'Artist',albumName:'Album'}},{track:{trackName:'Two',artistName:'Artist'}},{track:null}]}]};
+const p=parse(JSON.stringify(spotify),'Playlist1.json');assert.equal(p[0].name,'Mix');assert.deepEqual(p[0].rows.map(x=>x.title),['One','Two']);assert.equal(p[0].rows[0].album,'Album');
+assert.equal(parse('Track Name,Artist Name,Album Name\n"One, two","Artist, A",Album','x.csv')[0].rows[0].title,'One, two');
+assert.equal(parse('#EXTM3U\n#EXTINF:180,Artist - Song\n/path/song.mp3','x.m3u')[0].rows[0].duration,180);
+assert.equal(c.exactImportMatch({title:'ONE!',artist:'ARTIST',duration:180},{title:'One',artist:'Artist',duration:182}),true);
+assert.equal(c.exactImportMatch({title:'ONE',artist:'ARTIST',duration:180},{title:'One',artist:'Artist',duration:210}),false);
+assert.equal(c.exactImportMatch({title:'One',artist:''},{title:'One',artist:'Artist'}),false);
+assert.equal(c.exactImportMatch({title:'One',artist:'Artist'},{title:'One (live)',artist:'Artist'}),false);
+assert.throws(()=>parse('not a playlist','x.exe'));
+console.log('Playlist metadata, quoted CSV, M3U, order, exact matching and unsupported format checks passed');
