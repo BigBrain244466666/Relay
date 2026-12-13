@@ -8,6 +8,7 @@ import media_proxy
 import transfers
 import nearby
 import local_music
+import track_level
 from internet_connect import InternetConnect
 import base64
 from importlib.metadata import version, PackageNotFoundError
@@ -35,6 +36,7 @@ VIDEO_ID = re.compile(r'^[A-Za-z0-9_-]{11}$')
 DOWNLOAD = threading.BoundedSemaphore(1)
 SEARCH = threading.BoundedSemaphore(2)
 CAPTIONS = threading.BoundedSemaphore(1)
+LEVEL = threading.BoundedSemaphore(1)
 STREAM = threading.BoundedSemaphore(2)
 STREAM_TICKETS = {}
 STREAM_ERRORS = {}
@@ -140,7 +142,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.9.13','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.9.14','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -470,7 +472,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.9.13','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.9.14','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream-status':
             query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
@@ -642,6 +644,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store'); self.send_header('Set-Cookie','relay_device='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000'+'; Secure'); self.end_headers(); self.wfile.write(b'{"paired":true}'); return
         if self.remote() and not getattr(self.server,'secure',False): return self.send_json(403,{'error':'Encrypted pairing required'})
         if not self.device_auth(): return self.send_json(401,{'error':'Pair this device first.'})
+        if self.path=='/api/track-level':
+            if self.remote():return self.send_json(403,{'error':'Host only'})
+            try:n=int(self.headers.get('Content-Length','0'))
+            except ValueError:return self.send_json(400,{'error':'Invalid sample'})
+            if not 0<n<=8*1024*1024 or self.headers.get('Content-Type')!='application/octet-stream':return self.send_json(400,{'error':'Invalid sample'})
+            if not LEVEL.acquire(False):return self.send_json(429,{'error':'Audio analysis busy'})
+            try:
+                self.connection.settimeout(3)
+                data=self.rfile.read(n)
+                return self.send_json(200,{'gain':track_level.analyze(providers.tool('ffmpeg'),data) if len(data)==n else 1})
+            except OSError:return
+            finally:LEVEL.release()
         if self.path=='/api/local-scan':
             if self.remote():return self.send_json(403,{'error':'Host only'})
             try:self.json_body(4096)
@@ -798,7 +812,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.9.13: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.9.14: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'

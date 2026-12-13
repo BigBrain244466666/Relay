@@ -30,7 +30,7 @@ class Releases(unittest.TestCase):
                 r.apply('Desktop',stage,ready,target,1);self.assertEqual(target.read_bytes(),b'new');self.assertEqual((stage/'previous').read_bytes(),b'old')
     def test_combined_history(self):
         def item(v,body,**fields):return dict(release(v),body=body,**fields)
-        history=[item('5.9.8','Intermediate',),item('5.9.10','Newest'),item('5.9.7','Installed'),item('5.9.9','Second'),item('5.9.11','Draft'),item('5.9.12','Unavailable'),item('5.9.10','Duplicate'),item('5.9.6','Old'),item('5.9.13-beta','Invalid')]
+        history=[item('5.9.8','Intermediate',),item('5.9.10','Newest'),item('5.9.7','Installed'),item('5.9.9','Second'),item('5.9.11','Draft'),item('5.9.12','Unavailable'),item('5.9.10','Duplicate'),item('5.9.6','Old'),item('5.9.14-beta','Invalid')]
         history[0]['assets']=[];history[4]['draft']=True;history[5]['assets']=[]
         expected='v5.9.10\nNewest\n\nv5.9.9\nSecond\n\nv5.9.8\nIntermediate'
         for platform in ('Desktop','macOS'):
@@ -43,8 +43,8 @@ class Releases(unittest.TestCase):
         self.assertIn('More notes on GitHub',r.combined_notes([item('5.9.8','x'*130000)],'5.9.7','5.9.8'))
     def test_paged_history(self):
         import json
-        pages=[io.BytesIO(json.dumps([release('5.9.8')]*100).encode()),io.BytesIO(json.dumps([release('5.9.14')]).encode())]
+        pages=[io.BytesIO(json.dumps([release('5.9.8')]*100).encode()),io.BytesIO(json.dumps([release('5.9.15')]).encode())]
         with patch.object(r,'fetch',side_effect=pages) as fetch:
-            self.assertEqual(r.check('Desktop')['version'],'5.9.14')
+            self.assertEqual(r.check('Desktop')['version'],'5.9.15')
             self.assertEqual(fetch.call_count,2);self.assertTrue(fetch.call_args.args[0].endswith('page=2'))
 if __name__=='__main__':unittest.main()

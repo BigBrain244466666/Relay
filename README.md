@@ -1,4 +1,4 @@
-# Relay 5.9.13 — cleanup and recovery
+# Relay 5.9.14 — smooth echo and steady volume
 
 Related music is optional; desktop recovery restores local backups. See docs/UPDATES.md for platform limits. The library and search fixes from 5.9.10 remain intact.
 

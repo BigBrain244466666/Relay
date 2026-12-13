@@ -28,6 +28,7 @@ import java.util.Collections;
     private final ExoPlayer p;
     private final Context context;
     private final PcmAnalysis pcm=new PcmAnalysis();
+    private final EchoProcessor effects=new EchoProcessor();
     private Uri uri;private Map<String,String> headers=Collections.emptyMap();
     private boolean didPrepare=false,released=false,awaitSeek=false;
     private int effectId;private float wet;
@@ -39,7 +40,7 @@ import java.util.Collections;
         });
         DefaultRenderersFactory renderers=new DefaultRenderersFactory(context){
             @Override protected AudioSink buildAudioSink(Context c,boolean floatOutput,boolean platformSpeed){
-                return new DefaultAudioSink.Builder(c).setEnableFloatOutput(false).setEnableAudioTrackPlaybackParams(false).setAudioProcessors(new AudioProcessor[]{tap}).build();
+                return new DefaultAudioSink.Builder(c).setEnableFloatOutput(false).setEnableAudioTrackPlaybackParams(false).setAudioProcessors(new AudioProcessor[]{tap,effects}).build();
             }
         };
         renderers.setEnableDecoderFallback(true);
@@ -68,5 +69,6 @@ import java.util.Collections;
     void setRate(float rate,float pitch){p.setPlaybackParameters(new PlaybackParameters(rate,pitch));}
     void attachAuxEffect(int id){effectId=id;p.setAuxEffectInfo(new AuxEffectInfo(id,wet));}
     void setAuxEffectSendLevel(float level){wet=level;p.setAuxEffectInfo(new AuxEffectInfo(effectId,wet));}
+    void setTrackEffects(float wet,float gain){effects.settings(wet,gain);}
     PcmAnalysis.Frame frame(){return pcm.latest();}
 }
