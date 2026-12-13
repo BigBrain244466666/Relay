@@ -1,4 +1,6 @@
-# Relay 5.9.15 — smooth echo and steady volume
+# Relay 5.9.16 — Android playback preferences
+
+Full restores in-app video as Auto and exposes native Play audio. Choose the preferred button in Online playback preference; official YouTube is optional. Existing library protection and Huawei update compatibility remain unchanged.
 
 Related music is optional; desktop recovery restores local backups. See docs/UPDATES.md for platform limits. The library and search fixes from 5.9.10 remain intact.
 

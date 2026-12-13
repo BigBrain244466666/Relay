@@ -43,8 +43,8 @@ class Releases(unittest.TestCase):
         self.assertIn('More notes on GitHub',r.combined_notes([item('5.9.8','x'*130000)],'5.9.7','5.9.8'))
     def test_paged_history(self):
         import json
-        pages=[io.BytesIO(json.dumps([release('5.9.8')]*100).encode()),io.BytesIO(json.dumps([release('5.9.16')]).encode())]
+        pages=[io.BytesIO(json.dumps([release('5.9.8')]*100).encode()),io.BytesIO(json.dumps([release('6.0.0')]).encode())]
         with patch.object(r,'fetch',side_effect=pages) as fetch:
-            self.assertEqual(r.check('Desktop')['version'],'5.9.16')
+            self.assertEqual(r.check('Desktop')['version'],'6.0.0')
             self.assertEqual(fetch.call_count,2);self.assertTrue(fetch.call_args.args[0].endswith('page=2'))
 if __name__=='__main__':unittest.main()

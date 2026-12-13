@@ -112,6 +112,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/relay-java-tests"
           javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/YouTubeEmbed.java tests/YouTubeEmbedTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.YouTubeEmbedTest
+          python3 tests/test_playback_routes.py
       - name: Test headphone playback transitions
         working-directory: android
         run: |
