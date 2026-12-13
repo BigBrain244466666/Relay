@@ -122,7 +122,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/relay-java-tests"
           javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/SpeedPolicy.java tests/SpeedPolicyTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.SpeedPolicyTest
-      - name: Configure persistent Android signing (optional for CI, recommended for releases)
+      - name: Configure persistent Android signing (required for release tags)
         env:
           KEY_B64: ${{ secrets.RELAY_KEYSTORE_BASE64 }}
           STORE_PASS: ${{ secrets.RELAY_STORE_PASSWORD }}
@@ -131,7 +131,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$KEY_B64" ]; then
-            echo '::warning::No persistent Android signing key. CI debug APKs may not upgrade prior installations.'
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo '::error::Persistent signing key required for release'; exit 1; fi
+            echo '::warning::No persistent Android signing key. CI debug APKs must not be distributed.'
             exit 0
           fi
           test -n "$STORE_PASS" && test -n "$KEY_ALIAS" && test -n "$KEY_PASS"
@@ -145,6 +146,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/relay-java-tests"
           javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/ReleaseVersion.java tests/ReleaseVersionTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.ReleaseVersionTest
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/UpdateIdentity.java tests/UpdateIdentityTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.UpdateIdentityTest
       - name: Build Android Lite and Full with detailed diagnostics
         working-directory: android
         run: |
