@@ -32,6 +32,7 @@ jobs:
           node test-online-fallback.cjs
           node test-embedded-video.cjs
           node test-headphones.cjs
+          node test-media-interruption.cjs
           node test-speed.cjs
           node test-release-history.cjs
           node test-library-recovery.cjs
@@ -137,6 +138,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/relay-java-tests"
           javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/HeadphonePolicy.java tests/HeadphonePolicyTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.HeadphonePolicyTest
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/AudioInterruption.java tests/AudioInterruptionTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.AudioInterruptionTest
       - name: Test speed modes
         working-directory: android
         run: |
@@ -248,7 +251,7 @@ jobs:
           cp artifacts/Relay-macOS/Relay-macOS.zip "release/Relay-macOS-${version}.zip"
           cp artifacts/Relay-iOS-Web/Relay-iOS-Web.zip "release/Relay-iOS-Web-${version}.zip"
           (cd release && sha256sum *.exe *.apk *.zip > SHA256SUMS.txt)
-      - name: Publish prerelease with all binaries
+      - name: Publish stable release with all binaries
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -257,7 +260,7 @@ jobs:
           set -euo pipefail
           notes=()
           [ ! -f "docs/releases/${VERSION_TAG#v}.md" ] || notes=(--notes-file "docs/releases/${VERSION_TAG#v}.md")
-          gh release create "$VERSION_TAG" release/* --verify-tag --generate-notes "${notes[@]}" --title "Relay Music $VERSION_TAG" --prerelease
+          gh release create "$VERSION_TAG" release/* --verify-tag --generate-notes "${notes[@]}" --title "Relay Music $VERSION_TAG" --latest
 
   web-deploy:
     name: Deploy web edition (opt-in)

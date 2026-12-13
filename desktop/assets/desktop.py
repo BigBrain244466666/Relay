@@ -73,6 +73,9 @@ class Bridge:
     def audio_route(self):
         from audio_route import personal_output
         return personal_output()
+    def other_audio(self):
+        from audio_activity import other_audio
+        return other_audio()
     def show_mini(self):
         mini.show()
 
