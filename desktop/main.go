@@ -24,6 +24,7 @@ import (
 //go:embed assets/README.md assets/cobalt-ffmpeg.js assets/cobalt-internal.js assets/app.js assets/cobalt-source.zip assets/icon-192.png assets/icon-512.png assets/icon.svg assets/index.html assets/manifest.webmanifest assets/provider-config.example.json assets/providers.py assets/devices.py assets/internet_connect.py assets/shares.py assets/server.py assets/streaming.py assets/media_proxy.py assets/transfers.py assets/nearby.py assets/offline_sync.py assets/desktop.py assets/audio_route.py assets/release_update.py assets/release-ui.js assets/release.json assets/local_music.py assets/relay.ico assets/qr-lib.zip assets/style.css assets/sw.js
 var assets embed.FS
 
+const appVersion = "5.9.9"
 const relayURL = "http://localhost:8765"
 
 var input = bufio.NewReader(os.Stdin)
@@ -135,7 +136,7 @@ func jsonHealth(url string) map[string]any {
 }
 func relayReady() bool {
 	v := jsonHealth(relayURL + "/api/health")
-	return v != nil && v["version"] == "5.9.8"
+	return v != nil && v["version"] == appVersion
 }
 
 // Refresh PATH from registry after installers run, without changing the user's global PATH.
@@ -572,7 +573,7 @@ func start() error {
 		return write(filepath.Join(base, "show-window"), []byte("show"))
 	}
 	if jsonHealth(relayURL+"/api/health") != nil {
-		return fmt.Errorf("An older Relay server is running. Close its terminal first.")
+		return fmt.Errorf("An older Relay server is running. Right-click the Relay tray icon and choose Quit Relay, then reopen this EXE. Your music files will not be removed.")
 	}
 	startupStage(1, "Preparing your secure local library")
 	if e := ensureTLS(base); e != nil {
@@ -581,7 +582,7 @@ func start() error {
 	if e := extractAssets(app); e != nil {
 		return e
 	}
-	fmt.Println("Relay Music 5.9.8 | Native Windows edition (no Docker)\nData: " + base)
+	fmt.Println("Relay Music " + appVersion + " | Native Windows edition (no Docker)\nData: " + base)
 	startupStage(2, "Checking Python and desktop runtime")
 	refreshPath()
 	py, e := setupPython(base)

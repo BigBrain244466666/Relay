@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -29,5 +31,22 @@ func TestExtractAssets(t *testing.T) {
 	}
 	if _, err := assets.ReadDir("assets/__pycache__"); !os.IsNotExist(err) {
 		t.Fatalf("unexpected embedded cache directory: %v", err)
+	}
+}
+
+func TestEmbeddedVersion(t *testing.T) {
+	b, err := assets.ReadFile("assets/release.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var release map[string]string
+	if err := json.Unmarshal(b, &release); err != nil || release["version"] != appVersion {
+		t.Fatalf("release manifest mismatch: %s (%v)", b, err)
+	}
+	for file, token := range map[string]string{"index.html": "name=\"relay-version\" content=\"" + appVersion + "\"", "app.js": "Relay " + appVersion, "release-ui.js": "CURRENT='" + appVersion + "'", "server.py": "'version':'" + appVersion + "'", "sw.js": "relay-shell-v" + appVersion} {
+		data, err := assets.ReadFile("assets/" + file)
+		if err != nil || !strings.Contains(string(data), token) {
+			t.Fatalf("%s version mismatch (%v)", file, err)
+		}
 	}
 }

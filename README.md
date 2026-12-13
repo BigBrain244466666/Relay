@@ -1,6 +1,6 @@
-# Relay 5.9.8 — In-app GitHub updates
+# Relay 5.9.9 — In-app GitHub updates
 
-See [release notes](docs/releases/5.9.8.md) and [update and signing setup](docs/UPDATES.md).
+See [release notes](docs/releases/5.9.9.md) and [update and signing setup](docs/UPDATES.md).
 
 # Relay 5.9.5 — Smooth speed and Windows tray
 

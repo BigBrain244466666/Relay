@@ -35,6 +35,7 @@ jobs:
           node test-speed.cjs
           node test-release-history.cjs
           node test-library-recovery.cjs
+          node test-app-startup.cjs
           node test-manual-update.cjs
           (cd assets && python3 -m unittest discover -p 'test_*.py' -q)
           bash Build-Windows.sh "$GITHUB_WORKSPACE/Relay-Desktop.exe"
@@ -208,6 +209,7 @@ jobs:
           set -euo pipefail
           [[ "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || { echo 'Use a tag such as v5.2.0'; exit 1; }
           version="${VERSION_TAG#v}"
+          python3 -c 'import json,sys; assert json.load(open("desktop/assets/release.json"))["version"] == sys.argv[1], "Release tag does not match source version"' "$version"
           mkdir -p release
           cp artifacts/Relay-Windows/Relay-Desktop.exe "release/Relay-Desktop-${version}.exe"
           cp artifacts/Relay-Android-Full/app-full-debug.apk "release/Relay-Android-Full-${version}.apk"

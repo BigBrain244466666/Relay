@@ -1,5 +1,5 @@
 """Dedicated Windows WebView2 shell with a native application/taskbar icon."""
-import os, pathlib, ctypes, uuid
+import os, pathlib, ctypes, uuid, json
 from ctypes import wintypes
 
 APP_ID = 'RelayMusic.Desktop.Player'
@@ -48,7 +48,8 @@ class Bridge:
     def show_mini(self):
         mini.show()
 
-window = webview.create_window('Relay Music', 'http://localhost:8765', width=1180, height=800, min_size=(720,520), text_select=True, background_color='#11151d', js_api=Bridge())
+APP_VERSION = json.loads(pathlib.Path(__file__).with_name('release.json').read_text(encoding='utf-8'))['version']
+window = webview.create_window('Relay Music '+APP_VERSION, 'http://localhost:8765/?relay='+APP_VERSION, width=1180, height=800, min_size=(720,520), text_select=True, background_color='#11151d', js_api=Bridge())
 
 # A separate native always-on-top window controls the existing player, not a second audio engine.
 class MiniBridge:
@@ -196,7 +197,16 @@ def install_tray():
                 form.Close()
             open_item=ToolStripMenuItem('Open Relay'); open_item.Click += restore
             exit_item=ToolStripMenuItem('Quit Relay'); exit_item.Click += quit_app
-            menu.Items.Add(open_item); menu.Items.Add(exit_item)
+            update_item=ToolStripMenuItem('Check for updates')
+            def check_updates(sender,event):
+                restore()
+                import threading
+                def check():
+                    try: window.evaluate_js("document.getElementById('settingsOpen')?.click(); document.getElementById('manualUpdateCheck')?.click()")
+                    except Exception as e: print('Update menu:',e,flush=True)
+                threading.Thread(target=check,daemon=True).start()
+            update_item.Click += check_updates
+            menu.Items.Add(open_item); menu.Items.Add(update_item); menu.Items.Add(exit_item)
             tray.ContextMenuStrip=menu
             tray.DoubleClick += restore
             tray.Visible=True
@@ -215,7 +225,19 @@ def install_tray():
     except Exception as e:
         print('Tray unavailable; close will quit:', e, flush=True)
 
+_shell_recovery_attempted=False
 def ready():
+    global _shell_recovery_attempted
+    try:
+        displayed=window.evaluate_js("document.querySelector('meta[name=relay-version]')?.content || ''")
+        if displayed!=APP_VERSION and not _shell_recovery_attempted:
+            _shell_recovery_attempted=True
+            print('Stale frontend:',displayed,'expected:',APP_VERSION,flush=True)
+            target=json.dumps('http://localhost:8765/?relay='+APP_VERSION+'&refresh='+uuid.uuid4().hex)
+            window.evaluate_js("(async()=>{try{if(navigator.serviceWorker){for(const reg of await navigator.serviceWorker.getRegistrations()){if(new URL(reg.scope).origin===location.origin)await reg.unregister()}}if(window.caches){for(const key of await caches.keys())if(key.startsWith('relay-shell-'))await caches.delete(key)}}catch(e){console.warn(e)}finally{location.replace("+target+")}})(); true")
+            return
+        print('Relay frontend version:',displayed, 'expected:',APP_VERSION,flush=True)
+    except Exception as e: print('Frontend version check:',e,flush=True)
     marker = os.environ.get('RELAY_DESKTOP_READY')
     if marker: pathlib.Path(marker).write_text('ready', encoding='utf-8')
 
