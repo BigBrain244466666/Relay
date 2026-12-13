@@ -150,6 +150,12 @@ jobs:
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.ReleaseVersionTest
           javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/UpdateIdentity.java tests/UpdateIdentityTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.UpdateIdentityTest
+      - name: Test compatibility routing and search cache
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/relay-java-tests"
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/UpdatePolicy.java app/src/main/java/com/relaymusic/player/SearchMemo.java tests/UpdatePolicyTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.UpdatePolicyTest
       - name: Build Android Lite and Full with detailed diagnostics
         working-directory: android
         run: |

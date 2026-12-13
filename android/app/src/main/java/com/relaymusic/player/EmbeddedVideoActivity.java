@@ -45,7 +45,7 @@ public final class EmbeddedVideoActivity extends Activity {
         title.setText(intent.getStringExtra("videoTitle"));
         title.setTextColor(0xfff1f5ed); title.setTextSize(17);
         title.setMaxLines(2); title.setPadding(dp(10),0,0,0);
-        header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        header.addView(title,new LinearLayout.LayoutParams(0,-2,1));Button official=new Button(this);official.setText("YouTube");official.setOnClickListener(v->{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.youtube.com/watch?v="+intent.getStringExtra("videoId"))));finish();});header.addView(official,new LinearLayout.LayoutParams(-2,-2));
         root.addView(header,new LinearLayout.LayoutParams(-1,-2));
         status = new TextView(this);
         status.setTextColor(0xffb8c9d8); status.setTextSize(12);

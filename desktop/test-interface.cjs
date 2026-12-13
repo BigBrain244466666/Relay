@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {noteRows,renderNotes}=require('./assets/release-ui.js');
-const raw='v5.9.14\n# Clean update\n- **Faster** search\n- <img src=x onerror=alert(1)>\n\n**Full Changelog**: https://github.com/compare\n\nv5.9.12\n## Keyboard\n1. `Space` plays\n[Details](https://example.com)';
+const raw='v5.9.15\n# Clean update\n- **Faster** search\n- <img src=x onerror=alert(1)>\n\n**Full Changelog**: https://github.com/compare\n\nv5.9.12\n## Keyboard\n1. `Space` plays\n[Details](https://example.com)';
 assert.deepEqual(noteRows(raw).map(x=>x.kind),['version','heading','bullet','bullet','version','heading','bullet','paragraph']);
 assert.equal(noteRows(raw)[2].text,'Faster search');assert.equal(noteRows(raw)[7].text,'Details');
 const make=tag=>({tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]}});
