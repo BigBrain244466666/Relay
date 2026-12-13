@@ -21,10 +21,10 @@ import (
 	"time"
 )
 
-//go:embed assets/README.md assets/cobalt-ffmpeg.js assets/cobalt-internal.js assets/app.js assets/cobalt-source.zip assets/icon-192.png assets/icon-512.png assets/icon.svg assets/index.html assets/manifest.webmanifest assets/provider-config.example.json assets/providers.py assets/devices.py assets/internet_connect.py assets/shares.py assets/server.py assets/streaming.py assets/media_proxy.py assets/transfers.py assets/nearby.py assets/offline_sync.py assets/desktop.py assets/windows_identity.py assets/audio_route.py assets/release_update.py assets/release-ui.js assets/release.json assets/local_music.py assets/track_level.py assets/relay.ico assets/qr-lib.zip assets/style.css assets/sw.js
+//go:embed assets/README.md assets/cobalt-ffmpeg.js assets/cobalt-internal.js assets/app.js assets/cobalt-source.zip assets/icon-192.png assets/icon-512.png assets/icon.svg assets/index.html assets/manifest.webmanifest assets/provider-config.example.json assets/providers.py assets/devices.py assets/internet_connect.py assets/shares.py assets/server.py assets/streaming.py assets/media_proxy.py assets/transfers.py assets/nearby.py assets/offline_sync.py assets/desktop.py assets/windows_identity.py assets/audio_route.py assets/release_update.py assets/release-ui.js assets/release.json assets/local_music.py assets/disk_library.py assets/track_level.py assets/relay.ico assets/qr-lib.zip assets/style.css assets/sw.js
 var assets embed.FS
 
-const appVersion = "5.9.19"
+const appVersion = "5.10.0"
 const relayURL = "http://localhost:8765"
 
 var input = bufio.NewReader(os.Stdin)

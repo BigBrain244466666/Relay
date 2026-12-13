@@ -1,4 +1,4 @@
-# Relay 5.9.19 — HD artwork and Full mobile interface
+# Relay 5.10.0 — Library engine
 
 Full restores in-app video as Auto and exposes native Play audio. Choose the preferred button in Online playback preference; official YouTube is optional. Existing library protection and Huawei update compatibility remain unchanged.
 

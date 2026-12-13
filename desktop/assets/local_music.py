@@ -62,8 +62,9 @@ class Catalog:
         if path.resolve()!=path.absolute():raise FileNotFoundError()
         f=path.open('rb');return f,os.fstat(f.fileno()).st_size,MIME.get(path.suffix.lower(),mimetypes.guess_type(str(path))[0] or 'application/octet-stream')
 CATALOG=Catalog(Path(__file__).resolve().parent.parent/"local-music-index.json")
-def send_audio(handler,key):
-    try:f,size,mime=CATALOG.open(key)
+def send_audio(handler,key,catalog=None):
+    if catalog is None:catalog=CATALOG
+    try:f,size,mime=catalog.open(key)
     except (OSError,RuntimeError):return handler.send_json(404,{'error':'Local audio missing; scan again'})
     with f:
         start,end=0,size-1; r=handler.headers.get('Range');partial=bool(r)

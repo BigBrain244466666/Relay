@@ -1,5 +1,5 @@
 from pathlib import Path
-import unittest
+import unittest, re, json
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / 'app/src/main/java/com/relaymusic/player/MainActivity.java').read_text()
 class PlaybackRoutes(unittest.TestCase):
@@ -20,5 +20,9 @@ class PlaybackRoutes(unittest.TestCase):
         gradle=(ROOT/'app/build.gradle').read_text()
         self.assertIn("applicationId 'com.relaymusic.player'",gradle)
         self.assertIn("applicationIdSuffix '.full'",gradle)
-        self.assertIn("versionCode 608; versionName '5.9.19'",gradle)
+        version=re.search(r'CURRENT="([^"]+)"', (ROOT / "app/src/main/java/com/relaymusic/player/ReleaseUpdates.java").read_text()).group(1)
+        release=ROOT.parent/"desktop/assets/release.json"
+        if release.is_file(): self.assertEqual(version,json.loads(release.read_text())["version"])
+        self.assertEqual(re.search(r"versionName '([^']+)'",gradle).group(1),version)
+        self.assertGreater(int(re.search(r"versionCode (\d+)",gradle).group(1)),609)
 if __name__=='__main__': unittest.main()
