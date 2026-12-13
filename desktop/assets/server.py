@@ -10,6 +10,7 @@ import nearby
 import local_music
 import disk_library
 import track_level
+import effect_export
 from internet_connect import InternetConnect
 import base64
 from importlib.metadata import version, PackageNotFoundError
@@ -144,7 +145,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.10.6','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.10.7','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -512,6 +513,8 @@ def playlist_tracks(pid):
     return {'title':html.unescape(str(title)),'results':normalize_entries(entries[:PLAYLIST_LIMIT]),'truncated':truncated,'limit':PLAYLIST_LIMIT}
 
 
+EFFECT_EXPORT=threading.BoundedSemaphore(1)
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         super().log_message(fmt, *(re.sub(r"ticket=[A-Za-z0-9_-]+","ticket=[redacted]",a) if isinstance(a,str) else a for a in args))
@@ -569,7 +572,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.10.6','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.10.7','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream-status':
             query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
@@ -754,6 +757,30 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store'); self.send_header('Set-Cookie','relay_device='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000'+'; Secure'); self.end_headers(); self.wfile.write(b'{"paired":true}'); return
         if self.remote() and not getattr(self.server,'secure',False): return self.send_json(403,{'error':'Encrypted pairing required'})
         if not self.device_auth(): return self.send_json(401,{'error':'Pair this device first.'})
+        if self.path=='/api/export-adjusted':
+            if self.remote() or self.headers.get('X-Relay-Library')!='1':return self.send_json(403,{'error':'Host only'})
+            started=False
+            if not EFFECT_EXPORT.acquire(False):return self.send_json(429,{'error':'Another adjusted export is running'})
+            try:
+                n=int(self.headers.get('Content-Length','0'));raw=self.headers.get('X-Relay-Effects','')
+                if not 0<n<=effect_export.MAX_INPUT or len(raw)>1024 or self.headers.get('Content-Type')!='application/octet-stream':raise ValueError('Invalid export or input exceeds 512 MB')
+                opts=effect_export.settings(json.loads(raw));self.connection.settimeout(120)
+                with tempfile.TemporaryDirectory(prefix='relay-adjusted-') as folder:
+                    source=Path(folder)/'input.audio';output=Path(folder)/'adjusted.mp3'
+                    with source.open('wb') as f:
+                        left=n
+                        while left:
+                            block=self.rfile.read(min(left,65536))
+                            if not block:raise ValueError('Incomplete input audio')
+                            f.write(block);left-=len(block)
+                    effect_export.render(providers.tool('ffmpeg'),source,output,opts)
+                    started=True;self.send_response(200);self.send_header('Content-Type','audio/mpeg');self.send_header('Content-Length',str(output.stat().st_size));self.send_header('Cache-Control','no-store');self.end_headers()
+                    with output.open('rb') as f:shutil.copyfileobj(f,self.wfile,65536)
+                    return
+            except Exception as e:
+                if not started:return self.send_json(400,{'error':str(e)[:300]})
+                return
+            finally:EFFECT_EXPORT.release()
         if self.path in ('/api/saved-write','/api/saved-remove'):
             if self.remote() or self.headers.get('X-Relay-Library')!='1':return self.send_json(403,{'error':'Host only'})
             try:
@@ -967,7 +994,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.10.6: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.10.7: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'
