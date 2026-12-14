@@ -22,9 +22,73 @@ class ReconnectVolumeGuard:
         self.deadline = 0.0
         self.settle_until = 0.0
         self.blocked = False
+        self.power_epoch = 0
+        self.suspended = False
+        self.wake_pending = False
+        self.wake_blocked = False
+        self.wake_expected = None
+        self.last_poll = None
+        self.last_wall = None
+        self.wake_headphones = False
+        self.wake_observed = False
+
+    def power_event(self, suspended, now):
+        # Preserve endpoint levels across sleep even when the device ID is unchanged.
+        if suspended:
+            if self.suspended: return self.power_epoch
+            self.suspended = True
+            self.wake_expected = self.levels.get(self.active)
+            self.wake_headphones = bool(self.active and self.active[1])
+        else:
+            if not self.suspended and self.wake_pending: return self.power_epoch
+            if not self.suspended:
+                self.wake_expected = self.levels.get(self.active)
+                self.wake_headphones = bool(self.active and self.active[1])
+            self.suspended = False
+        self.power_epoch += 1
+        self.wake_pending = True
+        self.wake_blocked = True
+        self.wake_observed = False
+        self.last_poll = now
+        return self.power_epoch
+
+    def poll(self, now, wall=None):
+        # Fallback when the system event was missed (e.g. WebView frozen).
+        gap = (self.last_poll is not None and now-self.last_poll > 8) or (wall is not None and self.last_wall is not None and wall-self.last_wall > 8)
+        if gap and not self.suspended and not self.wake_pending:
+            self.power_event(False, now)
+        self.last_poll = now
+        self.last_wall = wall
 
     def observe(self, endpoint, headphones, level, now):
         key = (endpoint, headphones)
+        if self.suspended:
+            return
+        if self.wake_pending:
+            self.wake_observed = True
+            if not headphones:
+                # Do not unexpectedly resume through speakers after losing headphones.
+                self.wake_blocked = self.wake_headphones
+                if not self.wake_blocked:
+                    self.active = key
+                    self.blocked = False
+                    self.settle_until = now
+                return
+            if level is None or not math.isfinite(level) or not 0 <= level <= 1:
+                self.wake_blocked = True
+                return
+            expected = self.levels.get(key, self.wake_expected)
+            if level >= .995 and (expected is None or expected < .98):
+                self.wake_blocked = True
+                return
+            if self.wake_blocked or key != self.active:
+                self.settle_until = now + .75
+            self.wake_blocked = False
+            self.active = key
+            self.expected = level
+            self.blocked = False
+            # Keep the old level reference until the user confirms playback.
+            return
         if key != self.active:
             self.active = key
             self.expected = self.levels.get(key) if headphones else None
@@ -51,7 +115,16 @@ class ReconnectVolumeGuard:
             self.expected = None
 
     def ready(self, now):
-        return not self.blocked and now >= self.settle_until
+        return not self.suspended and not self.wake_blocked and not self.blocked and (not self.wake_pending or self.wake_observed) and now >= self.settle_until
+
+    def confirm_wake(self, epoch, now):
+        if epoch != self.power_epoch or not self.ready(now): return False
+        if self.wake_pending:
+            self.wake_pending = False
+            if self.active and self.active[1] and self.expected is not None:
+                self.levels[self.active] = self.expected
+                self.deadline = now + 15.0
+        return True
 
 
 _guard = ReconnectVolumeGuard()
@@ -134,7 +207,7 @@ def windows_route(protect_volume=False):
             _guard.observe(key, True, level, now)
             return _guard.ready(now)
         except (OSError,ValueError):
-            return headphones if _guard.ready(now) else False
+            return headphones if _guard.ready(now) and not _guard.wake_pending else False
     except (OSError,ValueError): return None
     finally:
         release(endpoint_volume);release(store);release(device);release(enumerator)
@@ -168,6 +241,27 @@ def mac_route():
         finally: cf.CFRelease(name_ref)
     if headphone_name(name): return True
     return False if name or source is not None else None
+
+
+def power_event(suspended):
+    with _guard_lock:
+        return _guard.power_event(suspended, time.monotonic())
+
+
+def route_status(protect_volume=True, confirm_epoch=None):
+    if os.name != 'nt':
+        return {'connected': personal_output(protect_volume), 'epoch': 0, 'blocked': False}
+    with _guard_lock:
+        if protect_volume:
+            _guard.poll(time.monotonic(), time.time())
+            _guard.wake_observed = False
+        try: connected = windows_route(protect_volume)
+        except Exception: connected = None
+        now = time.monotonic()
+        blocked = bool(protect_volume and (_guard.suspended or _guard.wake_blocked or _guard.blocked or (_guard.wake_pending and not _guard.ready(now))))
+        if protect_volume and confirm_epoch is not None and _guard.wake_pending:
+            blocked = blocked or not _guard.confirm_wake(confirm_epoch, now)
+        return {'connected': connected, 'epoch': _guard.power_epoch, 'blocked': blocked}
 
 
 def personal_output(protect_volume=False):

@@ -95,7 +95,7 @@ func splashProc(h, m, w, l uintptr) uintptr {
 		}
 		// Quiet navy-to-teal gradient, drawn natively before the web runtime starts.
 		for i := 0; i < 80; i++ {
-			fill(mem, rect{int32(i) * r.R / 80, 0, int32(i+1) * r.R / 80, r.B}, rgb(uintptr(15+i*5/79), uintptr(20+i*17/79), uintptr(29+i*12/79)))
+			fill(mem, rect{int32(i) * r.R / 80, 0, int32(i+1) * r.R / 80, r.B}, rgb(uintptr(15+i*10/79), uintptr(20+i*19/79), uintptr(34+i*18/79)))
 		}
 		rounded := func(x1, y1, x2, y2, radius int, c uintptr) {
 			b := gc("CreateSolidBrush", c)
@@ -111,13 +111,14 @@ func splashProc(h, m, w, l uintptr) uintptr {
 			x := 738 + i*20
 			rounded(x, 129-h/2, x+10, 129+h/2, 10, rgb(uintptr(44+i*4), uintptr(83+i*8), uintptr(78+i*6)))
 		}
-		rounded(48, 46, 158, 156, 27, rgb(32, 53, 57))
+		rounded(46, 44, 160, 158, 30, rgb(67, 92, 100))
+		rounded(48, 46, 158, 156, 27, rgb(34, 52, 64))
 		ico := uc("LoadIconW", instance(), 101)
 		if ico != 0 {
 			uc("DrawIconEx", mem, uintptr(xx(60)), uintptr(yy(58)), ico, uintptr(xx(86)), uintptr(yy(86)), 0, 0, 3)
 		}
 		textAt("Relay Music", 181, 46, 704, 119, 54, 700, rgb(242, 248, 250))
-		textAt("Your music. Anywhere.", 184, 120, 704, 154, 23, 400, rgb(156, 178, 184))
+		textAt("Your library, in motion.", 184, 120, 704, 154, 23, 400, rgb(156, 178, 184))
 		textAt("DESKTOP  /  "+appVersion, 709, 44, 914, 75, 17, 600, rgb(139, 171, 169))
 		splashMu.Lock()
 		text, stage, elapsed := splashText, splashStage, time.Since(splashStarted)
@@ -129,9 +130,11 @@ func splashProc(h, m, w, l uintptr) uintptr {
 			stage = 7
 		}
 		// Startup panel: current operation is the most prominent element.
-		rounded(48, 200, 912, 444, 28, rgb(29, 45, 53))
-		rounded(49, 201, 911, 443, 27, rgb(20, 30, 39))
-		textAt(fmt.Sprintf("STARTING RELAY    %02d / 07", stage), 80, 228, 880, 257, 18, 700, rgb(156, 239, 206))
+		rounded(46, 198, 914, 446, 32, rgb(15, 24, 34))
+		rounded(48, 200, 912, 444, 28, rgb(65, 84, 99))
+		rounded(49, 201, 911, 443, 27, rgb(33, 46, 60))
+		rounded(62, 211, 898, 215, 4, rgb(76, 96, 110))
+		textAt(fmt.Sprintf("GETTING READY    %02d / 07", stage), 80, 228, 880, 257, 18, 700, rgb(156, 239, 206))
 		textAt(text, 80, 273, 880, 328, 33, 650, rgb(241, 246, 250))
 		// Completed stages stay filled. The active stage is animated, not a fabricated ETA.
 		for i := 0; i < 7; i++ {

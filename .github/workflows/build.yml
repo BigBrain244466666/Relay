@@ -32,6 +32,8 @@ jobs:
           node test-online-fallback.cjs
           node test-embedded-video.cjs
           node test-headphones.cjs
+          node test-power-wake.cjs
+          node test-discovery-diversity.cjs
           node test-media-interruption.cjs
           node test-glass-halo.cjs
           node test-heavy-motion.cjs
@@ -293,28 +295,49 @@ jobs:
           [ ! -f "docs/releases/${VERSION_TAG#v}.md" ] || notes=(--notes-file "docs/releases/${VERSION_TAG#v}.md")
           gh release create "$VERSION_TAG" release/* --verify-tag --generate-notes "${notes[@]}" --title "Relay Music $VERSION_TAG" --latest
 
-  web-deploy:
-    name: Deploy web edition (opt-in)
+  web-prepare:
+    name: Prepare web edition (opt-in)
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.RELAY_PAGES == 'true' }}
     needs: [release]
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      pages: read
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: Relay-iOS-Web
           path: web-package
-      - run: mkdir -p site && unzip -q web-package/Relay-iOS-Web.zip -d site
+      - run: mkdir -p site && unzip -q web-package/Relay-iOS-Web.zip -d site && test -f site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages
           path: site
+  web-deploy:
+    name: Deploy web edition (opt-in)
+    needs: [web-prepare]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      actions: read
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Wait for Pages artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..12}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.artifacts | map(select(.expired == false and .name == "github-pages")) | length' | grep -qx 1; then exit 0; fi
+            sleep 5
+          done
+          echo '::error::Pages artifact was not visible after upload'; exit 1
       - name: Publish updated site
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages

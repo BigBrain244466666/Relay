@@ -28,6 +28,8 @@
 
 ---
 
+> **5.11.4 — Safe wake & soft glass:** suspend/resume headphone protection, a separate Pages artifact preparation job, a feathered halo, mixed recommendations, scene transitions, bass-gated lighting and refined startup styling.
+
 > **5.11.3 — Stable glass:** remove live backdrop sampling and hover filters from persistent desktop/web panels to avoid hover-related compositor flicker, preserving the 16 px clearance and audio behaviour. The halo has a thicker, bass-reactive ribbon on desktop and Android. [Release notes](docs/releases/5.11.3.md).
 
 > **5.11.2 — Glass spacing and bass-gated halo:** adaptive panel clearance prevents the sidebar from overlapping the playback bar. [Release notes](docs/releases/5.11.2.md).

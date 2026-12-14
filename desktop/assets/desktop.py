@@ -73,6 +73,9 @@ class Bridge:
     def audio_route(self, protect_volume=True):
         from audio_route import personal_output
         return personal_output(protect_volume is True)
+    def audio_route_status(self, protect_volume=True, confirm_epoch=None):
+        from audio_route import route_status
+        return route_status(protect_volume is True, confirm_epoch)
     def other_audio(self):
         from audio_activity import other_audio
         return other_audio()
@@ -281,6 +284,27 @@ def ready():
     marker = os.environ.get('RELAY_DESKTOP_READY')
     if marker: pathlib.Path(marker).write_text('ready', encoding='utf-8')
 
+_power_handler = None
+
+def install_power_monitor():
+    global _power_handler
+    if os.name != 'nt' or _power_handler is not None: return
+    try:
+        from Microsoft.Win32 import SystemEvents, PowerModes
+        import threading
+        from audio_route import power_event
+        def on_power(sender, event):
+            if event.Mode not in (PowerModes.Suspend, PowerModes.Resume): return
+            epoch = power_event(event.Mode == PowerModes.Suspend)
+            def notify():
+                try: window.evaluate_js('window.relayPowerEvent && window.relayPowerEvent('+str(epoch)+')')
+                except Exception: pass
+            threading.Thread(target=notify, daemon=True).start()
+        _power_handler = on_power
+        SystemEvents.PowerModeChanged += _power_handler
+    except Exception as e: print('Power monitor unavailable:', e, flush=True)
+
+window.events.before_show += install_power_monitor
 window.events.before_show += install_icon
 window.events.before_show += install_tray
 window.events.loaded += ready

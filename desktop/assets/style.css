@@ -317,3 +317,26 @@ body > nav .tab.selected:hover:not(:disabled) {background-color:rgba(var(--accen
 body > .player .transport .play:hover:not(:disabled) {background-color:var(--accent)}
 @media(prefers-reduced-transparency:reduce){body > header,body > nav,body > .player{background:var(--panel)}}
 .relay-solid body > header,.relay-solid body > nav,.relay-solid body > .player{background:var(--panel)}
+
+/* 5.11.4: generous text layout and soft scene transitions. */
+.recommend-video-wrap{display:flex;flex-direction:column;min-width:0;overflow:visible;padding:0 0 8px;gap:0}
+.recommend-video-wrap>.recommend-card{height:auto;min-height:116px;align-items:center;white-space:normal;grid-template-columns:clamp(52px,5vw,76px) minmax(0,1fr);padding:12px}
+.recommend-video-wrap>.recommend-card .cover{width:100%;height:auto;aspect-ratio:1}
+.recommend-info{align-self:center;overflow:visible;padding:0;min-height:0}
+.recommend-card .recommend-title{display:block;max-height:none;line-height:1.4;overflow:visible;white-space:normal;overflow-wrap:anywhere}
+.recommend-card .recommend-reason{white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.4}
+.recommend-video-wrap>button:last-child:not(.recommend-card){position:static;align-self:flex-end;margin:0 12px;min-height:28px}
+.now-playing .visual-page{overflow-y:auto;overflow-x:hidden}
+.now-playing .visual-content{height:auto;min-height:100%;grid-template-rows:auto minmax(0,1fr) auto}
+.now-playing .visual-details{padding-block:8px;flex-shrink:0;align-self:center}
+.now-playing .visual-details>*{flex-shrink:0}
+.now-playing .visual-details h2{display:block;overflow:visible;white-space:normal;overflow-wrap:anywhere;line-height:1.25;max-height:none;text-align:center}
+.now-playing .visual-details p{white-space:normal;overflow-wrap:anywhere;overflow:visible;text-align:center}
+@media(min-width:700px) and (min-aspect-ratio:6/5){.now-playing .visual-content{grid-template-rows:auto minmax(0,1fr)}}
+@media(max-width:699px) and (max-height:440px){.now-playing .visual-content{grid-template-rows:auto minmax(0,1fr)}}
+@keyframes relay-scene-in{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+@keyframes relay-library-in{from{opacity:.20}to{opacity:1}}
+.now-playing .visual-content{animation:relay-scene-in 260ms cubic-bezier(.22,.75,.22,1) both}
+body.relay-return:not(.now-playing)>main,body.relay-return:not(.now-playing)>header,body.relay-return:not(.now-playing)>nav,body.relay-return:not(.now-playing)>.player{animation:relay-library-in 230ms ease-out both}
+.relay-reduced-motion .visual-content,.relay-reduced-motion body.relay-return>*{animation:none!important}
+@media(prefers-reduced-motion:reduce){.now-playing .visual-content,body.relay-return>*{animation:none!important}}

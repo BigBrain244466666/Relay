@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const text=fs.readFileSync(__dirname+'/assets/app.js','utf8');
 const snippet=text.slice(text.indexOf('let onlineAttempt=null;'),text.indexOf('function loadAudio('));
 async function test(code,stale=false){let plays=0,attempts=[],messages=[],release;const el={src:'',getAttribute(){return this.src},pause(){},load(){},play(){plays++;return Promise.resolve()}};
- const ctx=vm.createContext({audio:el,localAudio:el,levelGeneration:0,current:{id:'x'},liveId:'x',playToken:1,prefs:{rate:1},resumeVisualAudio(){},cancelRouteResume(){},toast(m){messages.push(m)},$:()=>({}),AbortController,setTimeout,clearTimeout,fetch:()=>new Promise(r=>{release=()=>r({ok:true,json:async()=>code?{code,error:'source blocked'}:{}})}),playOnline(){}});
+ const ctx=vm.createContext({audio:el,localAudio:el,levelGeneration:0,powerHold:false,current:{id:'x'},liveId:'x',playToken:1,prefs:{rate:1},resumeVisualAudio(){},cancelRouteResume(){},toast(m){messages.push(m)},$:()=>({}),AbortController,setTimeout,clearTimeout,fetch:()=>new Promise(r=>{release=()=>r({ok:true,json:async()=>code?{code,error:'source blocked'}:{}})}),playOnline(){}});
  vm.runInContext(snippet+';onlineAttempt={id:"x",token:1,base:"/api/stream?x=1",status:"/api/stream-status?x=1"};startOnlineAttempt(onlineAttempt,"webm")',ctx);
  const p=vm.runInContext('handleOnlineFailure(onlineAttempt)',ctx);await vm.runInContext('handleOnlineFailure(onlineAttempt)',ctx);if(stale)ctx.playToken=2;release();await p;
  assert.equal(el.src.includes('format=mp3'),!code&&!stale);assert.equal(plays,!code&&!stale?2:1);
