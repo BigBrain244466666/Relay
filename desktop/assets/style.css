@@ -297,3 +297,23 @@ body:not(.now-playing)>main{padding-bottom:calc(var(--relay-player-footprint) + 
 .now-playing .visual-cover{transform:scale(calc(1 + var(--cover-pulse,0)*.065))!important}
 @media(prefers-reduced-motion:reduce){.now-playing .visual-cover{transform:none!important}}
 .relay-reduced-motion .visual-cover{transform:none!important}
+
+/* 5.11.3 — stable glass chrome: no live backdrop sampling or hover filters.
+   Keep the tinted translucent fill and inset highlight; these are ordinary paints,
+   not extra GPU filter layers that can flash when WebView2 changes hover state. */
+body > header, body > nav, body > .player {
+  background:linear-gradient(150deg,rgba(255,255,255,.085),transparent 55%),rgba(23,30,41,.82);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  background-clip:padding-box;
+  transition:none;
+}
+body > header button:hover:not(:disabled), body > nav button:hover:not(:disabled),
+body > nav .import:hover, body > .player button:hover:not(:disabled) {
+  filter:none;
+  background-color:rgba(255,255,255,.075);
+}
+body > nav .tab.selected:hover:not(:disabled) {background-color:rgba(var(--accent-rgb),.20)}
+body > .player .transport .play:hover:not(:disabled) {background-color:var(--accent)}
+@media(prefers-reduced-transparency:reduce){body > header,body > nav,body > .player{background:var(--panel)}}
+.relay-solid body > header,.relay-solid body > nav,.relay-solid body > .player{background:var(--panel)}

@@ -8,3 +8,5 @@ assert.ok(run('var maxBins=new Uint8Array(512).fill(255);var maxR=angles.map(a=>
 assert.ok(run('angles.some(a=>haloRadius(new Uint8Array(512).map((v,i)=>i>=85&&i<=232?140:0),a,true,0,1.35)>.275)'));
 assert.ok(run('angles.some(a=>haloRadius(new Uint8Array(512).map((v,i)=>i>=8&&i<85?140:0),a,true,0,1.35)>.275)'));
 console.log('Asymmetry, dynamic range at maximum signal, frequency response, silence, bounds passed');
+
+assert.equal(run('haloStrokeScale(0)'),1.45);assert.ok(run('haloStrokeScale(1)>haloStrokeScale(0)'));assert.ok(run('haloStrokeScale(5)===haloStrokeScale(1)'));assert.ok(run('.455+.028*haloStrokeScale(1)/2<.5'));console.log('Thicker bass-reactive ribbon stays within canvas');

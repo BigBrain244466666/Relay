@@ -26,6 +26,7 @@ final class SpectrumSignal {
         if(fft==null||hz<=0)return 0;int lo=Math.max(1,(int)Math.ceil(low*fft.length/hz)),hi=Math.min(fft.length/2-1,(int)Math.floor(high*fft.length/hz));float peak=0;
         for(int i=lo;i<=hi;i++)peak=Math.max(peak,(float)(Math.expm1(Math.min(1,magnitude(fft,i))*Math.log(41))/40));return peak;
     }
+    static float haloStrokeScale(float bass){return 1.45f+.45f*Math.max(0,Math.min(1,bass));}
     static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity){
         if(!live||levels.length<3)return .265f;
         double a=angle,warped=a+.15*Math.sin(a+.6)+.09*Math.sin(3*a-1),u=Math.abs(Math.sin(warped*2));
