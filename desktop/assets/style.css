@@ -282,3 +282,18 @@ header{border-radius:0 0 22px 22px}nav .tab.selected{background:rgba(var(--accen
 @supports not (backdrop-filter:blur(1px)){header,.player,nav{background:#1c232e}}
 @media(prefers-reduced-transparency:reduce){header,.player,nav{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none}}
 .relay-solid header,.relay-solid .player,.relay-solid nav{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* 5.11.2: reserve the actual floating player footprint, not a fixed guess. */
+:root{--relay-frame-inset:16px;--relay-panel-gap:16px;--relay-player-footprint:200px;--relay-header-height:68px}
+body:not(.now-playing)>.player{left:var(--relay-frame-inset);right:var(--relay-frame-inset);bottom:var(--relay-frame-inset)}
+body:not(.now-playing)>main{padding-bottom:calc(var(--relay-player-footprint) + var(--relay-panel-gap) + 16px)}
+@media(min-width:850px){
+ body:not(.now-playing)>nav{left:var(--relay-frame-inset);top:calc(var(--relay-header-height) + var(--relay-panel-gap));bottom:calc(var(--relay-player-footprint) + var(--relay-panel-gap));min-height:0;overflow-y:auto;flex-wrap:nowrap}
+ body:not(.now-playing)>main{margin-left:228px;padding-inline:24px}
+}
+@media(max-width:849px){:root{--relay-frame-inset:12px;--relay-player-footprint:260px}}
+
+/* Artwork motion is bass-gated; the halo itself responds to every frequency. */
+.now-playing .visual-cover{transform:scale(calc(1 + var(--cover-pulse,0)*.065))!important}
+@media(prefers-reduced-motion:reduce){.now-playing .visual-cover{transform:none!important}}
+.relay-reduced-motion .visual-cover{transform:none!important}

@@ -28,6 +28,8 @@
 
 ---
 
+> **5.11.2 — Glass spacing and bass-gated halo:** adaptive panel clearance prevents the sidebar from overlapping the playback bar. [Release notes](docs/releases/5.11.2.md).
+
 > **5.11.1 — Relay Glass / Living Halo:** translucent navigation and player surfaces, organic non-mirrored spectrum, faster bass attack, sustained heavy-section motion, mini-player spacing and read-only headphone reconnect protection. [Release notes](docs/releases/5.11.1.md).
 
 ## About
