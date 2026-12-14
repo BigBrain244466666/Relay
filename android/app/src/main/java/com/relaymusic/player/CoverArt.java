@@ -39,6 +39,7 @@ final class CoverArt {
         if(closed)return;Bitmap found=cache.get(id);if(found!=null){if(lib.has(id)&&!file(lib,id,true).isFile())prefetch(lib,id);view.setTag(id);view.setImageBitmap(found);return;}if(id.equals(view.getTag()))return;view.setTag(id);view.setImageResource(R.drawable.relay_icon);if(id.isEmpty())return;
         worker.execute(()->{Bitmap art=loadFor(lib,id);if(art!=null&&!closed){cache.put(id,art);ui.post(()->{if(!closed&&id.equals(view.getTag()))view.setImageBitmap(art);});}else ui.post(()->{if(!closed&&id.equals(view.getTag()))view.setTag(null);});});
     }
+    static Bitmap cachedForNotification(Library lib,String id){if(id.isEmpty())return null;Bitmap b=read(file(lib,id,true));return b!=null?b:read(file(lib,id,false));}
     static Bitmap loadFor(Library lib,String id){
         if(id.isEmpty())return null;boolean saved=lib.has(id);Bitmap disk=read(file(lib,id,true));if(disk!=null)return disk;disk=read(file(lib,id,false));if(disk!=null){if(saved)write(lib,id,disk,true);return disk;}
         if(lib.has(id)){try{MediaMetadataRetriever m=new MediaMetadataRetriever();try{if(DeviceMusic.isDevice(id))m.setDataSource(lib.context,DeviceMusic.uri(id));else m.setDataSource(lib.audio(id).getAbsolutePath());byte[] b=m.getEmbeddedPicture();if(b!=null&&b.length<8_000_000){Bitmap result=decode(b);if(result!=null){if(saved)write(lib,id,result,true);return result;}}}finally{m.release();}}catch(Exception ignored){}}

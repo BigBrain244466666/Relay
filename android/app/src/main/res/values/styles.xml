@@ -11,4 +11,14 @@
     <item name="android:windowLightStatusBar">false</item>
     <item name="android:windowLightNavigationBar">false</item>
   </style>
+  <style name="RelayDialogTheme" parent="@android:style/Theme.Material.Dialog.Alert">
+    <item name="android:colorAccent">#9cefce</item>
+    <item name="android:colorBackground">#191f29</item>
+    <item name="android:textColorPrimary">#f1f6fa</item>
+    <item name="android:textColorSecondary">#9eacbc</item>
+    <item name="android:colorControlNormal">#9eacbc</item>
+    <item name="android:colorControlActivated">#9cefce</item>
+    <item name="android:windowMinWidthMajor">65%</item>
+    <item name="android:windowMinWidthMinor">88%</item>
+  </style>
 </resources>

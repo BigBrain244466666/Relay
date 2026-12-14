@@ -145,7 +145,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.10.8','nativeCobalt':os.environ.get('RELAY_NATIVE_COBALT')=='1','providers':{'local':{'configured':True},'cobalt':providers.status()},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.10.9','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -572,7 +572,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.10.8','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.10.9','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream-status':
             query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
@@ -921,7 +921,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<=4096 or self.headers.get('Content-Type','').split(';')[0]!='application/json': raise ValueError()
             data=json.loads(self.rfile.read(n)); vid=data['id']; quality=int(data['quality']); limit=int(data['limit']); job=data.get('job'); provider=data.get('provider','local'); mode=data.get('mode','mp3'); supported=data.get('supported',[])
             if job is not None and (not isinstance(job,str) or not JOB_ID.fullmatch(job)): raise ValueError()
-            if mode not in ('auto','mp3') or not isinstance(supported,list) or any(x not in ('audio/webm','audio/ogg','audio/mp4','audio/mpeg') for x in supported) or provider not in ('local','cobalt') or not isinstance(vid,str) or not VIDEO_ID.fullmatch(vid) or quality not in (64,96,128,192) or not 20<=limit<=500 or data.get('authorized') is not True: raise ValueError()
+            if mode not in ('auto','mp3') or not isinstance(supported,list) or any(x not in ('audio/webm','audio/ogg','audio/mp4','audio/mpeg') for x in supported) or provider != 'local' or not isinstance(vid,str) or not VIDEO_ID.fullmatch(vid) or quality not in (64,96,128,192) or not 20<=limit<=500 or data.get('authorized') is not True: raise ValueError()
         except (KeyError,ValueError,TypeError,AttributeError): return self.send_json(400,{'error':'Invalid request or missing authorization confirmation.'})
         if not DOWNLOAD.acquire(False): return self.send_json(429,{'error':'Download slots are busy. Try again after a download finishes.'})
         begin_job(job,vid)
@@ -931,33 +931,29 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with tempfile.TemporaryDirectory(prefix='relay-audio-') as d:
                 mime='audio/mpeg'; source_meta=None; output_meta=None; skipped=False
-                if provider=='cobalt':
-                    path=providers.cobalt_download(vid,quality,limit,d,lambda stage,**fields: progress(job,stage,**fields))
-                    output_meta=audio_info(path)
+                url='https://www.youtube.com/watch?v='+vid
+                # One extractor process performs the duration filter, metadata report and fetch.
+                # The report contains only public technical fields, never source URLs or cookies.
+                # If a stream was resolved recently, skip a second extractor startup.
+                fast=media_proxy.save_cached(vid,AUTH_BROWSER,d,limit*1000000,supported,lambda stage,**fields:progress(job,stage,**fields)) if mode=='auto' and not self.remote() else None
+                if fast:
+                    source,dur=fast
                 else:
-                    url='https://www.youtube.com/watch?v='+vid
-                    # One extractor process performs the duration filter, metadata report and fetch.
-                    # The report contains only public technical fields, never source URLs or cookies.
-                    # If a stream was resolved recently, skip a second extractor startup.
-                    fast=media_proxy.save_cached(vid,AUTH_BROWSER,d,limit*1000000,supported,lambda stage,**fields:progress(job,stage,**fields)) if mode=='auto' and not self.remote() else None
-                    if fast:
-                        source,dur=fast
-                    else:
-                        download_args=download_options(d, url)
-                        for attempt in range(2):
-                            try:
-                                info=run_with_progress(download_args,job,1800)
-                                break
-                            except RuntimeError as e:
-                                if attempt or diagnose(str(e))[0]!='transient': raise
-                                progress(job,'retrying',percent=None,speed=None,eta=None,attempt=2)
-                                time.sleep(1)
-                                progress(job,'connecting',percent=None,speed=None,eta=None)
-                        dur=source_hint(info)['duration'] if info else None
-                        candidates=[p for p in Path(d).glob('source.*') if p.is_file() and p.suffix not in ('.part','.ytdl','.tmp') and p.name.count('.')==1]
-                        if len(candidates)!=1: raise RuntimeError('Download did not produce a single completed source audio file.')
-                        source=candidates[0]
-                    path,mime,source_meta,output_meta,skipped=process_local_audio(source,d,quality,limit,job,dur,mode,supported)
+                    download_args=download_options(d, url)
+                    for attempt in range(2):
+                        try:
+                            info=run_with_progress(download_args,job,1800)
+                            break
+                        except RuntimeError as e:
+                            if attempt or diagnose(str(e))[0]!='transient': raise
+                            progress(job,'retrying',percent=None,speed=None,eta=None,attempt=2)
+                            time.sleep(1)
+                            progress(job,'connecting',percent=None,speed=None,eta=None)
+                    dur=source_hint(info)['duration'] if info else None
+                    candidates=[p for p in Path(d).glob('source.*') if p.is_file() and p.suffix not in ('.part','.ytdl','.tmp') and p.name.count('.')==1]
+                    if len(candidates)!=1: raise RuntimeError('Download did not produce a single completed source audio file.')
+                    source=candidates[0]
+                path,mime,source_meta,output_meta,skipped=process_local_audio(source,d,quality,limit,job,dur,mode,supported)
                 if not path.is_file(): raise RuntimeError('Processing did not produce audio.')
                 size=path.stat().st_size
                 if not 0<size<=limit*1000000: raise RuntimeError('Audio exceeds the storage limit.')
@@ -974,7 +970,6 @@ class Handler(BaseHTTPRequestHandler):
                 code='transfer_interrupted'
             elif isinstance(e,(RuntimeError,ValueError,OSError,http.client.HTTPException)):
                 code,message=diagnose(str(e))
-                if provider=='cobalt': message=str(e)[:350]
             else:
                 code='internal_error'; message=f'Relay internal download error ({type(e).__name__}). See the terminal.'
             message=re.sub(r'https?://[^\s\"<>]+','[URL redacted]',message)[:350]
@@ -994,7 +989,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.10.8: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.10.9: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'

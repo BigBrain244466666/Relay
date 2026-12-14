@@ -26,8 +26,8 @@ func TestExtractAssets(t *testing.T) {
 			t.Fatalf("unexpected extracted asset %s", name)
 		}
 	}
-	if _, err := assets.ReadFile("assets/cobalt-source.zip"); err != nil {
-		t.Fatal(err)
+	if _, err := assets.ReadFile("assets/cobalt-source.zip"); !os.IsNotExist(err) {
+		t.Fatalf("retired Cobalt runtime must not be embedded: %v", err)
 	}
 	if _, err := assets.ReadDir("assets/__pycache__"); !os.IsNotExist(err) {
 		t.Fatalf("unexpected embedded cache directory: %v", err)

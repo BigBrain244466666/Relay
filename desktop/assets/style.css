@@ -180,3 +180,6 @@ body[data-standalone] #playlistSearch,body[data-standalone] #playlistLink{displa
 
 /* Shared library selection toolbar */
 #selectionBar{align-items:center;position:sticky;top:0;z-index:3;background:var(--bg);padding:8px;border:1px solid var(--line);border-radius:12px}#selectionBar button[hidden]{display:none!important}#groupSelected{border-color:rgba(var(--accent-rgb),.45)}
+
+/* Relay 5.10.9: branded, keyboard-safe dialogs */
+.relay-prompt{width:min(500px,calc(100vw - 32px));max-height:calc(100dvh - 36px);border:1px solid var(--border,#354252);border-radius:18px;padding:22px;background:var(--panel,#191f29);color:var(--text,#f1f6fa)}.relay-prompt::backdrop{background:#080d16b8;backdrop-filter:blur(4px)}.relay-prompt-message{white-space:pre-line;overflow-wrap:anywhere;line-height:1.6}.relay-prompt-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.relay-prompt input[type=text]{width:100%;box-sizing:border-box}#transferChoiceList{max-height:48vh;overflow:auto;margin-top:8px}.transfer-choice-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--border,#354252);cursor:pointer}.transfer-choice-row input{accent-color:var(--accent,#9cefce)}.transfer-choice-row span{overflow-wrap:anywhere}

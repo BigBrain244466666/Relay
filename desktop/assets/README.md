@@ -1,3 +1,5 @@
+> Relay 5.10.9: Cobalt has been retired. The historical notes below describe older versions, not current setup instructions.
+
 # Relay Desktop 5.1
 
 Current connection: use certificate-pinned HTTPS on port 8766; same LAN or private Tailscale network. See repository docs/REMOTE-SYNC.md. Do not port-forward. The remainder of this file is historical release notes, not current setup instructions.

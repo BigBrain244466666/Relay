@@ -21,10 +21,10 @@ import (
 	"time"
 )
 
-//go:embed assets/README.md assets/cobalt-ffmpeg.js assets/cobalt-internal.js assets/app.js assets/cobalt-source.zip assets/icon-192.png assets/icon-512.png assets/icon.svg assets/index.html assets/manifest.webmanifest assets/provider-config.example.json assets/providers.py assets/devices.py assets/internet_connect.py assets/shares.py assets/server.py assets/streaming.py assets/media_proxy.py assets/transfers.py assets/nearby.py assets/offline_sync.py assets/desktop.py assets/windows_identity.py assets/audio_route.py assets/audio_activity.py assets/release_update.py assets/release-ui.js assets/release.json assets/local_music.py assets/disk_library.py assets/track_level.py assets/effect_export.py assets/relay.ico assets/qr-lib.zip assets/style.css assets/sw.js
+//go:embed assets/README.md assets/app.js assets/icon-192.png assets/icon-512.png assets/icon.svg assets/index.html assets/manifest.webmanifest assets/provider-config.example.json assets/providers.py assets/devices.py assets/internet_connect.py assets/shares.py assets/server.py assets/streaming.py assets/media_proxy.py assets/transfers.py assets/nearby.py assets/offline_sync.py assets/desktop.py assets/windows_identity.py assets/audio_route.py assets/audio_activity.py assets/release_update.py assets/release-ui.js assets/release.json assets/local_music.py assets/disk_library.py assets/track_level.py assets/effect_export.py assets/relay.ico assets/qr-lib.zip assets/style.css assets/sw.js
 var assets embed.FS
 
-const appVersion = "5.10.8"
+const appVersion = "5.10.9"
 const relayURL = "http://localhost:8765"
 
 var input = bufio.NewReader(os.Stdin)
@@ -603,15 +603,12 @@ func start() error {
 		}
 	}
 	mode := "auto"
-	localOnly := false
 	for _, arg := range os.Args[1:] {
 		switch arg {
 		case "--skip-update":
 			mode = "skip"
 		case "--rollback-engine":
 			mode = "rollback"
-		case "--local":
-			localOnly = true
 		}
 	}
 	startupStage(3, "Checking for media engine updates")
@@ -625,26 +622,10 @@ func start() error {
 	for k, v := range media {
 		_ = os.Setenv(k, v)
 	}
-	startupStage(5, "Starting local media providers")
-	var cobalt *process
-	url := ""
-	if !localOnly {
-		fmt.Println("Starting native Cobalt...")
-		cobalt, url, e = startCobalt(base)
-		if e != nil {
-			fmt.Println("Native Cobalt unavailable:", e, "\nRelay will open with its local provider. No automatic access-refusal fallback.")
-		} else {
-			fmt.Println("Native Cobalt ready:", url)
-		}
-	}
-	defer cobalt.stop()
+	startupStage(5, "Preparing local audio engine")
 	startupStage(6, "Starting the private Relay server")
 	cmd := command(app, py, filepath.Join(app, "server.py"))
-	flag := "0"
-	if url != "" {
-		flag = "1"
-	}
-	cmd.Env = envWith(map[string]string{"RELAY_COBALT_URL": url, "RELAY_COBALT_KEY": "", "RELAY_NATIVE_COBALT": flag})
+	cmd.Env = envWith(map[string]string{"RELAY_COBALT_URL": "", "RELAY_COBALT_KEY": "", "RELAY_NATIVE_COBALT": "0"})
 	relay, e := launch(cmd)
 	if e != nil {
 		return e

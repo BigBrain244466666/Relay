@@ -16,6 +16,14 @@ class PlaybackRoutes(unittest.TestCase):
     def test_audio_default_and_preference(self):
         self.assertEqual(SOURCE.count('getBoolean("quickVideo",false)'), 2)
         self.assertIn('putBoolean("quickVideo",i==0)', SOURCE)
+    def test_scan_navigation(self):
+        self.assertIn('fullTab("library","Library",()->showFullLibrary(lastLibraryTab))', SOURCE)
+        self.assertIn('tab=which;lastLibraryTab=which;', SOURCE)
+        scan=SOURCE.split('void scanDeviceMusic(){',1)[1].split('\n',1)[0]
+        self.assertIn('showFullLibrary("local")',scan)
+        self.assertIn('if(visible&&localTab())render()',scan)
+        self.assertNotIn('tab="local"',scan)
+        self.assertIn('for(JSONObject row:DeviceMusic.list())',SOURCE)
     def test_preserve_identity(self):
         gradle=(ROOT/'app/build.gradle').read_text()
         self.assertIn("applicationId 'com.relaymusic.player'",gradle)

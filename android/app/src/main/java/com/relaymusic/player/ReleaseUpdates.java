@@ -15,7 +15,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class ReleaseUpdates {
-    static final String CURRENT="5.10.8", REPO="https://github.com/BigBrain244466666/Relay/releases/download/", API="https://api.github.com/repos/BigBrain244466666/Relay/releases?per_page=100";
+    static final String CURRENT="5.10.9", REPO="https://github.com/BigBrain244466666/Relay/releases/download/", API="https://api.github.com/repos/BigBrain244466666/Relay/releases?per_page=100";
     static volatile boolean foreground;
     static final long MAX=512L*1024*1024;
     final Activity a; final Button badge; final android.content.SharedPreferences prefs; final Handler ui=new Handler(Looper.getMainLooper());
@@ -39,7 +39,7 @@ final class ReleaseUpdates {
         if(!manual&&last!=0&&SystemClock.elapsedRealtime()-last<600000)return;
         last=SystemClock.elapsedRealtime();checking=true;
         if(manual)android.widget.Toast.makeText(a,"Checking for updates…",android.widget.Toast.LENGTH_SHORT).show();
-        worker.execute(()->{try{Release r=fetchRelease();ui.post(()->{if(closed)return;found=r;badge.setVisibility(r==null?View.GONE:View.VISIBLE);if(r!=null){badge.setText("↑");badge.setContentDescription("Update to Relay "+r.version);if(visible&&(manual||!prefs.getString("deferred","").equals(r.version)))show();}else if(manual&&visible)new AlertDialog.Builder(a).setTitle("You're up to date").setMessage("Relay "+CURRENT).setPositiveButton("OK",null).show();});}catch(Exception e){ui.post(()->{if(manual&&!closed)message(e.getMessage());});}finally{ui.post(()->checking=false);}});
+        worker.execute(()->{try{Release r=fetchRelease();ui.post(()->{if(closed)return;found=r;badge.setVisibility(r==null?View.GONE:View.VISIBLE);if(r!=null){badge.setText("↑");badge.setContentDescription("Update to Relay "+r.version);if(visible&&(manual||!prefs.getString("deferred","").equals(r.version)))show();}else if(manual&&visible)new RelayDialog(a).setTitle("You're up to date").setMessage("Relay "+CURRENT).setPositiveButton("OK",null).show();});}catch(Exception e){ui.post(()->{if(manual&&!closed)message(e.getMessage());});}finally{ui.post(()->checking=false);}});
     }
     static CharSequence formattedNotes(String raw){
         android.text.SpannableStringBuilder out=new android.text.SpannableStringBuilder();
@@ -55,17 +55,17 @@ final class ReleaseUpdates {
         }
         return out;
     }
-    void show(){if(!visible||closed||busy||found==null||dialog!=null&&dialog.isShowing())return;Release r=found;dialog=new AlertDialog.Builder(a).setTitle("Update available").setMessage(new android.text.SpannableStringBuilder(CURRENT+" → "+r.version+"\n\n").append(formattedNotes(r.notes)).append(String.format(Locale.ROOT,"\n\n%.1f MB • Back up saved music before installing.",r.size/1e6))).setNegativeButton("Later",(d,w)->defer(r)).setPositiveButton("Update",(d,w)->chooseInstall(r)).create();dialog.setOnCancelListener(d->defer(r));dialog.setCanceledOnTouchOutside(true);dialog.show();}
+    void show(){if(!visible||closed||busy||found==null||dialog!=null&&dialog.isShowing())return;Release r=found;dialog=new RelayDialog(a).setTitle("Update available").setMessage(new android.text.SpannableStringBuilder(CURRENT+" → "+r.version+"\n\n").append(formattedNotes(r.notes)).append(String.format(Locale.ROOT,"\n\n%.1f MB • Back up saved music before installing.",r.size/1e6))).setNegativeButton("Later",(d,w)->defer(r)).setPositiveButton("Update",(d,w)->chooseInstall(r)).create();dialog.setOnCancelListener(d->defer(r));dialog.setCanceledOnTouchOutside(true);dialog.show();}
     void defer(Release r){prefs.edit().putString("deferred",r.version).apply();}
     void chooseInstall(Release r){
         boolean legacy=UpdatePolicy.legacy(Build.MANUFACTURER,Build.VERSION.SDK_INT);
-        if(legacy || InstallJournal.interrupted(a))new AlertDialog.Builder(a).setTitle("Update compatibility").setMessage("Use the browser download on older devices or after an interrupted install. Keep Relay installed. A full phone reboot is not expected; do not retry if it happens again.").setPositiveButton("Browser download",(d,w)->install(r,true)).setNegativeButton("Later",null).show();
-        else new AlertDialog.Builder(a).setTitle("Install update").setMessage("Relay will stop playback and protect your saved music before installation.").setPositiveButton("Install",(d,w)->install(r,false)).setNeutralButton("Browser download",(d,w)->install(r,true)).setNegativeButton("Later",null).show();
+        if(legacy || InstallJournal.interrupted(a))new RelayDialog(a).setTitle("Update compatibility").setMessage("Use the browser download on older devices or after an interrupted install. Keep Relay installed. A full phone reboot is not expected; do not retry if it happens again.").setPositiveButton("Browser download",(d,w)->install(r,true)).setNegativeButton("Later",null).show();
+        else new RelayDialog(a).setTitle("Install update").setMessage("Relay will stop playback and protect your saved music before installation.").setPositiveButton("Install",(d,w)->install(r,false)).setNeutralButton("Browser download",(d,w)->install(r,true)).setNegativeButton("Later",null).show();
     }
     void install(Release r,boolean browser){if(busy||closed)return;defer(r);Library lib=new Library(a);
         if(a instanceof MainActivity && !((MainActivity)a).prepareForUpdate()){message("Finish music transfers before updating.");return;}
-        if(!LibraryBackup.ready(lib)){new AlertDialog.Builder(a).setTitle("Protect your music").setMessage("Save a current music backup outside Relay before updating. After saving it, tap the update arrow again.").setPositiveButton("Back up",(d,w)->{if(a instanceof MainActivity)((MainActivity)a).chooseLibraryBackup();}).setNegativeButton("Later",null).show();return;}
-        if(!browser&&!a.getPackageManager().canRequestPackageInstalls()){new AlertDialog.Builder(a).setTitle("Allow app updates").setMessage("Allow Relay to install updates, then return and tap the update badge.").setPositiveButton("Settings",(d,w)->a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())))).setNegativeButton("Later",null).show();return;}
+        if(!LibraryBackup.ready(lib)){new RelayDialog(a).setTitle("Protect your music").setMessage("Save a current music backup outside Relay before updating. After saving it, tap the update arrow again.").setPositiveButton("Back up",(d,w)->{if(a instanceof MainActivity)((MainActivity)a).chooseLibraryBackup();}).setNegativeButton("Later",null).show();return;}
+        if(!browser&&!a.getPackageManager().canRequestPackageInstalls()){new RelayDialog(a).setTitle("Allow app updates").setMessage("Allow Relay to install updates, then return and tap the update badge.").setPositiveButton("Settings",(d,w)->a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())))).setNegativeButton("Later",null).show();return;}
         busy=true;badge.setText("Updating…");worker.execute(()->{File file=UpdateFileProvider.file(a),part=new File(file.getParentFile(),"download.tmp.apk");try{
             InstallJournal.write(a,r.version,"checking backup");lib.checkpoint();LibraryBackup.verifyCurrent(lib);
             if(a.getCacheDir().getUsableSpace()<UpdatePolicy.requiredBytes(r.size))throw new IOException("Not enough free storage for safe installation. Free space before updating.");
@@ -78,5 +78,5 @@ final class ReleaseUpdates {
             InstallJournal.stage(a,r.version,part);ui.post(()->{busy=false;if(!closed)badge.setText("↑");});
         }catch(Exception e){InstallJournal.write(a,r.version,"failed: "+e.getMessage());ui.post(()->{busy=false;if(!closed){badge.setText("↑");message(e.getMessage());}});}finally{part.delete();}});}
     static Set<String> signers(PackageInfo p){android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28?(p.signingInfo==null?null:p.signingInfo.getApkContentsSigners()):p.signatures;Set<String> set=new HashSet<>();if(signatures!=null)for(android.content.pm.Signature s:signatures)set.add(s.toCharsString());return set;}
-    void message(String m){if(visible&&!closed)new AlertDialog.Builder(a).setTitle("Update unavailable").setMessage(m==null?"Try again later.":m).setPositiveButton("OK",null).show();}
+    void message(String m){if(visible&&!closed)new RelayDialog(a).setTitle("Update unavailable").setMessage(m==null?"Try again later.":m).setPositiveButton("OK",null).show();}
 }
