@@ -23,10 +23,14 @@ final class SpectrumSignal {
     static float displayBand(byte[] fft,int hz,float low,float high){int lo=Math.max(1,(int)Math.ceil(low*fft.length/hz)),hi=Math.min(fft.length/2-1,Math.max(lo,(int)Math.floor(high*fft.length/hz)));float sum=0;for(int i=lo;i<=hi;i++)sum+=displayMagnitude(fft,i);return sum/Math.max(1,hi-lo+1);}
     static float displayBin(byte[] fft,int hz,float bin){double index=bin*fft.length/2048.0;int k=(int)index;float f=(float)(index-k);return displayMagnitude(fft,k)*(1-f)+displayMagnitude(fft,k+1)*f;}
     static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity){
-        double u=Math.abs(Math.sin(angle*2));float level=.76f*(float)Math.pow(haloSample(levels,u,live),1.35)+.24f*(float)Math.pow(haloSample(levels,1-u,live),1.4);
-        return Math.min(.462f,.265f+Math.max(.5f,Math.min(2f,intensity))*(.085f*level+.065f*bass));
+        if(!live||levels.length<3)return .265f;
+        double a=angle,warped=a+.12*Math.sin(a+.6)+.075*Math.sin(3*a-1),u=Math.abs(Math.sin(warped*2));
+        double level=.78*Math.pow(haloSample(levels,u),1.25)+.22*Math.pow(haloSample(levels,1-u),1.3);
+        double contour=.76+.15*Math.cos(3*a+.8)+.09*Math.sin(5*a-.7);
+        double energy=Math.max(0,Math.min(2,intensity))*(.095*level*contour+.015*level*Math.sin(9*a+.3)+.046*Math.max(0,bass));
+        return (float)(.265+.19*(1-Math.exp(-energy/.19)));
     }
-    private static float haloSample(float[] levels,double u,boolean live){if(!live||levels.length<3)return 0;double f=2+Math.pow(Math.max(0,Math.min(1,u)),2.2)*Math.min(230,levels.length-3);int k=(int)f;return Math.min(1f,(float)((levels[k]*(1-(f-k))+levels[Math.min(k+1,levels.length-1)]*(f-k))*(f<8?1:f<85?1.2:1.5)));}
+    private static float haloSample(float[] levels,double u){double f=2+Math.pow(Math.max(0,Math.min(1,u)),2.2)*Math.min(230,levels.length-3);int k=(int)f;double v=levels[k]*(1-(f-k))+levels[Math.min(k+1,levels.length-1)]*(f-k);return (float)(v*(f<8?1:f<85?1.15:1.3)/(1+.22*v));}
     static float band(byte[] fft,int sampleRate,float low,float high){
         if(fft==null||fft.length<8||sampleRate<=0)return 0;
         int first=Math.max(1,Math.round(low*fft.length/sampleRate));

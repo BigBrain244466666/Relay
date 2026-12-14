@@ -34,6 +34,7 @@ jobs:
           node test-headphones.cjs
           node test-media-interruption.cjs
           node test-glass-halo.cjs
+          node test-heavy-motion.cjs
           node test-speed.cjs
           node test-release-history.cjs
           node test-library-recovery.cjs
@@ -164,6 +165,8 @@ jobs:
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.AudioInterruptionTest
           javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/SpectrumSignal.java tests/GlassHaloTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.GlassHaloTest
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/HeavyBeatMotion.java tests/HeavyBeatMotionTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.HeavyBeatMotionTest
       - name: Test speed modes
         working-directory: android
         run: |

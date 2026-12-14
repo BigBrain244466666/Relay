@@ -56,7 +56,7 @@ public class PlaybackService extends Service {
         if(!routeInitialized){headphonePolicy.initialize(connected);routeInitialized=true;return;}
         int action=headphonePolicy.update(connected,playing||playWhenPrepared||interruption.waiting());
         if(action==HeadphonePolicy.PAUSE){pauseInternal(interruption.waiting());}
-        else if(action==HeadphonePolicy.RESUME){if(!completed&&!currentId.isEmpty()&&!interruption.waiting())resume();}
+        else if(action==HeadphonePolicy.RESUME){if(!completed&&!currentId.isEmpty()&&!interruption.waiting()){applyVolume();resume();}}
     }
     private void scheduleRouteCheck(){handler.removeCallbacks(routeCheck);handler.postDelayed(routeCheck,250);}
     private final BroadcastReceiver noisy=new BroadcastReceiver(){public void onReceive(Context c,Intent i){if(AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(i.getAction())){checkHeadphones();scheduleRouteCheck();}}};

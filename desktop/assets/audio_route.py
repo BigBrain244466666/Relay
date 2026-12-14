@@ -14,61 +14,44 @@ def headphone_name(name):
 
 
 class ReconnectVolumeGuard:
-    """Short, per-headset protection against a driver restoring maximum volume.
-
-    Never increase volume, never change mute, never copy between devices.
-    A new device or a normal user adjustment is left alone.
-    """
+    """Read-only reconnect gate. Never changes the OS endpoint volume."""
     def __init__(self):
         self.levels = {}
         self.active = None
         self.expected = None
         self.deadline = 0.0
         self.settle_until = 0.0
-        self.failed = False
-        self.corrections = 0
+        self.blocked = False
 
     def observe(self, endpoint, headphones, level, now):
         key = (endpoint, headphones)
-        changed = key != self.active
-        if changed:
+        if key != self.active:
             self.active = key
             self.expected = self.levels.get(key) if headphones else None
             self.deadline = now + 3.0
-            self.settle_until = now + 3.0 if self.expected is not None and self.expected < .98 else now
-            self.failed = False
-            self.corrections = 0
-        if not headphones or level is None or not math.isfinite(level) or not 0 <= level <= 1:
-            return None
+            self.settle_until = now + .75 if headphones and self.expected is not None else now
+            self.blocked = False
+        if not headphones:
+            return
+        if level is None or not math.isfinite(level) or not 0 <= level <= 1:
+            return
         if self.expected is not None and self.expected < .98:
-            if level >= .995:
-                if now <= self.deadline and self.corrections < 2:
-                    return self.expected
-                if self.failed or (now <= self.deadline and self.corrections >= 2):
-                    self.failed = True
-                    return None  # do not learn an unresolved reset as a preference
-            elif self.failed or abs(level - self.expected) > .015:
-                # A different, non-maximal level is a normal user/OS adjustment.
-                self.expected = None
-                self.settle_until = now
-                self.failed = False
+            if level >= .995 and (now <= self.deadline or self.blocked):
+                self.blocked = True
+                return
+            if self.blocked and level < .995:
+                self.blocked = False
+                self.settle_until = now + .35
+            if level < .995 and abs(level-self.expected) > .015:
+                self.expected = level
         self.levels[key] = level
-        if len(self.levels) > 64:
+        if len(self.levels)>64:
             self.levels.pop(next(iter(self.levels)))
-        if now > self.deadline and not self.failed:
+        if now > self.deadline and not self.blocked:
             self.expected = None
-        return None
-
-    def result(self, level, now, success):
-        self.failed = not success
-        if success:
-            self.corrections += 1
-            self.levels[self.active] = level
-        # Delay autoplay while the endpoint settles, or if a detected reset could not be fixed.
-        self.settle_until = max(self.settle_until, now + .35)
 
     def ready(self, now):
-        return not self.failed and now >= self.settle_until
+        return not self.blocked and now >= self.settle_until
 
 
 _guard = ReconnectVolumeGuard()
@@ -106,7 +89,7 @@ def windows_route(protect_volume=False):
         hr_device = method(enumerator,4,c.c_long,c.c_int,c.c_int,c.POINTER(c.c_void_p))(enumerator,0,1,c.byref(device))
         if hr_device & 0xffffffff == 0x80070490:  # no default endpoint
             if protect_volume: _guard.active = None
-            return None
+            return False
         check(hr_device)
         check(method(device,4,c.c_long,c.c_uint32,c.POINTER(c.c_void_p))(device,0,c.byref(store)))
         def prop(guid,pid):
@@ -140,8 +123,7 @@ def windows_route(protect_volume=False):
             _guard.observe(key, False, None, now)
             return False
         try:
-            # IAudioEndpointVolume: read the master scalar; only write on a
-            # recognized maximum-volume reconnect. Never write mute or session volume.
+            # IAudioEndpointVolume: read only. Never modify system volume.
             iid = GUID.parse('5cdf2c82-841e-4546-9722-0cf74078229a')
             check(method(device,3,c.c_long,c.POINTER(GUID),c.c_uint32,c.c_void_p,c.POINTER(c.c_void_p))(device,c.byref(iid),23,None,c.byref(endpoint_volume)))
             def read_level():
@@ -149,20 +131,10 @@ def windows_route(protect_volume=False):
                 check(method(endpoint_volume,9,c.c_long,c.POINTER(c.c_float))(endpoint_volume,c.byref(value)))
                 return float(value.value)
             level = read_level()
-            target = _guard.observe(key, True, level, now)
-            if target is not None:
-                try:
-                    # Re-read immediately; a concurrent volume adjustment wins.
-                    actual = read_level()
-                    if actual >= .995 and target < actual:
-                        check(method(endpoint_volume,7,c.c_long,c.c_float,c.c_void_p)(endpoint_volume,c.c_float(target),None))
-                        actual = read_level()
-                    _guard.result(actual, now, actual < .995)
-                except (OSError,ValueError):
-                    _guard.result(level, now, False)
-            return True if _guard.ready(now) else None
+            _guard.observe(key, True, level, now)
+            return _guard.ready(now)
         except (OSError,ValueError):
-            return headphones if _guard.ready(now) else None
+            return headphones if _guard.ready(now) else False
     except (OSError,ValueError): return None
     finally:
         release(endpoint_volume);release(store);release(device);release(enumerator)

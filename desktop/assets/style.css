@@ -271,3 +271,14 @@ input[type=range]:not(.speed-control input)::-moz-range-thumb{width:14px;height:
 input[type=range]:disabled{opacity:.45;cursor:default}
 @media(min-width:850px) and (max-width:1100px){nav{bottom:178px}main{padding-bottom:204px}}
 .player .glass-select{min-height:27px;font-size:11px}.relay-reduced-motion *, .relay-reduced-motion *::before,.relay-reduced-motion *::after{transition:none!important;animation-duration:.01ms!important;scroll-behavior:auto!important}.relay-reduced-motion .visual-stage,.relay-reduced-motion .visual-cover{transform:none!important}
+
+/* 5.11.1 — shared floating glass navigation and playback surfaces. */
+:root{--glass:rgba(23,30,41,.60);--glass-edge:rgba(225,236,255,.15);--glass-highlight:rgba(255,255,255,.085)}
+body{background:radial-gradient(ellipse at 12% 22%,rgba(var(--song-rgb),.10),transparent 48%),radial-gradient(ellipse at 82% 5%,rgba(var(--song-rgb),.14),transparent 52%),var(--bg);background-attachment:fixed}
+header,.player,nav{background:linear-gradient(150deg,var(--glass-highlight),transparent 55%),var(--glass);backdrop-filter:blur(26px) saturate(135%);-webkit-backdrop-filter:blur(26px) saturate(135%);border-color:var(--glass-edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 28px rgba(0,0,0,.19)}
+header{border-radius:0 0 22px 22px}nav .tab.selected{background:rgba(var(--accent-rgb),.15);color:var(--accent)}nav .tab{border:0} .player .now{gap:14px}.player .now-text{padding-block:3px}.player .player-top{gap:16px}.player .progress{margin-top:11px}
+@media(min-width:850px){nav{background:linear-gradient(150deg,var(--glass-highlight),transparent 55%),var(--glass);padding:14px 10px;border-radius:24px}.player{border-radius:24px;padding-block:12px}.player .now{padding-left:4px}}
+@media(max-width:849px){nav{border-radius:18px;padding:6px}.player .player-top{gap:10px}}
+@supports not (backdrop-filter:blur(1px)){header,.player,nav{background:#1c232e}}
+@media(prefers-reduced-transparency:reduce){header,.player,nav{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none}}
+.relay-solid header,.relay-solid .player,.relay-solid nav{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none}
