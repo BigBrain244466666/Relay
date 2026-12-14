@@ -318,7 +318,7 @@ body > .player .transport .play:hover:not(:disabled) {background-color:var(--acc
 @media(prefers-reduced-transparency:reduce){body > header,body > nav,body > .player{background:var(--panel)}}
 .relay-solid body > header,.relay-solid body > nav,.relay-solid body > .player{background:var(--panel)}
 
-/* 5.11.4: generous text layout and soft scene transitions. */
+/* 5.11.5: generous text layout and soft scene transitions. */
 .recommend-video-wrap{display:flex;flex-direction:column;min-width:0;overflow:visible;padding:0 0 8px;gap:0}
 .recommend-video-wrap>.recommend-card{height:auto;min-height:116px;align-items:center;white-space:normal;grid-template-columns:clamp(52px,5vw,76px) minmax(0,1fr);padding:12px}
 .recommend-video-wrap>.recommend-card .cover{width:100%;height:auto;aspect-ratio:1}
@@ -340,3 +340,31 @@ body > .player .transport .play:hover:not(:disabled) {background-color:var(--acc
 body.relay-return:not(.now-playing)>main,body.relay-return:not(.now-playing)>header,body.relay-return:not(.now-playing)>nav,body.relay-return:not(.now-playing)>.player{animation:relay-library-in 230ms ease-out both}
 .relay-reduced-motion .visual-content,.relay-reduced-motion body.relay-return>*{animation:none!important}
 @media(prefers-reduced-motion:reduce){.now-playing .visual-content,body.relay-return>*{animation:none!important}}
+
+/* 5.11.5: opacity-only scene transition and stable Windows chrome. */
+@keyframes relay-scene-in{from{opacity:0}to{opacity:1}}
+@keyframes relay-library-in{from{opacity:0}to{opacity:1}}
+.now-playing .visual-content{animation:relay-scene-in 340ms ease-in-out both}
+body.relay-return:not(.now-playing)>main,body.relay-return:not(.now-playing)>header,body.relay-return:not(.now-playing)>nav,body.relay-return:not(.now-playing)>.player{animation:relay-library-in 320ms ease-in-out both}
+body.relay-scene-out .visual-content{animation:relay-scene-in 160ms ease-in reverse both}
+#relayChrome{position:fixed;top:0;left:0;right:0;height:36px;display:flex;align-items:stretch;background:linear-gradient(110deg,#222b37,#141a26);z-index:30;border-bottom:1px solid #ffffff12;user-select:none}
+#relayChrome .pywebview-drag-region{flex:1;display:flex;align-items:center;padding-left:16px;font:500 12px/1.3 system-ui;color:var(--text)}
+#relayChrome button{border:0;border-radius:0;width:46px;min-height:0;padding:0;background:transparent;font-size:16px;color:var(--text)}#relayChrome button:hover{background:#ffffff12;filter:none}#relayChrome button:last-child:hover{background:#a32e42}
+body.relay-custom-chrome{padding-top:36px}body.relay-custom-chrome>header{top:36px}
+@media(min-width:850px){body.relay-custom-chrome:not(.now-playing)>nav{top:calc(36px + var(--relay-header-height) + var(--relay-panel-gap))}}
+body.relay-custom-chrome.now-playing .visual-page{top:36px;height:calc(100dvh - 36px)}
+@media(prefers-reduced-motion:reduce){.now-playing .visual-content,body.relay-return>*,body.relay-scene-out .visual-content{animation:none!important}}
+
+/* Native resize handles are confined to a thin window perimeter. */
+.relay-resize{position:fixed;z-index:40;touch-action:none;background:transparent}
+.relay-resize-n,.relay-resize-s{height:4px;left:8px;right:8px;cursor:ns-resize}.relay-resize-n{top:0}.relay-resize-s{bottom:0}
+.relay-resize-e,.relay-resize-w{width:4px;top:8px;bottom:8px;cursor:ew-resize}.relay-resize-e{right:0}.relay-resize-w{left:0}
+.relay-resize-ne,.relay-resize-nw,.relay-resize-se,.relay-resize-sw{width:8px;height:8px}.relay-resize-ne{top:0;right:0;cursor:nesw-resize}.relay-resize-sw{bottom:0;left:0;cursor:nesw-resize}.relay-resize-nw{top:0;left:0;cursor:nwse-resize}.relay-resize-se{bottom:0;right:0;cursor:nwse-resize}
+.cover{position:relative;overflow:hidden}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+
+/* Equal-duration cross-scene fades; no scale or translation. */
+.now-playing .visual-content{animation-duration:180ms}
+body.relay-return:not(.now-playing)>main,body.relay-return:not(.now-playing)>header,body.relay-return:not(.now-playing)>nav,body.relay-return:not(.now-playing)>.player{animation-duration:180ms}
+body.relay-library-out:not(.now-playing)>main,body.relay-library-out:not(.now-playing)>header,body.relay-library-out:not(.now-playing)>nav,body.relay-library-out:not(.now-playing)>.player{animation:relay-library-in 160ms ease-in reverse both}
+.relay-reduced-motion body.relay-library-out>*{animation:none!important}
+@media(prefers-reduced-motion:reduce){body.relay-library-out>*{animation:none!important}}

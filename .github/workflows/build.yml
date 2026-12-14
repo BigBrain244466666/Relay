@@ -34,6 +34,8 @@ jobs:
           node test-headphones.cjs
           node test-power-wake.cjs
           node test-discovery-diversity.cjs
+          node test-personal-recommendations.cjs
+          node test-transport-fade.cjs
           node test-media-interruption.cjs
           node test-glass-halo.cjs
           node test-heavy-motion.cjs

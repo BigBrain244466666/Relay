@@ -20,6 +20,31 @@ webview.settings['ALLOW_DOWNLOADS'] = True
 webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
 webview.settings['OPEN_DEVTOOLS_IN_DEBUG'] = False
 class Bridge:
+    def custom_chrome(self):
+        return os.name == 'nt'
+    def window_action(self, action):
+        if os.name != 'nt': return False
+        from System import Action
+        from System.Windows.Forms import FormWindowState
+        def change():
+            if action == 'minimize': window.native.WindowState=FormWindowState.Minimized
+            elif action == 'toggle': window.native.WindowState=FormWindowState.Normal if window.native.WindowState==FormWindowState.Maximized else FormWindowState.Maximized
+            elif action == 'close': window.native.Close()
+        window.native.BeginInvoke(Action(change))
+        return True
+    def resize_edge(self, edge):
+        hits={'w':10,'e':11,'n':12,'nw':13,'ne':14,'s':15,'sw':16,'se':17}
+        if os.name!='nt' or edge not in hits:return False
+        from System import Action
+        from System.Windows.Forms import FormWindowState
+        def resize():
+            if window.native.WindowState!=FormWindowState.Normal:return
+            user=ctypes.WinDLL('user32',use_last_error=True)
+            user.SendMessageW.argtypes=[wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM]
+            user.SendMessageW.restype=ctypes.c_ssize_t
+            pt=wintypes.POINT();user.GetCursorPos(ctypes.byref(pt));user.ReleaseCapture()
+            user.SendMessageW(int(window.native.Handle.ToInt64()),0xA1,hits[edge],((pt.y&0xffff)<<16)|(pt.x&0xffff))
+        window.native.BeginInvoke(Action(resize));return True
     def check_release(self):
         import release_update
         try: return {'release':release_update.check('Desktop' if os.name=='nt' else 'macOS')}
@@ -106,7 +131,7 @@ try:migrate_previous_backup()
 except Exception as e:print('Backup migration:',e,flush=True)
 
 APP_VERSION = json.loads(pathlib.Path(__file__).with_name('release.json').read_text(encoding='utf-8'))['version']
-window = webview.create_window('Relay Music '+APP_VERSION, 'http://localhost:8765/?relay='+APP_VERSION, width=1180, height=800, min_size=(720,520), text_select=True, background_color='#11151d', js_api=Bridge())
+window = webview.create_window('Relay Music', 'http://localhost:8765/?relay='+APP_VERSION, width=1180, height=800, min_size=(720,520), text_select=True, background_color='#11151d', frameless=os.name=='nt', easy_drag=False, js_api=Bridge())
 
 # A separate native always-on-top window controls the existing player, not a second audio engine.
 class MiniBridge:
@@ -282,7 +307,10 @@ def ready():
         print('Relay frontend version:',displayed, 'expected:',APP_VERSION,flush=True)
     except Exception as e: print('Frontend version check:',e,flush=True)
     marker = os.environ.get('RELAY_DESKTOP_READY')
-    if marker: pathlib.Path(marker).write_text('ready', encoding='utf-8')
+    if marker:
+        try: bounds=f'{window.x} {window.y} {window.width} {window.height}'
+        except Exception: bounds='ready'
+        temp=pathlib.Path(marker+'.tmp');temp.write_text(bounds,encoding='utf-8');temp.replace(marker)
 
 _power_handler = None
 

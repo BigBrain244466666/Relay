@@ -24,7 +24,7 @@ import (
 //go:embed assets/README.md assets/app.js assets/icon-192.png assets/icon-512.png assets/icon.svg assets/index.html assets/manifest.webmanifest assets/provider-config.example.json assets/providers.py assets/devices.py assets/internet_connect.py assets/shares.py assets/server.py assets/streaming.py assets/media_proxy.py assets/transfers.py assets/nearby.py assets/offline_sync.py assets/desktop.py assets/windows_identity.py assets/audio_route.py assets/audio_activity.py assets/release_update.py assets/release-ui.js assets/release.json assets/local_music.py assets/disk_library.py assets/track_level.py assets/effect_export.py assets/pc_transfer.py assets/relay.ico assets/qr-lib.zip assets/style.css assets/sw.js
 var assets embed.FS
 
-const appVersion = "5.11.4"
+const appVersion = "5.11.5"
 const relayURL = "http://localhost:8765"
 
 var input = bufio.NewReader(os.Stdin)
@@ -655,7 +655,7 @@ func start() error {
 	if e = waitReady(window, func() bool { return exists(readyPath) }, 90*time.Second); e != nil {
 		return fmt.Errorf("Desktop could not open: %w", e)
 	}
-	closeSplash()
+	finishSplash(readyPath)
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt)
 	defer signal.Stop(sig)
