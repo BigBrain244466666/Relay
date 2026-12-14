@@ -1,0 +1,13 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');const code=fs.readFileSync(__dirname+'/assets/app.js','utf8');const s=vm.createContext({});vm.runInContext(code.slice(code.indexOf('function recordListening('),code.indexOf('function persistListening('))+code.slice(code.indexOf('function monthlyReplay('),code.indexOf('function renderMonthlyReplay(')),s);vm.runInContext(`const stats={tracks:{},days:{'2026-10-01':80000}},session={id:null,ms:0,counted:false};recordListening(stats,session,{id:'a',title:'A',artist:'One'},6000,'2026-11-30');recordListening(stats,session,{id:'a',title:'A',artist:'One'},6000,'2026-12-01');recordListening(stats,session,{id:'b',title:'B',artist:'Two'},15000,'2026-12-02');recordListening(stats,session,{id:'c',title:'C',artist:'Two'},5000,'2026-12-02');`,s);assert.equal(vm.runInContext('monthlyReplay(stats,"2026-11").total',s),6000);assert.equal(vm.runInContext('monthlyReplay(stats,"2026-12").total',s),26000);assert.equal(vm.runInContext('monthlyReplay(stats,"2026-12").plays',s),2);assert.equal(vm.runInContext('monthlyReplay(stats,"2026-12").artists[0][0]',s),'Two');assert.equal(vm.runInContext('monthlyReplay(stats,"2026-12").peak[0]',s),'2026-12-02');assert.equal(vm.runInContext('monthlyReplay(stats,"2026-10").total',s),0);console.log('Monthly Replay: month boundary, ranks, qualified plays and legacy history passed');
+vm.runInContext(code.slice(code.indexOf('function listeningDuration('),code.indexOf('function listeningSummary('))+code.slice(code.indexOf('function replayMonthLabel('),code.indexOf('function renderMonthlyReplay(')),s);
+assert.equal(vm.runInContext('replayUnlocked("2026-12",new Date(2026,11,31,23,59,59))',s),false);
+assert.equal(vm.runInContext('replayUnlocked("2026-12",new Date(2027,0,1,0,0,0))',s),true);
+assert.equal(vm.runInContext('replayUnlocked("2027-01",new Date(2027,0,1))',s),false);
+assert.equal(vm.runInContext('replayPreviousMonth("2027-01")',s),'2026-12');
+assert.equal(vm.runInContext('replayStory(stats,"2026-12",new Date(2026,11,31)).locked',s),true);
+assert.equal(vm.runInContext('replayStory(stats,"2026-12",new Date(2027,0,1)).cards.length',s),7);
+assert.equal(vm.runInContext('replayStory(stats,"2026-12",new Date(2027,0,1)).kind',s),'On Repeat');
+assert.equal(vm.runInContext('replayStory(stats,"2026-10",new Date(2027,0,1)).empty',s),true);
+assert.equal(vm.runInContext('replayStreak({"2026-12-01":1,"2026-12-02":2,"2026-12-03":3,"2026-12-06":1})',s),3);
+assert.equal(vm.runInContext('replayStory(stats,"2026-12",new Date(2027,0,1)).cards[2].title',s),'B');
+console.log('Replay story: January 1 unlock, no future spoilers, actual anthem, streak, personality and empty history passed');

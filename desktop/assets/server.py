@@ -11,6 +11,7 @@ import local_music
 import disk_library
 import track_level
 import effect_export
+import pc_transfer
 from internet_connect import InternetConnect
 import base64
 from importlib.metadata import version, PackageNotFoundError
@@ -145,7 +146,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.10.9','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.10.11','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -398,14 +399,18 @@ def normalize_entries(entries):
     return result
 
 def search_videos(q, limit=20):
-    limit=max(1,min(60,int(limit)))
+    limit=max(1,min(300,int(limit)))
     key=api_key()
     if key:
         data=api_get('search',key,part='snippet',q=q,type='video',maxResults=min(50,limit))
         items=data.get('items',[])
-        if len(items)<limit and data.get('nextPageToken'):
-            extra=api_get('search',key,part='snippet',q=q,type='video',maxResults=min(50,limit-len(items)),pageToken=data['nextPageToken'])
-            items+=extra.get('items',[])
+        seen_tokens=set()
+        while len(items)<limit and data.get('nextPageToken') and data['nextPageToken'] not in seen_tokens:
+            token=data['nextPageToken']; seen_tokens.add(token)
+            data=api_get('search',key,part='snippet',q=q,type='video',maxResults=min(50,limit-len(items)),pageToken=token)
+            extra=data.get('items',[])
+            if not extra: break
+            items+=extra
         items=items[:limit]
         ids=[x.get('id',{}).get('videoId','') for x in items]
         ids=[x for x in ids if VIDEO_ID.fullmatch(x)]
@@ -572,7 +577,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.10.9','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.10.11','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream-status':
             query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
@@ -757,6 +762,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store'); self.send_header('Set-Cookie','relay_device='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000'+'; Secure'); self.end_headers(); self.wfile.write(b'{"paired":true}'); return
         if self.remote() and not getattr(self.server,'secure',False): return self.send_json(403,{'error':'Encrypted pairing required'})
         if not self.device_auth(): return self.send_json(401,{'error':'Pair this device first.'})
+        if self.path in ('/api/pc-connect','/api/pc-receive'):
+            if self.remote() or self.headers.get('X-Relay-Library')!='1':return self.send_json(403,{'error':'Host only'})
+            try:
+                data=self.json_body(8192)
+                result=pc_transfer.connect(data.get('link')) if self.path=='/api/pc-connect' else pc_transfer.receive(data.get('session'),data.get('key'),data.get('budget'),disk_library.LIBRARY)
+                return self.send_json(200,result)
+            except (ValueError,RuntimeError,OSError,TypeError,KeyError,http.client.HTTPException) as e:return self.send_json(400,{'error':str(e)[:300]})
         if self.path=='/api/export-adjusted':
             if self.remote() or self.headers.get('X-Relay-Library')!='1':return self.send_json(403,{'error':'Host only'})
             started=False
@@ -989,7 +1001,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.10.9: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.10.11: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'

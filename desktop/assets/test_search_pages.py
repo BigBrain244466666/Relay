@@ -7,7 +7,7 @@ class SearchPages(unittest.TestCase):
         with patch.object(server,'api_key',return_value=None), patch.object(server,'run',return_value='{"id":"abcdefghijk","title":"Song"}') as run:
             rows,provider=server.search_videos('example',60)
             self.assertIn('ytsearch60:example',run.call_args.args[0]);self.assertEqual(len(rows),1)
-            server.search_videos('example',1000);self.assertIn('ytsearch60:example',run.call_args.args[0])
+            server.search_videos('example',1000);self.assertIn('ytsearch300:example',run.call_args.args[0])
     def test_official_page_and_detail_batch(self):
         calls=[]
         def api(resource,key,**kw):
