@@ -42,7 +42,7 @@ def windows_processes():
 
 
 def other_audio():
-    """True if another process has audible shared-mode output; None if unknown."""
+    """notification for system sounds, unknown for other audible output, False if silent; None if unavailable."""
     if os.name != 'nt': return None
     try: return windows_audio()
     except Exception: return None
@@ -80,6 +80,8 @@ def windows_audio():
         count = c.c_uint32(); check(method(collection,3,c.c_long,c.POINTER(c.c_uint32))(collection,c.byref(count)))
         if count.value == 0: return None
         unknown = False
+        notification = False
+        external = False
         for i in range(count.value):
             device=ptr(); check(method(collection,4,c.c_long,c.c_uint32,c.POINTER(c.c_void_p))(collection,i,c.byref(device)))
             manager=ptr(); g=GUID.parse('77aa99a0-1bd6-484f-8bc7-2c654c9a9b6f')
@@ -92,15 +94,17 @@ def windows_audio():
                     state=c.c_int(); check(method(control,3,c.c_long,c.POINTER(c.c_int))(control,c.byref(state)))
                     if state.value!=1: continue
                     control2=query(control,'bfb7ff88-7239-4fc9-8fa2-07c950be9c6d')
-                    if method(control2,15,c.c_long)(control2)==0: continue  # system sounds
+                    system_sound=method(control2,15,c.c_long)(control2)==0
                     pid=c.c_uint32(); result=method(control2,14,c.c_long,c.POINTER(c.c_uint32))(control2,c.byref(pid)); check(result)
-                    if not pid.value or pid.value in own: continue
-                    if result!=0: unknown=True; continue  # multi-process session cannot be attributed safely
+                    if not system_sound and (not pid.value or pid.value in own): continue
+                    if result!=0 and not system_sound: unknown=True; continue  # multi-process session cannot be attributed safely
                     meter=query(control,'c02216f6-8c67-4b5b-9d00-d008e73e0064')
                     peak=c.c_float(); check(method(meter,3,c.c_long,c.POINTER(c.c_float))(meter,c.byref(peak)))
-                    if peak.value>=0.001: return True
+                    if peak.value>=0.001:
+                        if system_sound: notification=True
+                        else: external=True
                 except OSError: unknown=True
-        return None if unknown else False
+        return "unknown" if external else "notification" if notification else None if unknown else False
     finally:
         for obj in reversed(refs):
             if obj.value: method(obj,2,c.c_ulong)(obj)

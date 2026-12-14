@@ -22,6 +22,11 @@ final class SpectrumSignal {
     static float displayMagnitude(byte[] fft,int bin){if(bin<1||bin>=fft.length/2)return 0;float packed=magnitude(fft,bin);if(packed<=0)return 0;double amplitude=Math.expm1(Math.min(1,packed)*Math.log(41))/40;double db=20*Math.log10(Math.max(1e-8,amplitude*.21));return (float)Math.max(0,Math.min(1,(db+100)/70));}
     static float displayBand(byte[] fft,int hz,float low,float high){int lo=Math.max(1,(int)Math.ceil(low*fft.length/hz)),hi=Math.min(fft.length/2-1,Math.max(lo,(int)Math.floor(high*fft.length/hz)));float sum=0;for(int i=lo;i<=hi;i++)sum+=displayMagnitude(fft,i);return sum/Math.max(1,hi-lo+1);}
     static float displayBin(byte[] fft,int hz,float bin){double index=bin*fft.length/2048.0;int k=(int)index;float f=(float)(index-k);return displayMagnitude(fft,k)*(1-f)+displayMagnitude(fft,k+1)*f;}
+    static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity){
+        double u=Math.abs(Math.sin(angle*2));float level=.76f*(float)Math.pow(haloSample(levels,u,live),1.35)+.24f*(float)Math.pow(haloSample(levels,1-u,live),1.4);
+        return Math.min(.462f,.265f+Math.max(.5f,Math.min(2f,intensity))*(.085f*level+.065f*bass));
+    }
+    private static float haloSample(float[] levels,double u,boolean live){if(!live||levels.length<3)return 0;double f=2+Math.pow(Math.max(0,Math.min(1,u)),2.2)*Math.min(230,levels.length-3);int k=(int)f;return Math.min(1f,(float)((levels[k]*(1-(f-k))+levels[Math.min(k+1,levels.length-1)]*(f-k))*(f<8?1:f<85?1.2:1.5)));}
     static float band(byte[] fft,int sampleRate,float low,float high){
         if(fft==null||fft.length<8||sampleRate<=0)return 0;
         int first=Math.max(1,Math.round(low*fft.length/sampleRate));

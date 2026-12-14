@@ -28,6 +28,8 @@
 
 ---
 
+> **5.11.0 — Relay Glass:** shared UI styling, themed selection sheets, adjustable balanced Halo, improved mini-player and notification ducking. [Release notes](docs/releases/5.11.0.md).
+
 ## About
 
 Relay Music brings local music, online discovery and offline playback into a single library. It is designed around device-local storage, a customizable player and optional transfers between computers and phones, without requiring a Relay account or a subscription to Relay.
@@ -115,6 +117,8 @@ Relay can transfer saved music from a computer to an Android device using authen
 | Private VPN / Relay Connect | Optional remote access, with additional setup and a reachable running host. |
 
 Start with **Send to phone** on desktop and the connection or receiving options on Android. Transfers support verification and duplicate detection; network transfers can resume when interrupted. This is not a fully bidirectional cloud library. Do not expose the local admin interface or publicly forward Relay's ports.
+
+On Windows, **Protect headphone volume** remembers the current session’s last observed level for each headset. If a known headset reconnects at maximum volume, Relay can lower it back to that level before automatic playback resumes. It never raises the system volume or changes mute. The short reconnect safeguard can be disabled in Settings; new or unrecognized audio endpoints are left untouched.
 
 See [transfer instructions](docs/UNIVERSAL-SYNC.md), [remote connectivity](docs/REMOTE-SYNC.md) and [self-hosted Relay Connect](docs/RELAY-CONNECT.md).
 

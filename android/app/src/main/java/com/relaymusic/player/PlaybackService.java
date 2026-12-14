@@ -20,6 +20,7 @@ public class PlaybackService extends Service {
     static void retrySpectrum(){captureStatus="Waiting for decoded audio";}
     private final java.util.concurrent.ExecutorService levelWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private java.util.concurrent.Future<?> levelTask;private float trackGain=1f;private boolean levelPending=false;
+    private float duckFactor=1f;private int duckEpoch=0;
     private android.media.audiofx.LoudnessEnhancer boost;private int boostSession;private MediaSession session;private Library library;private AudioManager manager;private AudioFocusRequest focus;private boolean ready=false;private final Handler handler=new Handler(Looper.getMainLooper());private boolean completed=false;private String onlineArtist="";private boolean playWhenPrepared=false;private boolean repeatOne=false;private Intent onlineIntent;private ArrayList<String> playQueue=new ArrayList<>();private int streamGeneration=0;private final java.util.concurrent.ExecutorService resolver=java.util.concurrent.Executors.newSingleThreadExecutor();
     // No frequent background polling. The UI and MediaSession extrapolate from the last sample.
     private ListeningStats listeningStats; private final ListeningClock listeningClock=new ListeningClock();
@@ -85,15 +86,19 @@ public class PlaybackService extends Service {
         }catch(Exception e){error=e.getMessage();stopSelf();}
     }
     void restartDirect(){Intent next=new Intent(onlineIntent);String id=currentId;release();int generation=streamGeneration;loading=true;playWhenPrepared=true;completed=false;update();resolver.execute(()->{try{Standalone.invalidate(id.substring(3));JSONObject fresh=Standalone.resolve(this,id.substring(3));next.putExtra("url",fresh.getString("url")).putExtra("headers",fresh.getJSONObject("headers").toString());handler.post(()->{if(generation!=streamGeneration)return;boolean shouldPlay=playWhenPrepared;loadOnline(next);playWhenPrepared=shouldPlay;if(!shouldPlay)loading=false;});}catch(Exception e){handler.post(()->{if(generation!=streamGeneration)return;error="Could not reconnect for repeat. Try playing the track again.";stopSelf();});}});}
-    void resume(){headphonePolicy.cancel();interruption.cancel();startPlayback(true);}
+    void resume(){headphonePolicy.cancel();interruption.cancel();resetDuck();startPlayback(true);}
     private void startPlayback(boolean requestFocus){if(player==null){if(loading||onlineIntent!=null){playWhenPrepared=true;loading=true;}return;}if(!ready||levelPending){playWhenPrepared=true;loading=true;return;}playWhenPrepared=false;if(requestFocus&&manager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){error="Audio focus unavailable";schedulePlayback();return;}try{snapshot(position);player.start();playing=true;applyRate();handler.removeCallbacks(listeningTick);listeningClock.reset();sampleListening();handler.postDelayed(listeningTick,2000);update();schedulePlayback();}catch(Exception e){error=e.getMessage();}}
+    private void resetDuck(){duckEpoch++;duckFactor=1f;applyVolume();}
+    private void fadeDuck(float target){int epoch=++duckEpoch;final float start=duckFactor;final long at=android.os.SystemClock.elapsedRealtime();final long ms=target<start?100:260;handler.post(new Runnable(){public void run(){if(epoch!=duckEpoch)return;float fraction=Math.min(1f,(android.os.SystemClock.elapsedRealtime()-at)/(float)ms);duckFactor=start+(target-start)*fraction;applyVolume();if(fraction<1)handler.postDelayed(this,25);}});}
     private void onFocusChange(int f){
         int action=interruption.change(f,playing||playWhenPrepared);
-        if(action==AudioInterruption.PAUSE){pauseInternal(true);}
-        else if(action==AudioInterruption.STOP){headphonePolicy.cancel();pauseInternal(false);}
+        if(action==AudioInterruption.DUCK){fadeDuck(.55f);}
+        else if(action==AudioInterruption.UNDUCK){fadeDuck(1f);}
+        else if(action==AudioInterruption.PAUSE){pauseInternal(true);resetDuck();}
+        else if(action==AudioInterruption.STOP){headphonePolicy.cancel();pauseInternal(false);resetDuck();}
         else if(action==AudioInterruption.RESUME){if(!headphonePolicy.waiting()&&!completed&&!currentId.isEmpty())startPlayback(false);else schedulePlayback();}
     }
-    void pause(){headphonePolicy.cancel();interruption.cancel();pauseInternal(false);}
+    void pause(){headphonePolicy.cancel();interruption.cancel();resetDuck();pauseInternal(false);}
     void pauseInternal(boolean retainFocus){stopListeningSample();playWhenPrepared=false;loading=false;if(!ready||player==null){if(!retainFocus)manager.abandonAudioFocusRequest(focus);update();schedulePlayback();return;}try{player.pause();playing=false;save();}catch(Exception ignored){}if(!retainFocus)manager.abandonAudioFocusRequest(focus);update();schedulePlayback();}
     void seek(int p){if(!ready||player==null||!seekable||duration<=0)return;sampleListening();listeningClock.reset();final RelayPlayerBase target=player;final int requested=TimelineMath.offset(duration,p,0);final int epoch=++seekEpoch;seekMuting=true;snapshot(requested);applyVolume();handler.postDelayed(()->{if(player!=target||epoch!=seekEpoch)return;
         Runnable restore=()->{if(player==target&&epoch==seekEpoch&&seekMuting){seekMuting=false;applyVolume();save();update();}};
@@ -104,7 +109,7 @@ public class PlaybackService extends Service {
     void loadSongSound(){if(BuildConfig.FULL){SongSound.enter(library.prefs,currentId);readSongSound();}}
     void readSongSound(){rate=Math.max(50,Math.min(200,library.prefs.getInt("speedPercent",100)))/100f;volumePercent=Math.max(0,Math.min(200,library.prefs.getInt("volumePercent",100)));}
     void applyRate(){if(!BuildConfig.FULL||!ready||player==null||!playing)return;try{player.setRate(rate,SpeedPolicy.pitch(rate,library.prefs.getInt("speedMode",0)));}catch(RuntimeException e){rate=1f;try{player.setRate(1f,1f);}catch(RuntimeException ignored){}error="Playback speed unsupported on this device";}}
-    void applyVolume(){if(player==null||!ready)return;try{if(seekMuting){player.setVolume(0,0);return;}float target=volumePercent/100f;float v=Math.min(1f,target);player.setVolume(v,v);if(boost!=null)boost.setEnabled(false);if(BuildConfig.FULL&&target>1){int sessionId=player.getAudioSessionId();if(sessionId<=0)return;if(boost!=null&&boostSession!=sessionId){boost.release();boost=null;}if(boost==null){boost=new android.media.audiofx.LoudnessEnhancer(sessionId);boostSession=sessionId;}boost.setTargetGain((int)(2000*Math.log10(target)));boost.setEnabled(true);}}catch(RuntimeException e){if(volumePercent>100)error="Volume boost unavailable on this device";}}
+    void applyVolume(){if(player==null||!ready)return;try{if(seekMuting){player.setVolume(0,0);return;}float target=volumePercent/100f*duckFactor;float v=Math.min(1f,target);player.setVolume(v,v);if(boost!=null)boost.setEnabled(false);if(BuildConfig.FULL&&target>1){int sessionId=player.getAudioSessionId();if(sessionId<=0)return;if(boost!=null&&boostSession!=sessionId){boost.release();boost=null;}if(boost==null){boost=new android.media.audiofx.LoudnessEnhancer(sessionId);boostSession=sessionId;}boost.setTargetGain((int)(2000*Math.log10(target)));boost.setEnabled(true);}}catch(RuntimeException e){if(volumePercent>100)error="Volume boost unavailable on this device";}}
     void applyRoom(){if(!BuildConfig.FULL||player==null)return;player.setTrackEffects(library.prefs.getInt("reverbPercent",0)/100f,library.prefs.getBoolean("normalizeAudio",true)?trackGain:1f);}
     void prepareTrackLevel(String id){
         if(!BuildConfig.FULL||!library.prefs.getBoolean("normalizeAudio",true)){applyRoom();player.prepareAsync();return;}
@@ -116,7 +121,7 @@ public class PlaybackService extends Service {
         handler.postDelayed(()->{if(player==target&&levelPending){if(levelTask!=null)levelTask.cancel(true);finishTrackLevel(1f);}},2600);
     }
     void finishTrackLevel(float gain){levelPending=false;trackGain=gain;applyRoom();try{player.prepareAsync();}catch(RuntimeException e){error="Unable to prepare audio";stopSelf();}}
-    void release(){stopListeningSample();if(listeningStats!=null)listeningStats.newSession();headphonePolicy.cancel();interruption.cancel();seekEpoch++;seekMuting=false;if(levelTask!=null){levelTask.cancel(true);levelTask=null;}levelPending=false;trackGain=1f;captureGeneration++;captureStatus="Waiting for decoded audio";seekable=false;streamGeneration++;audioSessionId=0;if(boost!=null){boost.release();boost=null;}handler.removeCallbacks(tick);handler.removeCallbacks(idleStop);ready=false;playing=false;loading=false;playWhenPrepared=false;if(player!=null){player.release();player=null;}if(proxy!=null){proxy.close();proxy=null;}}
+    void release(){resetDuck();stopListeningSample();if(listeningStats!=null)listeningStats.newSession();headphonePolicy.cancel();interruption.cancel();seekEpoch++;seekMuting=false;if(levelTask!=null){levelTask.cancel(true);levelTask=null;}levelPending=false;trackGain=1f;captureGeneration++;captureStatus="Waiting for decoded audio";seekable=false;streamGeneration++;audioSessionId=0;if(boost!=null){boost.release();boost=null;}handler.removeCallbacks(tick);handler.removeCallbacks(idleStop);ready=false;playing=false;loading=false;playWhenPrepared=false;if(player!=null){player.release();player=null;}if(proxy!=null){proxy.close();proxy=null;}}
     PendingIntent action(String a,int code){return PendingIntent.getService(this,code,new Intent(this,PlaybackService.class).setAction(a),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
     private String notificationArtId="";private android.graphics.Bitmap notificationArt;private long notificationArtStamp=-1;
     String notificationArtist(){return online?onlineArtist:library.get(currentId).optString("artist","");}

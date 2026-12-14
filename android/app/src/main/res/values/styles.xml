@@ -1,23 +1,23 @@
 <resources>
   <style name="RelayTheme" parent="@android:style/Theme.Material.NoActionBar">
-    <item name="android:colorAccent">#9cefce</item>
-    <item name="android:colorBackground">#11151d</item>
-    <item name="android:windowBackground">#11151d</item>
-    <item name="android:colorButtonNormal">#191f29</item>
-    <item name="android:textColorPrimary">#f1f6fa</item>
-    <item name="android:textColorSecondary">#9eacbc</item>
-    <item name="android:statusBarColor">#11151d</item>
-    <item name="android:navigationBarColor">#11151d</item>
+    <item name="android:colorAccent">#a8e6cc</item>
+    <item name="android:colorBackground">#101319</item>
+    <item name="android:windowBackground">#101319</item>
+    <item name="android:colorButtonNormal">#1c232e</item>
+    <item name="android:textColorPrimary">#edf1f7</item>
+    <item name="android:textColorSecondary">#aab8c8</item>
+    <item name="android:statusBarColor">#101319</item>
+    <item name="android:navigationBarColor">#101319</item>
     <item name="android:windowLightStatusBar">false</item>
     <item name="android:windowLightNavigationBar">false</item>
   </style>
   <style name="RelayDialogTheme" parent="@android:style/Theme.Material.Dialog.Alert">
-    <item name="android:colorAccent">#9cefce</item>
-    <item name="android:colorBackground">#191f29</item>
-    <item name="android:textColorPrimary">#f1f6fa</item>
-    <item name="android:textColorSecondary">#9eacbc</item>
-    <item name="android:colorControlNormal">#9eacbc</item>
-    <item name="android:colorControlActivated">#9cefce</item>
+    <item name="android:colorAccent">#a8e6cc</item>
+    <item name="android:colorBackground">#1c232e</item>
+    <item name="android:textColorPrimary">#edf1f7</item>
+    <item name="android:textColorSecondary">#aab8c8</item>
+    <item name="android:colorControlNormal">#aab8c8</item>
+    <item name="android:colorControlActivated">#a8e6cc</item>
     <item name="android:windowMinWidthMajor">65%</item>
     <item name="android:windowMinWidthMinor">88%</item>
   </style>

@@ -1,0 +1,4 @@
+package com.relaymusic.player;
+public class GlassHaloTest {
+ public static void main(String[] args){float[] bins=new float[233];for(int i=0;i<bins.length;i++)bins[i]=(i<8?230:i<85?120:60)/255f;for(int i=0;i<96;i++){double a=i*Math.PI/96;float r=SpectrumSignal.haloRadius(bins,a,true,.7f,1.35f);if(Math.abs(r-SpectrumSignal.haloRadius(bins,a+Math.PI/2,true,.7f,1.35f))>1e-6||Math.abs(r-SpectrumSignal.haloRadius(bins,-a,true,.7f,1.35f))>1e-6)throw new AssertionError("symmetry");if(SpectrumSignal.haloRadius(bins,a,true,.7f,2)<SpectrumSignal.haloRadius(bins,a,true,.7f,.5f))throw new AssertionError("intensity");if(SpectrumSignal.haloRadius(bins,a,true,1,2)>.462001f)throw new AssertionError("bounded");}if(SpectrumSignal.haloRadius(bins,0,false,0,2)!=.265f)throw new AssertionError("silence");System.out.println("Android balanced halo passed");}
+}
