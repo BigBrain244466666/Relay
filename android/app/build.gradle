@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.relaymusic.player'
     compileSdk 35
-    defaultConfig { applicationId 'com.relaymusic.player'; minSdk 26; targetSdk 35; versionCode 622; versionName '5.10.12' }
+    defaultConfig { applicationId 'com.relaymusic.player'; minSdk 26; targetSdk 35; versionCode 627; versionName '5.10.17' }
     def relayKey = System.getenv('RELAY_KEYSTORE')
     if (relayKey) {
         signingConfigs {

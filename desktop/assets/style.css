@@ -181,10 +181,51 @@ body[data-standalone] #playlistSearch,body[data-standalone] #playlistLink{displa
 /* Shared library selection toolbar */
 #selectionBar{align-items:center;position:sticky;top:0;z-index:3;background:var(--bg);padding:8px;border:1px solid var(--line);border-radius:12px}#selectionBar button[hidden]{display:none!important}#groupSelected{border-color:rgba(var(--accent-rgb),.45)}
 
-/* Relay 5.10.12: branded, keyboard-safe dialogs */
+/* Relay 5.10.13: branded, keyboard-safe dialogs */
 .relay-prompt{width:min(500px,calc(100vw - 32px));max-height:calc(100dvh - 36px);border:1px solid var(--border,#354252);border-radius:18px;padding:22px;background:var(--panel,#191f29);color:var(--text,#f1f6fa)}.relay-prompt::backdrop{background:#080d16b8;backdrop-filter:blur(4px)}.relay-prompt-message{white-space:pre-line;overflow-wrap:anywhere;line-height:1.6}.relay-prompt-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.relay-prompt input[type=text]{width:100%;box-sizing:border-box}#transferChoiceList{max-height:48vh;overflow:auto;margin-top:8px}.transfer-choice-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--border,#354252);cursor:pointer}.transfer-choice-row input{accent-color:var(--accent,#9cefce)}.transfer-choice-row span{overflow-wrap:anywhere}
 
 .replay-dialog #replayBody{padding:18px;border-radius:18px;background:linear-gradient(145deg,rgba(104,198,164,.17),rgba(101,127,187,.10));}.replay-kicker{letter-spacing:.15em;font-weight:700;color:var(--accent);font-size:12px}.replay-total{font-size:clamp(24px,5vw,42px);line-height:1.1;margin:12px 0 22px}.replay-rank{padding:10px 0;margin:0;border-bottom:1px solid rgba(160,180,200,.15)}#pcReceiveList{max-height:40vh;overflow:auto;margin:10px 0}#pcReceiveList label{display:flex;gap:10px;align-items:center;padding:8px 0}
 
 /* Replay story: unique scenes, responsive typography and reduced motion. */
 .replay-dialog #replayBody{padding:0;background:none}.replay-story-card{min-height:240px;padding:clamp(16px,4vw,32px);border-radius:20px;background:radial-gradient(ellipse at 100% 0%,#3c726b,transparent 72%),#172c33;color:#f1f6fa;animation:replayReveal .35s ease-out;overflow-wrap:anywhere}.replay-scene-1,.replay-scene-4{background:radial-gradient(ellipse at 90% 0%,#675187,transparent 75%),#26223d}.replay-scene-2,.replay-scene-5{background:radial-gradient(ellipse at 100% 0%,#805c40,transparent 78%),#302733}.replay-story-card .replay-total{font-size:clamp(26px,5vw,52px);margin:24px 0 12px}.replay-progress{display:flex;gap:4px;margin-bottom:20px}.replay-progress span{height:4px;flex:1;background:#ffffff36;border-radius:5px}.replay-progress .filled{background:#b7f6de}.replay-story-body{font-size:clamp(16px,2.4vw,22px);line-height:1.4}.replay-story-detail{color:#d1dde5;line-height:1.5}.replay-story-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;padding:10px 0;border-bottom:1px solid #ffffff25}.replay-story-row strong{color:#b7f6de}.replay-story-meter{flex-basis:100%;height:4px;background:#ffffff25;border-radius:5px}.replay-story-meter div{height:100%;background:#b7f6de;border-radius:5px}.replay-story-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}@keyframes replayReveal{from{opacity:.3;transform:translateY(8px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.replay-story-card{animation:none}}
+
+/* Relay Rave: full viewport lighting stays behind the responsive controls. */
+#raveLights{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.94}
+.now-playing .visual-content{background:linear-gradient(90deg,rgba(9,13,21,.04),rgba(9,13,21,.17));}
+.now-playing .visual-cover{position:relative;z-index:1;transform:scale(calc(1 + var(--pulse,0)*.075))!important;box-shadow:0 0 24px rgba(var(--art-rgb),.42),0 0 calc(30px + var(--pulse,0)*60px) rgba(var(--art-rgb),.36);border:1.5px solid rgba(var(--art-rgb),.8)}
+.now-playing .visual-backdrop{opacity:.20!important;filter:blur(65px) brightness(.27) saturate(1.4)}
+@media(prefers-reduced-motion:reduce){.now-playing .visual-cover{transform:none!important;transition:none!important}#raveLights{opacity:.60}}
+
+/* Pulse: clean music-video spectrum and floating typography, no spotlight beams. */
+.now-playing .visual-cover{transform:scale(calc(1 + var(--pulse,0)*.095))!important;box-shadow:0 0 18px rgba(var(--art-rgb),.48),0 0 calc(24px + var(--pulse,0)*54px) rgba(var(--art-rgb),.36)}
+.now-playing .inline-lyrics{background:none;border:0;border-radius:0;box-shadow:none;max-height:112px;padding:4px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;overflow:hidden;mask-image:linear-gradient(transparent,#000 10%,#000 90%,transparent)}
+.now-playing .inline-lyrics small{font-size:9px;letter-spacing:.18em;opacity:.55}
+.now-playing #inlineLyric{font-size:clamp(17px,2.15vw,28px);font-weight:750;line-height:1.16;color:#f5f7fb;text-shadow:0 0 16px rgba(var(--art-rgb),.66);margin:0;max-height:2.4em;overflow:hidden;white-space:pre-line}
+#inlineLyricPrev,.now-playing #inlineLyricNext{font-size:clamp(11px,1.2vw,15px);color:var(--muted);opacity:.62;line-height:1.15;max-height:1.2em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
+#inlineLyricPrev:empty,#inlineLyricNext:empty,#inlineLyric:empty{display:none}
+@media(max-height:700px){.now-playing .inline-lyrics{max-height:74px}.now-playing #inlineLyricPrev{display:none}.now-playing #inlineLyric{font-size:clamp(15px,2vw,22px)}}
+@media(prefers-reduced-motion:reduce){.now-playing .visual-cover{transform:none!important;transition:none!important}}
+
+/* Liquid Halo: cover pulse is bounded, lyric text never clipped by a fixed mask. */
+.now-playing .visual-cover{width:46%;transform:scale(calc(1 + var(--pulse,0)*.105))!important;box-shadow:0 0 12px rgba(var(--art-rgb),.45),0 0 calc(24px + var(--pulse,0)*40px) rgba(var(--art-rgb),.35)}
+.now-playing .visual-backdrop{opacity:.28!important;filter:blur(52px) brightness(.28) saturate(1.55)}
+.now-playing .inline-lyrics{width:100%;max-height:none;overflow:visible;mask-image:none;flex:none;padding:6px 8px;gap:6px;text-align:center;margin-block:2px 5px}
+.now-playing #inlineLyric{white-space:pre-wrap;overflow-wrap:anywhere;max-height:none;overflow:visible;line-height:1.24;font-size:clamp(17px,1.9vw,28px);text-shadow:0 2px 14px rgba(0,0,0,.48),0 0 20px rgba(var(--art-rgb),.22)}
+.now-playing #inlineLyric .lyric-word{display:inline-block;max-width:100%;overflow-wrap:anywhere;vertical-align:baseline}
+.now-playing #inlineLyricPrev,.now-playing #inlineLyricNext{line-height:1.25;max-height:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.53;font-size:clamp(11px,1.1vw,14px)}
+@media(max-height:820px){.now-playing .inline-lyrics{gap:3px;padding:2px 4px;margin:0}.now-playing #inlineLyricPrev{display:none}.now-playing #inlineLyric{font-size:clamp(15px,1.7vw,23px)}}
+@media(max-height:650px){.now-playing .inline-lyrics{display:none!important}}
+@media(prefers-reduced-motion:reduce){.now-playing .visual-cover{transform:none!important;transition:none!important}.lyric-word{animation:none!important}}
+
+/* Preserve Liquid Halo: occasional heavy kick motion moves only the artwork stage. */
+.now-playing .visual-stage{transform:translate(var(--heavy-x,0%),var(--heavy-y,0%)) rotate(var(--heavy-angle,0deg));transform-origin:center;transition:none}
+@media(prefers-reduced-motion:reduce){.now-playing .visual-stage{transform:none!important}}
+
+/* Kinetic lyrics: no fixed masks, no beat flashes. Individual transform properties
+   keep the audio accent independent of the word entrance animations. */
+.now-playing .inline-lyrics{isolation:isolate;gap:7px;padding-block:9px;margin-block:2px 5px}
+.now-playing #inlineLyric{scale:calc(1 + var(--lyric-beat,0)*.027);transform-origin:center;transition:scale 100ms ease-out;text-shadow:0 2px 13px #0008,0 0 calc(12px + var(--lyric-beat,0)*15px) rgba(var(--art-rgb),.45)}
+.now-playing #inlineLyric .lyric-word{transform-origin:50% 75%;backface-visibility:hidden}
+.now-playing #inlineLyricPrev,.now-playing #inlineLyricNext{transform-origin:center;opacity:.52}
+@media(max-height:820px){.now-playing .inline-lyrics{gap:4px;padding-block:3px;margin:0}}
+@media(prefers-reduced-motion:reduce){.now-playing #inlineLyric{scale:1!important;transition:none!important}}

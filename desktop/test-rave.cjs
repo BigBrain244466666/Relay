@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync(__dirname+'/assets/app.js','utf8');const code=src.slice(src.indexOf('// Relay Rave:'),src.indexOf('function visualTick(){'));
+const context=vm.createContext({prefs:{},window:{matchMedia:()=>({matches:false})}});vm.runInContext(code,context);
+assert.equal(vm.runInContext('raveBand(new Uint8Array([0,255,255,0]),800,8,100,200)',context),1);
+assert.equal(vm.runInContext('raveBand(new Uint8Array(4),800,8,100,200)',context),0);
+assert.equal(vm.runInContext('raveReduced()',context),false);context.prefs.raveMode='calm';assert.equal(vm.runInContext('raveReduced()',context),true);
+let arcs=0,paths=0,curves=0,linear=0;const commands={createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>{linear++;return {addColorStop(){}}},arc(){arcs++},lineTo(){paths++},quadraticCurveTo(){curves++}};
+context.g=new Proxy(commands,{get:(t,k)=>t[k]||(()=>{})});context.freq=new Uint8Array(512).fill(180);
+assert.equal(vm.runInContext('spectrumEnvelope(freq,0,true)',context),180/255);assert.equal(vm.runInContext('spectrumEnvelope(freq,0,false)',context),0);
+vm.runInContext('raveBass=.8;raveMid=.5;raveHigh=.6;drawRaveStage(g,500,500,1.3,true,false,[156,239,206],freq)',context);assert.equal(curves,192);assert.ok(arcs>=32);arcs=paths=curves=0;vm.runInContext('drawRaveStage(g,500,500,1.3,true,true,[156,239,206],freq)',context);assert.equal(curves,0);assert.equal(paths,96);
+context.c={width:0,height:0,getBoundingClientRect:()=>({width:1000,height:600}),getContext:()=>context.g};linear=0;paths=0;vm.runInContext('drawRaveLights(c,1,true,false,[156,239,206])',context);assert.equal(context.c.width,800);assert.equal(context.c.height,480);assert.equal(linear,0);assert.equal(paths,0);
+console.log('Liquid Halo: mirrored frequency envelope, filled curves, calm mode and no spotlight geometry passed');
