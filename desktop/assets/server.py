@@ -149,7 +149,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.11.6','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.12.0','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -399,6 +399,12 @@ def published_date(e):
     except (ValueError,OverflowError,OSError): pass
     return ''
 
+def music_category(e):
+    categories=e.get('categories') or []
+    if isinstance(categories,list) and categories:
+        return 'Music' if 'Music' in categories else str(categories[0])
+    return str(e.get('categoryId') or '')
+
 def normalize_entries(entries):
     result=[]; seen=set()
     for e in entries:
@@ -409,7 +415,7 @@ def normalize_entries(entries):
         dur=e.get('duration')
         if not isinstance(dur,(int,float)) or not 0<=dur<1e9: dur=0
         seen.add(vid)
-        result.append({'id':vid,'title':html.unescape(e.get('title') or 'Untitled'),'artist':html.unescape(e.get('channel') or e.get('uploader') or 'YouTube'),'channelId':e.get('channel_id') or '', 'duration':dur,'published':published_date(e),'art':f'https://i.ytimg.com/vi/{vid}/mqdefault.jpg'})
+        result.append({'id':vid,'title':html.unescape(e.get('title') or 'Untitled'),'artist':html.unescape(e.get('channel') or e.get('uploader') or 'YouTube'),'channelId':e.get('channel_id') or '', 'duration':dur,'published':published_date(e),'musicCategory':music_category(e),'musicTrack':bool(e.get('track') and e.get('artist')),'art':f'https://i.ytimg.com/vi/{vid}/mqdefault.jpg'})
     return result
 
 def video_metadata(video):
@@ -420,6 +426,8 @@ def video_metadata(video):
     raw=run(['--no-playlist','--skip-download','--dump-single-json','--','https://www.youtube.com/watch?v='+video],25)
     data=json.loads(raw)
     result={'published':published_date(data),'duration':max(0,data.get('duration') or 0) if isinstance(data.get('duration'),(int,float)) else 0}
+    if music_category(data): result['musicCategory']=music_category(data)
+    if data.get('track') and data.get('artist'): result['musicTrack']=True
     with METADATA_LOCK:
         while len(METADATA_CACHE)>=128:METADATA_CACHE.pop(next(iter(METADATA_CACHE)))
         METADATA_CACHE[video]=(time.monotonic()+86400,result)
@@ -456,9 +464,9 @@ def search_videos(q, limit=20):
         if ids:
             try:
                 for start in range(0,len(ids),50):
-                    details.update({x['id']:seconds(x.get('contentDetails',{}).get('duration')) for x in api_get('videos',key,part='contentDetails',id=','.join(ids[start:start+50])).get('items',[])})
+                    details.update({x['id']:(seconds(x.get('contentDetails',{}).get('duration')),x.get('snippet',{}).get('categoryId','')) for x in api_get('videos',key,part='contentDetails,snippet',id=','.join(ids[start:start+50])).get('items',[])})
             except RuntimeError as e: print('Duration lookup:',e,file=sys.stderr,flush=True)
-        entries=[{'id':x.get('id',{}).get('videoId'),'title':x.get('snippet',{}).get('title'),'channel':x.get('snippet',{}).get('channelTitle'),'published_at':x.get('snippet',{}).get('publishedAt'),'channel_id':x.get('snippet',{}).get('channelId'),'duration':details.get(x.get('id',{}).get('videoId'),0),'live_status':{'live':'is_live','upcoming':'is_upcoming'}.get(x.get('snippet',{}).get('liveBroadcastContent'))} for x in items]
+        entries=[{'id':x.get('id',{}).get('videoId'),'title':x.get('snippet',{}).get('title'),'channel':x.get('snippet',{}).get('channelTitle'),'published_at':x.get('snippet',{}).get('publishedAt'),'channel_id':x.get('snippet',{}).get('channelId'),'duration':details.get(x.get('id',{}).get('videoId'),(0,''))[0],'categoryId':details.get(x.get('id',{}).get('videoId'),(0,''))[1],'live_status':{'live':'is_live','upcoming':'is_upcoming'}.get(x.get('snippet',{}).get('liveBroadcastContent'))} for x in items]
         return normalize_entries(entries),'YouTube Data API'
     raw=run(['--flat-playlist','--dump-json','--skip-download','--',f'ytsearch{limit}:{q}'],90)
     entries=[]
@@ -615,7 +623,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.11.6','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.12.0','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream-status':
             query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
@@ -1051,7 +1059,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.11.6: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.12.0: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'

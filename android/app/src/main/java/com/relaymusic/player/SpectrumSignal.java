@@ -32,7 +32,8 @@ final class SpectrumSignal {
         double a=angle,warped=a+.15*Math.sin(a+.6)+.09*Math.sin(3*a-1),u=Math.abs(Math.sin(warped*2));
         double shape=.47+.30*Math.pow((1+Math.cos(3*a+.8))/2,2)+.23*Math.pow((1+Math.sin(5*a-.7))/2,2);
         double detail=(.78*haloSample(levels,u)+.22*haloSample(levels,Math.abs(Math.sin(warped*3+.7))))*shape*(.72+.28*Math.sin(11*a+.3));
-        double energy=Math.max(0,Math.min(2,intensity))*(detail+.027*Math.max(0,bass));
+        double b=Math.max(0,Math.min(1,bass)),tension=Math.pow(b,1.8),lobe=.13+.87*Math.pow((1+Math.cos(3*a+.7))/2,2)*(.62+.38*Math.pow(Math.cos(2*a-.8),2));
+        double energy=Math.max(0,Math.min(2,intensity))*(detail*(1+.22*tension)+.12*tension*lobe);
         return (float)(.265+.19*(1-Math.exp(-energy/.19)));
     }
     private static float haloSample(float[] levels,double u){double f=2+Math.pow(Math.max(0,Math.min(1,u)),2.2)*Math.min(430,levels.length-3);int k=(int)f;double v=levels[k]*(1-(f-k))+levels[Math.min(k+1,levels.length-1)]*(f-k);return (float)(Math.pow(v,.85)*(f<8?.12:f<85?.20:.24));}

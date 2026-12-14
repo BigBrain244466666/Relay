@@ -35,6 +35,7 @@ jobs:
           node test-power-wake.cjs
           node test-discovery-diversity.cjs
           node test-personal-recommendations.cjs
+          node test-music-discovery.cjs
           node test-transport-fade.cjs
           node test-media-interruption.cjs
           node test-glass-halo.cjs
@@ -169,6 +170,8 @@ jobs:
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.AudioInterruptionTest
           javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/SpectrumSignal.java tests/GlassHaloTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.GlassHaloTest
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/MusicDiscovery.java app/src/main/java/com/relaymusic/player/SpectrumSignal.java tests/MusicDiscoveryTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.MusicDiscoveryTest
           javac -d "$RUNNER_TEMP/relay-java-tests" \
             app/src/main/java/com/relaymusic/player/HeavyBeatMotion.java \
             app/src/main/java/com/relaymusic/player/PcmAnalysis.java \

@@ -14,10 +14,10 @@ class PlaybackRoutes(unittest.TestCase):
         self.assertIn('h.online.setOnClickListener(v->playOnline(r,shared))', SOURCE)
         self.assertIn('if(BuildConfig.FULL&&!shared){startStandalone(r);return;}', SOURCE)
     def test_audio_default_and_preference(self):
-        self.assertEqual(SOURCE.count('getBoolean("quickVideo",false)'), 2)
+        self.assertEqual(SOURCE.count('getBoolean("quickVideo",false)'), 3)
         self.assertIn('putBoolean("quickVideo",i==0)', SOURCE)
     def test_scan_navigation(self):
-        self.assertIn('fullTab("library","Library",()->showFullLibrary(lastLibraryTab))', SOURCE)
+        self.assertIn('fullTab("library","Library",()->showFullLibrary(lastLibraryTab.equals("saved")?"all":lastLibraryTab))', SOURCE)
         self.assertIn('tab=which;lastLibraryTab=which;', SOURCE)
         scan=SOURCE.split('void scanDeviceMusic(){',1)[1].split('\n',1)[0]
         self.assertIn('showFullLibrary("local")',scan)

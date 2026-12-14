@@ -1,3 +1,14 @@
+# Relay Music 5.12.0 — Mobile Refresh
+
+- Android Full: compact mini-player, separate Discover/Library/Downloads/Devices navigation, larger headings, native font-weight hierarchy, flat track rows, overflow menus and cleaner settings. Now Playing owns the full transport controls. Native system typefaces, not bundled Apple fonts; translucent gradients rather than expensive live blur. Lite retains its basic layout.
+- Android Full/Lite: bulk download selection across all loaded results, select all/clear, selection count, queue limits and retry failed jobs; saved tracks support selection, playlist/folder actions and confirmed removal. Existing activity-owned queue continues while activity is alive, not a persistent background service.
+- Music discovery: conservative metadata/title filter on recommendations, including cached suggestions, and music-oriented queries. Explicit music metadata preferred; unknown classifications may be omitted. General searches unchanged. No dedicated YouTube Music API integration or perfect classification guarantee.
+- More pronounced bass-dependent halo lobes and waveform deformation on desktop and Android; existing shaking threshold unchanged.
+- Existing application IDs, signing configuration, libraries, safety/volume policies and startup behavior retained. The 100% Windows wake-volume issue remains under investigation.
+- Android Gradle compilation and real-device UI/playback testing are required; no native Android runtime available locally.
+
+---
+
 # Relay 5.10.4 — Library engine
 
 Full restores in-app video as Auto and exposes native Play audio. Choose the preferred button in Online playback preference; official YouTube is optional. Existing library protection and Huawei update compatibility remain unchanged.
