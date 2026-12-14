@@ -347,7 +347,7 @@ body.relay-return:not(.now-playing)>main,body.relay-return:not(.now-playing)>hea
 .now-playing .visual-content{animation:relay-scene-in 340ms ease-in-out both}
 body.relay-return:not(.now-playing)>main,body.relay-return:not(.now-playing)>header,body.relay-return:not(.now-playing)>nav,body.relay-return:not(.now-playing)>.player{animation:relay-library-in 320ms ease-in-out both}
 body.relay-scene-out .visual-content{animation:relay-scene-in 160ms ease-in reverse both}
-#relayChrome{position:fixed;top:0;left:0;right:0;height:36px;display:flex;align-items:stretch;background:linear-gradient(110deg,#222b37,#141a26);z-index:30;border-bottom:1px solid #ffffff12;user-select:none}
+#relayChrome{position:fixed;top:0;left:0;right:0;height:36px;display:flex;align-items:stretch;background:linear-gradient(110deg,#222b37,#141a26);z-index:30;border:0;box-shadow:none;user-select:none}
 #relayChrome .pywebview-drag-region{flex:1;display:flex;align-items:center;padding-left:16px;font:500 12px/1.3 system-ui;color:var(--text)}
 #relayChrome button{border:0;border-radius:0;width:46px;min-height:0;padding:0;background:transparent;font-size:16px;color:var(--text)}#relayChrome button:hover{background:#ffffff12;filter:none}#relayChrome button:last-child:hover{background:#a32e42}
 body.relay-custom-chrome{padding-top:36px}body.relay-custom-chrome>header{top:36px}
@@ -368,3 +368,6 @@ body.relay-return:not(.now-playing)>main,body.relay-return:not(.now-playing)>hea
 body.relay-library-out:not(.now-playing)>main,body.relay-library-out:not(.now-playing)>header,body.relay-library-out:not(.now-playing)>nav,body.relay-library-out:not(.now-playing)>.player{animation:relay-library-in 160ms ease-in reverse both}
 .relay-reduced-motion body.relay-library-out>*{animation:none!important}
 @media(prefers-reduced-motion:reduce){body.relay-library-out>*{animation:none!important}}
+
+/* 5.11.6 — no divider or inset highlight at the custom title-bar seam. */
+body.relay-custom-chrome > header{border-top:0;box-shadow:none}

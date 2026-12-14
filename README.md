@@ -28,6 +28,8 @@
 
 ---
 
+> **5.11.6 — Classic startup:** restore the 5.11.4 splash and direct handoff, remove the custom title-bar divider, retain recommendations, audio fades and all previous features. The headphone master-volume reset remains under investigation.
+
 > **5.11.5 — Glass launch:** circular stage loader with resolution-independent logo, expand/fade handoff, custom Windows title bar, fade-only Now Playing transitions, local recommendation ranking, duration and verified upload date labels, short audio fades.
 
 > **5.11.4 — Safe wake & soft glass:** suspend/resume headphone protection, a separate Pages artifact preparation job, a feathered halo, mixed recommendations, scene transitions, bass-gated lighting and refined startup styling.

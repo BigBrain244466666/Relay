@@ -307,10 +307,7 @@ def ready():
         print('Relay frontend version:',displayed, 'expected:',APP_VERSION,flush=True)
     except Exception as e: print('Frontend version check:',e,flush=True)
     marker = os.environ.get('RELAY_DESKTOP_READY')
-    if marker:
-        try: bounds=f'{window.x} {window.y} {window.width} {window.height}'
-        except Exception: bounds='ready'
-        temp=pathlib.Path(marker+'.tmp');temp.write_text(bounds,encoding='utf-8');temp.replace(marker)
+    if marker: pathlib.Path(marker).write_text('ready', encoding='utf-8')
 
 _power_handler = None
 

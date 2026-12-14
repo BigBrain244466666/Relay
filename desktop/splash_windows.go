@@ -2,8 +2,6 @@ package main
 
 import (
 	"fmt"
-	"math"
-	"os"
 	"runtime"
 	"sync"
 	"syscall"
@@ -95,79 +93,70 @@ func splashProc(h, m, w, l uintptr) uintptr {
 		textAt := func(s string, x1, y1, x2, y2, size, weight int, c uintptr) {
 			label(mem, s, rr(x1, y1, x2, y2), int(float64(size)*scale+.5), weight, c)
 		}
-		// Native layered glass illustration: subtle gradient, bright rim and vector geometry.
-		for i := 0; i < 100; i++ {
-			t := float64(i) / 99
-			glow := math.Exp(-math.Pow((t-.72)*2.7, 2))
-			fill(mem, rect{int32(i) * r.R / 100, 0, int32(i+1) * r.R / 100, r.B}, rgb(uintptr(15+glow*10), uintptr(19+glow*25), uintptr(33+glow*29)))
+		// Quiet navy-to-teal gradient, drawn natively before the web runtime starts.
+		for i := 0; i < 80; i++ {
+			fill(mem, rect{int32(i) * r.R / 80, 0, int32(i+1) * r.R / 80, r.B}, rgb(uintptr(15+i*10/79), uintptr(20+i*19/79), uintptr(34+i*18/79)))
 		}
 		rounded := func(x1, y1, x2, y2, radius int, c uintptr) {
 			b := gc("CreateSolidBrush", c)
 			ob := gc("SelectObject", mem, b)
-			op := gc("SelectObject", mem, gc("GetStockObject", 8))
+			op := gc("SelectObject", mem, gc("GetStockObject", 8)) // NULL_PEN
 			gc("RoundRect", mem, uintptr(xx(x1)), uintptr(yy(y1)), uintptr(xx(x2)), uintptr(yy(y2)), uintptr(float64(radius)*scale), uintptr(float64(radius)*scale))
 			gc("SelectObject", mem, ob)
 			gc("SelectObject", mem, op)
 			gc("DeleteObject", b)
 		}
-		dot := func(x, y, rad int, c uintptr) { rounded(x-rad, y-rad, x+rad, y+rad, rad*2, c) }
-		mint := rgb(156, 239, 206)
-		muted := rgb(160, 183, 193)
-		white := rgb(242, 248, 250)
-		// Draw the Relay mark as vector geometry at the actual client resolution.
-		rounded(42, 35, 103, 96, 18, rgb(49, 76, 81))
-		rounded(44, 37, 101, 94, 16, rgb(20, 33, 43))
-		dot(73, 65, 23, mint)
-		dot(73, 65, 19, rgb(20, 33, 43))
-		for i, h := range []int{16, 27, 20} {
-			x := 63 + i*10
-			rounded(x-2, 65-h/2, x+2, 65+h/2, 4, mint)
+		// Accent artwork: a compact equalizer motif, not a fake playback meter.
+		for i, h := range []int{28, 52, 83, 60, 102, 68, 37} {
+			x := 738 + i*20
+			rounded(x, 129-h/2, x+10, 129+h/2, 10, rgb(uintptr(44+i*4), uintptr(83+i*8), uintptr(78+i*6)))
 		}
-		textAt("Relay Music", 120, 36, 620, 77, 29, 700, white)
-		textAt("Your library, in motion.", 121, 76, 620, 101, 17, 400, muted)
+		rounded(46, 44, 160, 158, 30, rgb(67, 92, 100))
+		rounded(48, 46, 158, 156, 27, rgb(34, 52, 64))
+		ico := uc("LoadIconW", instance(), 101)
+		if ico != 0 {
+			uc("DrawIconEx", mem, uintptr(xx(60)), uintptr(yy(58)), ico, uintptr(xx(86)), uintptr(yy(86)), 0, 0, 3)
+		}
+		textAt("Relay Music", 181, 46, 704, 119, 54, 700, rgb(242, 248, 250))
+		textAt("Your library, in motion.", 184, 120, 704, 154, 23, 400, rgb(156, 178, 184))
+		textAt("DESKTOP  /  "+appVersion, 709, 44, 914, 75, 17, 600, rgb(139, 171, 169))
 		splashMu.Lock()
 		text, stage, elapsed := splashText, splashStage, time.Since(splashStarted)
 		splashMu.Unlock()
 		if stage < 1 {
 			stage = 1
 		}
-		if stage > 8 {
-			stage = 8
+		if stage > 7 {
+			stage = 7
 		}
-		// A glass-like pane with layered gradients and a narrow highlight; no low-res icon scaling.
-		rounded(47, 136, 913, 448, 40, rgb(46, 66, 79))
-		rounded(49, 138, 911, 446, 38, rgb(29, 43, 56))
-		rounded(65, 147, 895, 150, 3, rgb(80, 111, 117))
-		// Circular stage progress: completed stages are solid, current stage breathes.
-		cx, cy, rad := 233, 292, 103
-		for i := 0; i < 144; i++ {
-			angle := -math.Pi/2 + float64(i)*2*math.Pi/144
-			x := cx + int(math.Cos(angle)*float64(rad))
-			y := cy + int(math.Sin(angle)*float64(rad))
-			c := rgb(53, 73, 87)
-			if stage == 8 || i < (stage-1)*144/7 {
-				c = mint
-			} else if i < stage*144/7 {
-				v := .5 + .5*math.Sin(float64(elapsed.Milliseconds())/180-float64(i)*.2)
-				c = rgb(uintptr(66+v*70), uintptr(119+v*95), uintptr(118+v*68))
+		// Startup panel: current operation is the most prominent element.
+		rounded(46, 198, 914, 446, 32, rgb(15, 24, 34))
+		rounded(48, 200, 912, 444, 28, rgb(65, 84, 99))
+		rounded(49, 201, 911, 443, 27, rgb(33, 46, 60))
+		rounded(62, 211, 898, 215, 4, rgb(76, 96, 110))
+		textAt(fmt.Sprintf("GETTING READY    %02d / 07", stage), 80, 228, 880, 257, 18, 700, rgb(156, 239, 206))
+		textAt(text, 80, 273, 880, 328, 33, 650, rgb(241, 246, 250))
+		// Completed stages stay filled. The active stage is animated, not a fabricated ETA.
+		for i := 0; i < 7; i++ {
+			x := 80 + i*116
+			rounded(x, 358, x+104, 370, 12, rgb(43, 58, 69))
+			if i < stage-1 {
+				rounded(x, 358, x+104, 370, 12, rgb(101, 180, 153))
 			}
-			dot(x, y, 6, c)
+			if i == stage-1 {
+				width := 24 + int((elapsed.Milliseconds()/15)%160)
+				if width > 104 {
+					width = 208 - width
+				}
+				if width < 12 {
+					width = 12
+				}
+				rounded(x, 358, x+width, 370, 12, rgb(156, 239, 206))
+			}
 		}
-		if stage == 8 {
-			textAt("Ready", 173, 263, 305, 305, 29, 700, white)
-		} else {
-			textAt(fmt.Sprintf("%d / 7", stage), 181, 257, 307, 305, 33, 700, white)
-		}
-		textAt("STARTUP", 193, 305, 318, 330, 14, 600, muted)
-		if stage == 8 {
-			textAt("STARTING RELAY MUSIC", 382, 198, 865, 228, 17, 700, mint)
-		} else {
-			textAt(fmt.Sprintf("STEP %02d OF 07", stage), 382, 198, 865, 228, 17, 700, mint)
-		}
-		textAt(text, 380, 240, 875, 304, 28, 700, white)
-		textAt("Preparing your library and playback tools", 382, 318, 875, 352, 17, 400, muted)
-		textAt(fmt.Sprintf("Elapsed  %02d:%02d", int(elapsed.Minutes()), int(elapsed.Seconds())%60), 48, 474, 340, 508, 17, 500, muted)
-		textAt("First launch may install missing tools", 565, 474, 920, 508, 15, 400, muted)
+		textAt("Preparing your library and playback tools", 80, 390, 880, 420, 19, 400, rgb(143, 167, 176))
+		textAt(fmt.Sprintf("Elapsed  %02d:%02d", int(elapsed.Minutes()), int(elapsed.Seconds())%60), 48, 468, 326, 502, 20, 600, rgb(189, 207, 211))
+		textAt("First launch may install missing tools", 380, 468, 912, 502, 18, 400, rgb(143, 167, 176))
 		gc("BitBlt", dc, 0, 0, uintptr(r.R), uintptr(r.B), mem, 0, 0, 0x00CC0020)
 		gc("SelectObject", mem, old)
 		gc("DeleteObject", bmp)
@@ -211,7 +200,7 @@ func openSplash() {
 		if dpi < 96 {
 			dpi = 96
 		}
-		w, h := int32(760*dpi/96), int32(428*dpi/96)
+		w, h := int32(960*dpi/96), int32(540*dpi/96)
 		maxW, maxH := work.R-work.L-48, work.B-work.T-48
 		if maxW > 0 && w > maxW {
 			h = int32(int64(h) * int64(maxW) / int64(w))
@@ -223,7 +212,7 @@ func openSplash() {
 		}
 		x, y := work.L+(work.R-work.L-w)/2, work.T+(work.B-work.T-h)/2
 		// WS_POPUP only: no caption, system border, resize handles or titlebar buttons.
-		hwnd := uc("CreateWindowExW", 0xC0000, ptr(cls), ptr(wide("Relay Music")), 0x80000000, uintptr(x), uintptr(y), uintptr(w), uintptr(h), 0, 0, instance(), 0)
+		hwnd := uc("CreateWindowExW", 0x40000, ptr(cls), ptr(wide("Relay Music")), 0x80000000, uintptr(x), uintptr(y), uintptr(w), uintptr(h), 0, 0, instance(), 0)
 		if hwnd != 0 {
 			radius := uintptr(int64(w) * 28 / 960)
 			region := gc("CreateRoundRectRgn", 0, 0, uintptr(w+1), uintptr(h+1), radius, radius)
@@ -238,7 +227,6 @@ func openSplash() {
 			close(ready)
 			return
 		}
-		uc("SetLayeredWindowAttributes", hwnd, 0, 255, 2)
 		uc("ShowWindow", hwnd, 5)
 		uc("UpdateWindow", hwnd)
 		uc("SetTimer", hwnd, 1, 80, 0)
@@ -272,46 +260,4 @@ func closeSplash() {
 	if h != 0 {
 		uc("PostMessageW", h, 0x8001, 0, 0)
 	}
-}
-
-// Finish only after the real window reports ready. Expand toward its bounds and fade.
-func finishSplash(marker string) {
-	splashMu.Lock()
-	h := splashHWND
-	splashMu.Unlock()
-	if h == 0 {
-		return
-	}
-	startupStage(8, "Starting Relay Music")
-	var origin rect
-	uc("GetWindowRect", h, uintptr(unsafe.Pointer(&origin)))
-	x, y, w, ht := origin.L, origin.T, origin.R-origin.L, origin.B-origin.T
-	tx, ty, tw, th := x, y, w, ht
-	if raw, err := os.ReadFile(marker); err == nil {
-		var a, b, c, d int32
-		if n, _ := fmt.Sscanf(string(raw), "%d %d %d %d", &a, &b, &c, &d); n == 4 && c > 0 && d > 0 {
-			tx, ty, tw, th = a, b, c, d
-		}
-	}
-	// Keep the splash above the main window briefly; then let the actual app show through.
-	uc("SetWindowPos", h, ^uintptr(0), 0, 0, 0, 0, 0x13)
-	uc("InvalidateRect", h, 0, 0)
-	time.Sleep(150 * time.Millisecond)
-	uc("SetWindowRgn", h, 0, 1)
-	for i := 0; i <= 22; i++ {
-		t := float64(i) / 22
-		e := 1 - math.Pow(1-t, 3)
-		lerp := func(a, b int32) uintptr { return uintptr(int32(float64(a) + float64(b-a)*e)) }
-		alpha := 255
-		if t > .35 {
-			alpha = int(255 * (1 - (t-.35)/.65))
-		}
-		if alpha < 0 {
-			alpha = 0
-		}
-		uc("SetWindowPos", h, ^uintptr(0), lerp(x, tx), lerp(y, ty), lerp(w, tw), lerp(ht, th), 0x10)
-		uc("SetLayeredWindowAttributes", h, 0, uintptr(alpha), 2)
-		time.Sleep(15 * time.Millisecond)
-	}
-	closeSplash()
 }
