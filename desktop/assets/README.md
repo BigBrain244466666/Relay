@@ -1,4 +1,4 @@
-> Relay 5.10.11: Cobalt has been retired. The historical notes below describe older versions, not current setup instructions.
+> Relay 5.10.12: Cobalt has been retired. The historical notes below describe older versions, not current setup instructions.
 
 # Relay Desktop 5.1
 
