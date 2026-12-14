@@ -6,6 +6,7 @@ final class Standalone {
  static void warm(Context c){}
  static boolean transferBusy(){return false;}
  static void invalidate(String id){}
+ static JSONArray channelLatest(Context c,String id)throws Exception{throw new IOException("Use paired PC for channel uploads");}
  static JSONArray search(Context c,String q)throws Exception{return search(c,q,60);}
  static JSONArray search(Context c,String q,int limit)throws Exception{throw new IOException("Standalone search is available in Full");}
  static JSONObject resolve(Context c,String id)throws Exception{throw new IOException("Standalone playback is available in Full");}

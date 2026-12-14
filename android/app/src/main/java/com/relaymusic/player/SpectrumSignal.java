@@ -17,6 +17,11 @@ final class SpectrumSignal {
         return hasSignal(out)?out:null;
     }
     static float magnitude(byte[] fft,int bin){return (float)Math.hypot(fft[2*bin],fft[2*bin+1])/127f;}
+    // Decode the PCM analyzer's logarithmic magnitude, then emulate Web Audio's
+    // default -100..-30 dB display scale (Hann amplitude -> Blackman FFT magnitude).
+    static float displayMagnitude(byte[] fft,int bin){if(bin<1||bin>=fft.length/2)return 0;float packed=magnitude(fft,bin);if(packed<=0)return 0;double amplitude=Math.expm1(Math.min(1,packed)*Math.log(41))/40;double db=20*Math.log10(Math.max(1e-8,amplitude*.21));return (float)Math.max(0,Math.min(1,(db+100)/70));}
+    static float displayBand(byte[] fft,int hz,float low,float high){int lo=Math.max(1,(int)Math.ceil(low*fft.length/hz)),hi=Math.min(fft.length/2-1,Math.max(lo,(int)Math.floor(high*fft.length/hz)));float sum=0;for(int i=lo;i<=hi;i++)sum+=displayMagnitude(fft,i);return sum/Math.max(1,hi-lo+1);}
+    static float displayBin(byte[] fft,int hz,float bin){double index=bin*fft.length/2048.0;int k=(int)index;float f=(float)(index-k);return displayMagnitude(fft,k)*(1-f)+displayMagnitude(fft,k+1)*f;}
     static float band(byte[] fft,int sampleRate,float low,float high){
         if(fft==null||fft.length<8||sampleRate<=0)return 0;
         int first=Math.max(1,Math.round(low*fft.length/sampleRate));

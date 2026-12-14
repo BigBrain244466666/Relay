@@ -146,7 +146,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.10.17','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.10.18','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -395,8 +395,18 @@ def normalize_entries(entries):
         dur=e.get('duration')
         if not isinstance(dur,(int,float)) or not 0<=dur<1e9: dur=0
         seen.add(vid)
-        result.append({'id':vid,'title':html.unescape(e.get('title') or 'Untitled'),'artist':html.unescape(e.get('channel') or e.get('uploader') or 'YouTube'),'duration':dur,'art':f'https://i.ytimg.com/vi/{vid}/mqdefault.jpg'})
+        result.append({'id':vid,'title':html.unescape(e.get('title') or 'Untitled'),'artist':html.unescape(e.get('channel') or e.get('uploader') or 'YouTube'),'channelId':e.get('channel_id') or '', 'duration':dur,'art':f'https://i.ytimg.com/vi/{vid}/mqdefault.jpg'})
     return result
+
+def channel_latest(video):
+    if not VIDEO_ID.fullmatch(video): raise ValueError('Invalid video ID')
+    anchor=json.loads(run(['--skip-download','--no-playlist','--dump-single-json','--','https://www.youtube.com/watch?v='+video],45))
+    channel=anchor.get('channel_id') or ''
+    if not re.fullmatch(r'UC[A-Za-z0-9_-]{22}',channel): raise ValueError('Public channel identity unavailable')
+    raw=run(['--flat-playlist','--playlist-end','24','--skip-download','--dump-single-json','--','https://www.youtube.com/channel/'+channel+'/videos'],45)
+    data=json.loads(raw)
+    return normalize_entries(data.get('entries') or [])
+
 
 def search_videos(q, limit=20):
     limit=max(1,min(300,int(limit)))
@@ -577,7 +587,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.10.17','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.10.18','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream-status':
             query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
@@ -725,6 +735,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(200,{'results':playlist_search(q)})
                 return self.send_json(200,playlist_tracks(params.get('id',[''])[0]))
             except (ValueError,RuntimeError,TypeError) as e: return self.send_json(502,{'error':str(e)})
+            finally: SEARCH.release()
+        if u.path == '/api/channel-latest':
+            if not self.same_origin(): return self.send_json(403,{'error':'Cross-origin request denied'})
+            if not SEARCH.acquire(False): return self.send_json(429,{'error':'Search busy. Try again shortly.'})
+            try: return self.send_json(200,{'results':channel_latest(parse_qs(u.query).get('video',[''])[0])})
+            except (ValueError,RuntimeError,TypeError,OSError) as e: return self.send_json(502,{'error':str(e)[:300]})
             finally: SEARCH.release()
         if u.path == '/api/search':
             if not self.same_origin(): return self.send_json(403,{'error':'Cross-origin request denied'})
@@ -1001,7 +1017,7 @@ if __name__=='__main__':
     if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
     if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
     if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.10.17: http://{args.host}:{args.port}',flush=True)
+    print(f'Relay Music 5.10.18: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
     DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
     migration=ROOT.parent/'tls-pairing-v1'

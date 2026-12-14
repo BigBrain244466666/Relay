@@ -3,7 +3,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 /** Small, bounded PCM analyzer. No microphone or second decoder. */
 final class PcmAnalysis {
-    static final int N=1024;
+    static final int N=2048;
     static final class Frame {
         final byte[] fft; final int hz; final double rms; final long time;
         Frame(byte[] fft,int hz,double rms){this.fft=fft;this.hz=hz;this.rms=rms;this.time=System.nanoTime();}

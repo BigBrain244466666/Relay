@@ -1,0 +1,4 @@
+package com.relaymusic.player;
+public class DisplaySpectrumTest {
+ public static void main(String[] args){for(int hz:new int[]{44100,48000}){double[] tone=new double[PcmAnalysis.N];for(int i=0;i<tone.length;i++)tone[i]=.35*Math.sin(2*Math.PI*94*i/hz);byte[] fft=PcmAnalysis.analyze(tone,hz).fft;if(SpectrumSignal.displayBand(fft,hz,35,170)<.5)throw new AssertionError("bass absent");for(int i=0;i<tone.length;i++)tone[i]=.01*Math.sin(2*Math.PI*4000*i/hz);fft=PcmAnalysis.analyze(tone,hz).fft;if(SpectrumSignal.displayBin(fft,hz,Math.round(4000*2048f/hz))<.3)throw new AssertionError("quiet treble absent");if(SpectrumSignal.displayBand(fft,hz,35,170)>.1)throw new AssertionError("false bass");if(SpectrumSignal.displayBand(new byte[PcmAnalysis.N],hz,35,170)!=0)throw new AssertionError("silence");}System.out.println("Desktop-style PCM display response: 8 assertions passed");}
+}
