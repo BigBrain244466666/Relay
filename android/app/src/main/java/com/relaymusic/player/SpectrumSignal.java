@@ -34,10 +34,11 @@ final class SpectrumSignal {
     static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity,float phase,float hit){
         if(!live||levels.length<3)return .265f;
         double u=Math.acos(Math.max(-1,Math.min(1,-Math.sin(angle))))/Math.PI,b=Math.max(0,Math.min(1,bass)),h=Math.max(0,Math.min(1,hit));
-        double broad=.18+.82*Math.pow((1+Math.cos(u*3*Math.PI+.65))/2,2),flow=.5+.5*Math.cos(u*6*Math.PI-phase*3),fine=.35+.65*Math.pow((1+Math.cos(u*24*Math.PI-phase*1.4))/2,2);
-        double detail=haloSample(levels,u)*(.055+.09*fine)+haloSample(levels,1-u)*.035;
-        double energy=Math.max(0,Math.min(2,intensity))*(detail+.17*Math.pow(b,1.5)*broad+.032*b*flow+.12*h*(.35+.65*flow));
-        return (float)(.265+.168*(1-Math.exp(-energy/.19))+.008*h*flow);
+        double broad=Math.pow((1+Math.cos(u*3*Math.PI+.65))/2,3.2),flow=Math.pow((1+Math.cos(u*5*Math.PI-phase*4.5))/2,2.2),fine=(1+Math.cos(u*32*Math.PI-phase*2.2))/2;
+        double detail=haloSample(levels,u)*(.018+.085*Math.pow(fine,2.4))+haloSample(levels,1-u)*.012;
+        double body=Math.pow(b,2.4)*(.21*broad+.065*flow),impact=Math.pow(h,.85)*(.052+.23*flow);
+        double energy=Math.max(0,Math.min(2,intensity))*(detail+body+impact);
+        return (float)(.265+.173*Math.tanh(energy/.245));
     }
     private static double haloSample(float[] levels,double u){double f=2+Math.pow(Math.max(0,Math.min(1,u)),2.15)*Math.min(430,levels.length-3);int k=(int)f;return Math.pow(Math.max(0,levels[k]*(1-(f-k))+levels[k+1]*(f-k)),.85);}
     static float band(byte[] fft,int sampleRate,float low,float high){

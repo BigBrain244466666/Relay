@@ -1,4 +1,8 @@
-# Relay Music 5.13.0 — Studio Preview
+# Relay Music 5.13.1 — Wave Dynamics
+
+- Stronger individual beat accents, larger peak-to-trough contrast and traveling wave detail; no continuous whole-stage drift.
+- Lyrics visibility toggle in desktop Now Playing and Settings, and Android Full Now Playing → More / Appearance. Lyrics remain cached.
+- Desktop settings grouped into seven sections; existing options preserved.
 
 ## 5.13.0: Studio preview, visualizer dynamics and crossfades
 - Settings → Relay Studio: desktop/web preview of up to eight saved/imported audio tracks, waveform preview, offset, trim, gain, stereo pan, rate (changes pitch), bass/treble EQ, fade edges, mute/solo, local JSON projects and stereo WAV export. Tracks and exports are limited to 10 minutes and a decoded-memory budget; project restore currently resolves saved-library IDs, not externally imported files. Originals are unchanged.
@@ -231,3 +235,6 @@ Third-party components retain their respective licenses and notices. See [Third-
 ---
 
 <p align="center"><strong>Relay Music</strong> · <a href="https://github.com/BigBrain244466666/Relay/releases">Releases</a> · <a href="https://github.com/BigBrain244466666/Relay/issues">Feedback</a></p>
+
+### 5.13.1 appearance refresh
+Settings → Appearance → Color theme: Dark (default), Light, or System. The choice is saved locally. Android recreates the activity to apply native colors; active transfers defer the change until reopening. Playback and library data are not changed.

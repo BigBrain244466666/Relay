@@ -21,4 +21,8 @@
     <item name="android:windowMinWidthMajor">65%</item>
     <item name="android:windowMinWidthMinor">88%</item>
   </style>
+  <style name="RelayLightTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:colorAccent">#21634f</item><item name="android:colorBackground">#f4f6fa</item><item name="android:windowBackground">#f4f6fa</item><item name="android:colorButtonNormal">#e8edf4</item><item name="android:textColorPrimary">#182433</item><item name="android:textColorSecondary">#526173</item><item name="android:statusBarColor">#f4f6fa</item><item name="android:navigationBarColor">#f4f6fa</item><item name="android:windowLightStatusBar">true</item><item name="android:windowLightNavigationBar">true</item>
+  </style>
+  <style name="RelayLightDialogTheme" parent="@android:style/Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#21634f</item><item name="android:colorBackground">#f9fbfe</item><item name="android:textColorPrimary">#182433</item><item name="android:textColorSecondary">#526173</item><item name="android:windowMinWidthMajor">65%</item><item name="android:windowMinWidthMinor">88%</item></style>
 </resources>

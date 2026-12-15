@@ -373,3 +373,41 @@ body.relay-library-out:not(.now-playing)>main,body.relay-library-out:not(.now-pl
 body.relay-custom-chrome > header{border-top:0;box-shadow:none}
 
 #studioDialog{width:min(940px,94vw);max-height:88vh;overflow:auto}.studio-track{padding:16px;border:1px solid var(--border,#38404a);border-radius:16px;margin:12px 0;background:rgba(100,120,140,.06)}.studio-track h3{font-size:16px;margin:0 0 8px}.studio-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:9px;margin:10px 0}.studio-fields label{display:flex;flex-direction:column;font-size:12px;gap:5px}.studio-fields input{width:100%;min-width:0;padding:6px}.studio-track button{margin-right:8px}#studioDialog .chips{flex-wrap:wrap;gap:8px}#studioSaved{max-width:50%}
+
+/* 5.13.1: grouped settings with a fixed heading and flexible controls. */
+#settings{width:min(760px,calc(100vw - 32px));max-height:86dvh;padding:0;overflow:hidden}#settings[open]{display:flex;flex-direction:column}#settings .settings-heading{flex:none;margin:0;padding:20px 24px 14px;border-bottom:1px solid var(--line)}#settings .settings-heading h2{margin:0;font-size:24px}#settings .settings-body{overflow:auto;min-height:0;padding:0 24px 24px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}#settings .settings-section{margin:20px 0 0}#settings .settings-section>h3{font-size:12px;letter-spacing:.09em;text-transform:uppercase;margin:0 0 8px 4px;color:var(--muted)}#settings .settings-card{background:rgba(127,140,160,.055);border:1px solid var(--line);border-radius:16px;padding:2px 14px}#settings .setting{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;margin:0;padding:14px 0;border-bottom:1px solid var(--line)}#settings .setting:last-child{border:0}#settings .setting>span{flex:1;min-width:0}#settings .setting small{display:block;line-height:1.4;margin-top:4px}#settings .setting input[type=checkbox]{flex:none}#settings .setting select,#settings .setting .glass-select{max-width:49%;flex:none}#settings .settings-range{display:flex;align-items:center;gap:10px;flex:0 1 48%;min-width:100px}#settings .settings-range input{width:100%;min-width:0;flex:1}#settings .settings-range output{white-space:nowrap;min-width:32px;text-align:right}#settings .setting:has(#libraryDiagnostics){flex-wrap:wrap}#settings #libraryDiagnostics{order:3;flex-basis:100%;margin:0}#settings .settings-card>.chips{padding:12px 0;display:flex;gap:10px;flex-wrap:wrap}#settings .settings-card>#diskLibraryStatus{padding:12px 0}#settings .settings-card>#persistentLibrary{margin-bottom:12px}#settings .advanced-settings{margin:0;border:0;padding:12px 0}#settings .setting .glass-range{flex:1;min-width:0;width:100%}@media(max-width:520px){#settings .settings-body{padding:0 12px 16px}#settings .settings-heading{padding:15px}#settings .setting{flex-wrap:wrap}#settings .setting>span{min-width:55%}#settings .settings-range{flex:1 1 100%}}
+
+/* 5.13.1 appearance hotfix: keep dark default, provide a separate light palette. */
+:root.relay-light{color-scheme:light;--bg:#f4f6fa;--panel:#ffffff;--line:#c9d2df;--border:#c9d2df;--text:#182433;--muted:#526173;--glass:rgba(255,255,255,.88);--glass-edge:rgba(50,72,100,.20);--glass-highlight:rgba(255,255,255,.85)}
+.relay-light body{background:radial-gradient(ellipse at 15% 0,rgba(var(--song-rgb),.13),transparent 60%),var(--bg)!important}
+.relay-light body > header,.relay-light body > nav,.relay-light body > .player{background:linear-gradient(145deg,#ffffffeb,#eaf0f6e8);border-color:var(--glass-edge);box-shadow:0 8px 24px #23354a12;backdrop-filter:none}
+.relay-light.relay-solid body > header,.relay-light.relay-solid body > nav,.relay-light.relay-solid body > .player{background:var(--panel)}
+.relay-light #relayChrome{background:linear-gradient(110deg,#f9fbfe,#e9eff6)}
+.relay-light body.relay-custom-chrome > header{border-top:0;box-shadow:none}
+.relay-light button:hover:not(:disabled),.relay-light body > header button:hover:not(:disabled),.relay-light body > nav button:hover:not(:disabled),.relay-light #relayChrome button:hover{background-color:#24374c0e;filter:none}
+.relay-light #relayChrome button:last-child:hover{background:#bb3447;color:white}
+.relay-light dialog{background:#f9fbfe;color:var(--text);border-color:var(--glass-edge);box-shadow:0 22px 70px #25364c30}
+.relay-light dialog::backdrop{background:#26394b55;backdrop-filter:none}
+.relay-light dialog .setting{border-color:var(--line)}
+.relay-light form,.relay-light input:not([type=range]):not([type=checkbox]),.relay-light textarea,.relay-light select,.relay-light .themed-select,.relay-light .glass-select,.relay-light .hero form .glass-select,.relay-light .player .speed-control select{background:#e9eef5;color:var(--text);border-color:var(--line);color-scheme:light}
+.relay-light form input{background:transparent!important}
+.relay-light select option,.relay-light .themed-select option,.relay-light .glass-picker,.relay-light .glass-picker-menu{background:#f9fbfe;color:var(--text)}
+.relay-light .hero,.relay-light .storage,.relay-light .recommend-card,.relay-light .recommend-video-wrap,.relay-light .track,.relay-light .studio-track{background:#ffffffb8;color:var(--text)}
+.relay-light .track:hover,.relay-light .track.active,.relay-light .selectable-track:has(.song-select:checked){background:rgba(var(--song-rgb),.13);border-color:var(--line)}
+.relay-light .subtle,.relay-light .chips button,.relay-light .chips select,.relay-light .import,.relay-light .visual-primary-actions button,.relay-light .visual-more-options button,.relay-light .visual-more-options label,.relay-light .studio-controls label,.relay-light .studio-controls button,.relay-light .visual-controls button{background:#e6ebf2;color:var(--text);border-color:var(--line)}
+.relay-light .primary,.relay-light form button,.relay-light .transport .play,.relay-light .release-actions .primary{background:var(--accent);color:white}
+.relay-light .tab.selected{background:rgba(var(--song-rgb),.17);color:var(--accent)}
+.relay-light .meter,.relay-light progress{background:#d6dfeb;color:var(--accent)}
+.relay-light input[type=range]:not(.speed-control input){background:linear-gradient(to right,var(--accent) 0 var(--range-fill,0%),#cbd5e1 var(--range-fill,0%) 100%)}
+.relay-light #toast{background:#e4edf2;color:var(--text);border-color:var(--line)}
+.relay-light .visual-page,.relay-light .visual-dialog{background:#f4f6fa;color:var(--text)}
+.relay-light .visual-backdrop,.relay-light .now-playing .visual-backdrop{filter:blur(52px) brightness(1.35) saturate(.9);opacity:.14!important}
+.relay-light .now-playing .visual-content{background:radial-gradient(ellipse at 50% 35%,rgba(var(--art-rgb),calc(.12 + var(--pulse,0)*.18)),transparent 72%)}
+.relay-light .visual-top,.relay-light .visual-content p,.relay-light #visualStatus,.relay-light #inlineLyric,.relay-light #inlineLyricNext,.relay-light #inlineLyricPrev{color:var(--text);text-shadow:none}
+.relay-light .now-playing .visual-top button{background:#e8edf4;color:var(--text)}
+.relay-light #visualPlay{background:var(--accent);color:white}
+.relay-light .inline-lyrics{background:#ffffffa0}
+.relay-light .danger{color:#92243b;background:#fce5e8}
+.relay-light #settings .settings-card{background:#eef2f7}
+.relay-light .cover{background:linear-gradient(145deg,#dce7ed,#e5eaf5);color:var(--accent)}
+.relay-light .replay-story-card{color:#f1f6fa}

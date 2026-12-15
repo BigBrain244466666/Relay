@@ -14,3 +14,5 @@ assert.equal(run('haloStrokeScale(0)'),1.8);assert.ok(run('haloStrokeScale(1)>ha
 assert.ok(run('Math.max(...angles.map(a=>haloRadius(new Uint8Array(512),a,true,1,1.35)))-Math.min(...angles.map(a=>haloRadius(new Uint8Array(512),a,true,1,1.35)))>.06'));assert.ok(run('Math.max(...angles.map(a=>haloRadius(bins,a,true,1,1.35)))-Math.max(...angles.map(a=>haloRadius(bins,a,true,.1,1.35)))>.035'));console.log('Bass drop radial tension and contrast passed');
 assert.ok(run('angles.every(a=>Math.abs(haloRadius(bins,a,true,.8,1.35,2,.5)-haloRadius(bins,Math.PI-a,true,.8,1.35,2,.5))<1e-9)'));
 assert.ok(run('angles.some(a=>Math.abs(haloRadius(bins,a,true,.9,1.35,0,0)-haloRadius(bins,a,true,.9,1.35,1,.7))>.02)'));console.log('Left/right symmetry and independent traveling beat accents passed');
+
+assert.ok(run("var quiet=angles.map(a=>haloRadius(bins,a,true,.1,1.35,0,0));var impact=angles.map(a=>haloRadius(bins,a,true,.75,1.35,0,1));Math.max(...impact)-Math.max(...quiet)>.07 && Math.max(...impact)-Math.min(...impact)>.09"));console.log("Dramatic peak/valley contrast on individual beat");
