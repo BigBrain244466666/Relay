@@ -17,5 +17,10 @@ assert.ok(run('angles.some(a=>Math.abs(haloRadius(bins,a,true,.9,1.35,0,0)-haloR
 
 assert.ok(run("var quiet=angles.map(a=>haloRadius(bins,a,true,.1,1.35,0,0));var impact=angles.map(a=>haloRadius(bins,a,true,.75,1.35,0,1));Math.max(...impact)-Math.max(...quiet)>.07 && Math.max(...impact)-Math.min(...impact)>.09"));console.log("Dramatic peak/valley contrast on individual beat");
 
-for(const b of [0,.5,1]){assert.ok(run(`Math.abs(haloCoreWidth(${b})-.0143*haloStrokeScale(${b}))<1e-9`));assert.ok(run(`Math.abs(haloGlowWidth(${b},0)-3*Math.min(.118,.055*haloStrokeScale(${b})))<1e-9`));assert.ok(run(`haloGlowOpacity(${b},0,12)<.003`));assert.ok(run(`Array.from({length:12},(_,i)=>haloGlowOpacity(${b},i,12)).every((v,i,a)=>i===0||v>a[i-1])`));assert.ok(run(`haloGlowWidth(${b},1)===haloCoreWidth(${b}) || Math.abs(haloGlowWidth(${b},1)-haloCoreWidth(${b}))<1e-9`));}
-console.log('Dissolved glow profile: 30% thicker core, triple aura, low-opacity fringe and unchanged contour passed');
+for(const b of [0,.5,1]){assert.ok(run(`haloCoreWidth(${b})<.009*haloStrokeScale(${b})`));assert.ok(run(`haloGlowWidth(${b},0)>=.145`));assert.ok(run(`haloGlowOpacity(${b},0,16)<.0001`));assert.ok(run(`Array.from({length:16},(_,i)=>haloGlowOpacity(${b},i,16)).every((v,i,a)=>i===0||v>a[i-1])`));assert.ok(run(`Math.abs(haloGlowWidth(${b},1)-haloCoreWidth(${b}))<1e-9`));}
+assert.ok(run('var widths=angles.map(a=>haloWidthFactor(bins,a,true,.8,1,.6));Math.max(...widths)>2*Math.min(...widths)'));
+assert.ok(run('angles.every(a=>Math.abs(haloWidthFactor(bins,a,true,.8,1,.6)-haloWidthFactor(bins,Math.PI-a,true,.8,1,.6))<1e-8)'));
+assert.ok(run('haloCrest(.9,1,.3)===0 && haloCrest(.9,1,1)>.9'));
+assert.ok(run('var a=-Math.PI/2+Math.PI*.22;haloRadius(bins,a,true,.9,1.35,0,.8,1)-haloRadius(bins,a,true,.9,1.35,0,.8,0)>.025'));
+assert.ok(run('haloWidthFactor(bins,Math.PI/2,true,.8,0,1)>haloWidthFactor(bins,Math.PI/2,true,.8,0,0)')||run('angles.some(a=>haloWidthFactor(bins,a,true,.8,0,1)>haloWidthFactor(bins,a,true,.8,0,0))'));
+console.log('Organic width, mirrored taper, feather and heavy upward crest passed');
