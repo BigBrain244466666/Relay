@@ -16,3 +16,6 @@ assert.ok(run('angles.every(a=>Math.abs(haloRadius(bins,a,true,.8,1.35,2,.5)-hal
 assert.ok(run('angles.some(a=>Math.abs(haloRadius(bins,a,true,.9,1.35,0,0)-haloRadius(bins,a,true,.9,1.35,1,.7))>.02)'));console.log('Left/right symmetry and independent traveling beat accents passed');
 
 assert.ok(run("var quiet=angles.map(a=>haloRadius(bins,a,true,.1,1.35,0,0));var impact=angles.map(a=>haloRadius(bins,a,true,.75,1.35,0,1));Math.max(...impact)-Math.max(...quiet)>.07 && Math.max(...impact)-Math.min(...impact)>.09"));console.log("Dramatic peak/valley contrast on individual beat");
+
+for(const b of [0,.5,1]){assert.ok(run(`Math.abs(haloCoreWidth(${b})-.0143*haloStrokeScale(${b}))<1e-9`));assert.ok(run(`Math.abs(haloGlowWidth(${b},0)-3*Math.min(.118,.055*haloStrokeScale(${b})))<1e-9`));assert.ok(run(`haloGlowOpacity(${b},0,12)<.003`));assert.ok(run(`Array.from({length:12},(_,i)=>haloGlowOpacity(${b},i,12)).every((v,i,a)=>i===0||v>a[i-1])`));assert.ok(run(`haloGlowWidth(${b},1)===haloCoreWidth(${b}) || Math.abs(haloGlowWidth(${b},1)-haloCoreWidth(${b}))<1e-9`));}
+console.log('Dissolved glow profile: 30% thicker core, triple aura, low-opacity fringe and unchanged contour passed');

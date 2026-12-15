@@ -1,3 +1,17 @@
+# Relay Music 5.13.3 — Wide Halo Experiment
+
+- Triple the nominal glow spread compared with 5.13.2; increase the solid core by 30%.
+- Preserve the feathered opacity profile, existing beat timing, contour geometry and motion gate. At large peaks the wide faint glow can reach the viewport edge.
+- Keep adaptive rendering passes, themes, lyrics and Android manifest merge fix.
+- Real-device rendering and Android APK compilation remain to be verified.
+
+# Relay Music 5.13.2 — Dissolved Halo
+
+- A 31% narrower defined core and a wider, softly feathered aura (up to 41% wider depending on bass intensity). Opacity builds gradually inward; no bright outer border.
+- Desktop and Android share the same glow profile. Android reduces drawing layers at lower quality settings.
+- Existing contour geometry, timing, beat accents, motion gate, lyrics, theme modes, and the Android Full manifest merge fix are retained.
+- Real-device rendering, Android APK compilation and signing require verification.
+
 ## 5.13.1 visualizer performance
 
 In Android Full, open Settings → Appearance → Visualizer quality to select Auto, High (60 fps), Balanced (45 fps), or Performance (30 fps). These are targets; actual frame rate depends on device and display. Audio / visual sync offers a -200 to +500 ms visual offset (positive delays the visual), intended for residual Bluetooth or wired output latency. Start at zero. The timestamped analyzer rests when Now Playing is closed. No microphone is used.

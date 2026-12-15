@@ -1,3 +1,17 @@
+# Relay Music 5.13.3 — Wide Halo Experiment
+
+- Triple the nominal glow spread compared with 5.13.2; increase the solid core by 30%.
+- Preserve the feathered opacity profile, existing beat timing, contour geometry and motion gate. At large peaks the wide faint glow can reach the viewport edge.
+- Keep adaptive rendering passes, themes, lyrics and Android manifest merge fix.
+- Real-device rendering and Android APK compilation remain to be verified.
+
+# Relay Music 5.13.2 — Dissolved Halo
+
+- A 31% narrower defined core and a wider, softly feathered aura (up to 41% wider depending on bass intensity). Opacity builds gradually inward; no bright outer border.
+- Desktop and Android share the same glow profile. Android reduces drawing layers at lower quality settings.
+- Existing contour geometry, timing, beat accents, motion gate, lyrics, theme modes, and the Android Full manifest merge fix are retained.
+- Real-device rendering, Android APK compilation and signing require verification.
+
 # Relay Music 5.13.1 — Wave Dynamics
 
 - Stronger individual beat accents, larger peak-to-trough contrast and traveling wave detail; no continuous whole-stage drift.

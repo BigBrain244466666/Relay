@@ -30,6 +30,10 @@ final class SpectrumSignal {
         for(int i=lo;i<=hi;i++)peak=Math.max(peak,AMPLITUDE[power(fft,i)]);return peak;
     }
     static float haloStrokeScale(float bass){return 1.8f+.55f*Math.max(0,Math.min(1,bass));}
+    // Narrow core with broad, low-opacity feather; same profile at every quality level.
+    static float haloCoreWidth(float bass){return .0143f*haloStrokeScale(bass);}
+    static float haloGlowWidth(float bass,float t){float outer=3f*Math.min(.118f,.055f*haloStrokeScale(bass));return outer+(haloCoreWidth(bass)-outer)*t;}
+    static float haloGlowOpacity(float bass,int i,int n){double peak=.40+.13*Math.max(0,Math.min(1,bass)),a=peak*Math.pow((double)i/n,2.8),b=peak*Math.pow((double)(i+1)/n,2.8);return (float)((b-a)/(1-a));}
     static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity){return haloRadius(levels,angle,live,bass,intensity,0,0);}
     static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity,float phase,float hit){
         if(!live||levels.length<3)return .265f;
