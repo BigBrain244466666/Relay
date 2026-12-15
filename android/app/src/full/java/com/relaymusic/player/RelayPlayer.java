@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.SeekParameters;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
+import androidx.media3.exoplayer.audio.ForwardingAudioSink;
 import androidx.media3.exoplayer.audio.TeeAudioProcessor;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import java.io.File;
@@ -34,14 +35,23 @@ import java.util.Collections;
     private boolean didPrepare=false,released=false,awaitSeek=false;
     private int effectId;private float wet;
     RelayPlayer(Context c){
-        context=c.getApplicationContext();
+        context=c.getApplicationContext();pcm.requested(false);
         TeeAudioProcessor tap=new TeeAudioProcessor(new TeeAudioProcessor.AudioBufferSink(){
             public void flush(int hz,int channels,int encoding){pcm.configure(hz,channels,encoding==C.ENCODING_PCM_16BIT);}
             public void handleBuffer(ByteBuffer buffer){pcm.accept(buffer);}
         });
         DefaultRenderersFactory renderers=new DefaultRenderersFactory(context){
             @Override protected AudioSink buildAudioSink(Context c,boolean floatOutput,boolean platformSpeed){
-                return new DefaultAudioSink.Builder(c).setEnableFloatOutput(false).setEnableAudioTrackPlaybackParams(false).setAudioProcessors(new AudioProcessor[]{tap,effects}).build();
+                AudioSink sink=new DefaultAudioSink.Builder(c).setEnableFloatOutput(false).setEnableAudioTrackPlaybackParams(false).setAudioProcessors(new AudioProcessor[]{tap,effects}).build();
+                return new ForwardingAudioSink(sink){
+                    private long streamOffsetUs;
+                    @Override public void setOutputStreamOffsetUs(long offset){streamOffsetUs=offset;super.setOutputStreamOffsetUs(offset);}
+                    @Override public void flush(){pcm.discontinuity();super.flush();}
+                    @Override public void handleDiscontinuity(){pcm.discontinuity();super.handleDiscontinuity();}
+                    @Override public boolean handleBuffer(ByteBuffer buffer,long presentationTimeUs,int encodedAccessUnitCount) throws AudioSink.InitializationException,AudioSink.WriteException {
+                        pcm.presentation(Math.max(0,presentationTimeUs-streamOffsetUs));return super.handleBuffer(buffer,presentationTimeUs,encodedAccessUnitCount);
+                    }
+                };
             }
         };
         renderers.setEnableDecoderFallback(true);
@@ -71,5 +81,8 @@ import java.util.Collections;
     void attachAuxEffect(int id){effectId=id;p.setAuxEffectInfo(new AuxEffectInfo(id,wet));}
     void setAuxEffectSendLevel(float level){wet=level;p.setAuxEffectInfo(new AuxEffectInfo(effectId,wet));}
     void setTrackEffects(float wet,float gain){effects.settings(wet,gain);}
-    PcmAnalysis.Frame frame(){return pcm.latest();}
+    void spectrumActive(boolean active){pcm.requested(active);}
+    PcmAnalysis.Frame frame(){return p.isPlaying()?pcm.at(Math.max(0,p.getCurrentPosition()-Math.round(visualDelayMs*p.getPlaybackParameters().speed))*1000L):null;}
+    private int visualDelayMs;
+    void spectrumDelay(int ms){visualDelayMs=Math.max(-200,Math.min(500,ms));}
 }

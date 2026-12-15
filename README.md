@@ -1,3 +1,13 @@
+# Relay Music 5.12.1 — Performance & Synchronization
+
+- Android Full selects timestamped PCM spectrum frames by Media3 playback position instead of showing audio queued ahead of playback. Optional audio/visual sync offset (-200 to +500 ms) in Settings > Appearance; positive values delay the visuals. Bluetooth endpoint latency is not measured directly.
+- Android FFT uses precomputed coefficients and reusable work buffers. Renderer caches gradients, spectrum magnitudes and drawing objects; uses display-aligned updates, adaptive 60/45/30 fps targets, and lower particle/stroke counts at reduced quality. Paused visuals do not redraw continuously. Analysis is disabled while Now Playing is not active.
+- Desktop uses Web Audio output timestamps where available, with latency-based fallback. Both renderers use coherent low-frequency deformation and faster attack while retaining shaking thresholds and the 5.12.0 layout.
+- Existing app IDs, signing, library, audio transport and recommendation features preserved. Windows wake-volume issue remains under investigation.
+- Real-device performance and synchronization, signed Android builds and driver-specific output latency remain unverified.
+
+---
+
 # Relay Music 5.12.0 — Mobile Refresh
 
 - Android Full: compact mini-player, separate Discover/Library/Downloads/Devices navigation, larger headings, native font-weight hierarchy, flat track rows, overflow menus and cleaner settings. Now Playing owns the full transport controls. Native system typefaces, not bundled Apple fonts; translucent gradients rather than expensive live blur. Lite retains its basic layout.

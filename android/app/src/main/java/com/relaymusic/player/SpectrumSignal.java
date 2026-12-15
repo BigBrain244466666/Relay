@@ -19,12 +19,15 @@ final class SpectrumSignal {
     static float magnitude(byte[] fft,int bin){return (float)Math.hypot(fft[2*bin],fft[2*bin+1])/127f;}
     // Decode the PCM analyzer's logarithmic magnitude, then emulate Web Audio's
     // default -100..-30 dB display scale (Hann amplitude -> Blackman FFT magnitude).
-    static float displayMagnitude(byte[] fft,int bin){if(bin<1||bin>=fft.length/2)return 0;float packed=magnitude(fft,bin);if(packed<=0)return 0;double amplitude=Math.expm1(Math.min(1,packed)*Math.log(41))/40;double db=20*Math.log10(Math.max(1e-8,amplitude*.21));return (float)Math.max(0,Math.min(1,(db+100)/70));}
+    private static final float[] DISPLAY=new float[32769],AMPLITUDE=new float[32769];
+    static {for(int i=1;i<DISPLAY.length;i++){double amplitude=Math.expm1(Math.min(1,Math.sqrt(i)/127)*Math.log(41))/40;AMPLITUDE[i]=(float)amplitude;double db=20*Math.log10(Math.max(1e-8,amplitude*.21));DISPLAY[i]=(float)Math.max(0,Math.min(1,(db+100)/70));}}
+    private static int power(byte[] fft,int bin){int r=fft[2*bin],i=fft[2*bin+1];return r*r+i*i;}
+    static float displayMagnitude(byte[] fft,int bin){return bin<1||bin>=fft.length/2?0:DISPLAY[power(fft,bin)];}
     static float displayBand(byte[] fft,int hz,float low,float high){int lo=Math.max(1,(int)Math.ceil(low*fft.length/hz)),hi=Math.min(fft.length/2-1,Math.max(lo,(int)Math.floor(high*fft.length/hz)));float sum=0;for(int i=lo;i<=hi;i++)sum+=displayMagnitude(fft,i);return sum/Math.max(1,hi-lo+1);}
     static float displayBin(byte[] fft,int hz,float bin){double index=bin*fft.length/2048.0;int k=(int)index;float f=(float)(index-k);return displayMagnitude(fft,k)*(1-f)+displayMagnitude(fft,k+1)*f;}
     static float motionPeak(byte[] fft,int hz,float low,float high){
         if(fft==null||hz<=0)return 0;int lo=Math.max(1,(int)Math.ceil(low*fft.length/hz)),hi=Math.min(fft.length/2-1,(int)Math.floor(high*fft.length/hz));float peak=0;
-        for(int i=lo;i<=hi;i++)peak=Math.max(peak,(float)(Math.expm1(Math.min(1,magnitude(fft,i))*Math.log(41))/40));return peak;
+        for(int i=lo;i<=hi;i++)peak=Math.max(peak,AMPLITUDE[power(fft,i)]);return peak;
     }
     static float haloStrokeScale(float bass){return 1.45f+.45f*Math.max(0,Math.min(1,bass));}
     static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity){
@@ -33,7 +36,7 @@ final class SpectrumSignal {
         double shape=.47+.30*Math.pow((1+Math.cos(3*a+.8))/2,2)+.23*Math.pow((1+Math.sin(5*a-.7))/2,2);
         double detail=(.78*haloSample(levels,u)+.22*haloSample(levels,Math.abs(Math.sin(warped*3+.7))))*shape*(.72+.28*Math.sin(11*a+.3));
         double b=Math.max(0,Math.min(1,bass)),tension=Math.pow(b,1.8),lobe=.13+.87*Math.pow((1+Math.cos(3*a+.7))/2,2)*(.62+.38*Math.pow(Math.cos(2*a-.8),2));
-        double energy=Math.max(0,Math.min(2,intensity))*(detail*(1+.22*tension)+.12*tension*lobe);
+        double energy=Math.max(0,Math.min(2,intensity))*(detail*(1-.20*tension)+.155*tension*lobe);
         return (float)(.265+.19*(1-Math.exp(-energy/.19)));
     }
     private static float haloSample(float[] levels,double u){double f=2+Math.pow(Math.max(0,Math.min(1,u)),2.2)*Math.min(430,levels.length-3);int k=(int)f;double v=levels[k]*(1-(f-k))+levels[Math.min(k+1,levels.length-1)]*(f-k);return (float)(Math.pow(v,.85)*(f<8?.12:f<85?.20:.24));}

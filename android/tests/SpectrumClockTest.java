@@ -1,0 +1,8 @@
+package com.relaymusic.player;
+import java.nio.*;
+public class SpectrumClockTest {
+ static void check(boolean b,String s){if(!b)throw new AssertionError(s);}
+ static ByteBuffer tone(double f){ByteBuffer b=ByteBuffer.allocate(PcmAnalysis.N*2).order(ByteOrder.LITTLE_ENDIAN);for(int i=0;i<PcmAnalysis.N;i++)b.putShort((short)(18000*Math.sin(2*Math.PI*f*i/48000)));b.flip();return b;}
+ public static void main(String[] args){PcmAnalysis p=new PcmAnalysis();p.configure(48000,1,true);p.presentation(1_000_000);p.accept(tone(94));p.accept(tone(4000));check(p.at(1_000_000)==null,"do not show future spectrum");PcmAnalysis.Frame early=p.at(1_025_000),late=p.at(1_070_000);check(early!=null&&late!=null&&early!=late,"choose playback-time frames");check(SpectrumSignal.motionPeak(early.fft,48000,35,170)>.4,"first bass");check(SpectrumSignal.motionPeak(late.fft,48000,2000,6000)>.4,"later treble");check(p.at(2_000_000)==null,"stale frame");p.discontinuity();check(p.at(1_070_000)==null,"seek flush");p.presentation(5_000_000);p.requested(false);p.accept(tone(94));check(p.latest()==null,"hidden analysis disabled");p.requested(true);p.accept(tone(94));check(p.at(5_025_000)==null&&p.at(5_070_000)!=null,"time advances while hidden");
+ VisualPacing v=new VisualPacing();for(int i=0;i<8;i++)v.sample(20_000_000,30_000_000);check(v.fps(0)==45,"reduce quality");for(int i=0;i<8;i++)v.sample(20_000_000,40_000_000);check(v.fps(0)==30,"reduce to 30");for(int i=0;i<240;i++)v.sample(1_000_000,33_333_333);check(v.fps(0)==45,"recover gradually");check(v.fps(1)==60&&v.fps(2)==45&&v.fps(3)==30,"manual modes");System.out.println("Timestamped spectrum and adaptive pacing passed");}
+}

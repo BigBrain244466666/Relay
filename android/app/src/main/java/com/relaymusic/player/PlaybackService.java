@@ -16,8 +16,9 @@ public class PlaybackService extends Service {
     static final String CHANNEL="relay-playback";
     private RelayPlayerBase player;private boolean seekMuting=false;private int seekEpoch=0;private static PlaybackService activeService;
     static volatile int captureSampleRate=44100;static volatile String captureStatus="Waiting for decoded audio";static volatile long captureGeneration=0;
-    static byte[] spectrumSample(){PlaybackService s=activeService;if(s==null||s.player==null||!playing||s.seekMuting)return null;PcmAnalysis.Frame f=s.player.frame();if(f==null){captureStatus="Waiting for decoded audio";return null;}captureSampleRate=f.hz;captureStatus="";return f.fft;}
-    static void retrySpectrum(){captureStatus="Waiting for decoded audio";}
+    static byte[] spectrumSample(){PlaybackService s=activeService;if(s==null||s.player==null||!playing||s.seekMuting)return null;s.player.spectrumActive(true);s.player.spectrumDelay(s.library.prefs.getInt("visualDelayMs",0));PcmAnalysis.Frame f=s.player.frame();if(f==null){captureStatus="Waiting for decoded audio";return null;}captureSampleRate=f.hz;captureStatus="";return f.fft;}
+    static void spectrumActive(boolean on){PlaybackService s=activeService;if(s!=null&&s.player!=null)s.player.spectrumActive(on);}
+    static void retrySpectrum(){captureStatus="Waiting for decoded audio";spectrumActive(true);}
     private final java.util.concurrent.ExecutorService levelWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private java.util.concurrent.Future<?> levelTask;private float trackGain=1f;private boolean levelPending=false;
     private float duckFactor=1f;private int duckEpoch=0;private float transportFade=1f;private int transportEpoch=0;private boolean pausePending=false;

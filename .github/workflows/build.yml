@@ -146,6 +146,8 @@ jobs:
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.AudioDynamicsTest
           javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/PcmAnalysis.java app/src/main/java/com/relaymusic/player/SpectrumSignal.java tests/PcmAnalysisTest.java
           java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.PcmAnalysisTest
+          javac -d "$RUNNER_TEMP/relay-java-tests" app/src/main/java/com/relaymusic/player/PcmAnalysis.java app/src/main/java/com/relaymusic/player/SpectrumSignal.java app/src/main/java/com/relaymusic/player/VisualPacing.java tests/SpectrumClockTest.java
+          java -cp "$RUNNER_TEMP/relay-java-tests" com.relaymusic.player.SpectrumClockTest
       - name: Test download progress
         working-directory: android
         run: |

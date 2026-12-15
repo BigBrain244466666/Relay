@@ -1,37 +1,56 @@
 package com.relaymusic.player;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-/** Small, bounded PCM analyzer. No microphone or second decoder. */
+/** Timestamped, bounded PCM history. Audio thread writes, UI reads by media clock. */
 final class PcmAnalysis {
-    static final int N=2048;
+    static final int N=2048, CAPACITY=256;
     static final class Frame {
-        final byte[] fft; final int hz; final double rms; final long time;
-        Frame(byte[] fft,int hz,double rms){this.fft=fft;this.hz=hz;this.rms=rms;this.time=System.nanoTime();}
+        final byte[] fft; final int hz; final double rms; final long time,mediaUs;
+        Frame(byte[] fft,int hz,double rms){this(fft,hz,rms,-1);}
+        Frame(byte[] fft,int hz,double rms,long mediaUs){this.fft=fft;this.hz=hz;this.rms=rms;this.mediaUs=mediaUs;this.time=System.nanoTime();}
     }
     private final double[] samples=new double[N];
-    private int count,channels=2,hz=44100,skip;
-    private boolean enabled;
+    private final Plan plan=new Plan(N);
+    private final Frame[] history=new Frame[CAPACITY];
+    private int count,channels=2,hz=44100,skip,head,size;
+    private long total,anchor=-1,presentation=-1;
+    private boolean enabled; private volatile boolean requested=true;
     private volatile Frame latest;
-    void configure(int rate,int channelCount,boolean pcm16){hz=rate;channels=channelCount;enabled=pcm16&&rate>0&&channels>0;count=skip=0;latest=null;}
+    void presentation(long us){presentation=us;}
+    void discontinuity(){count=skip=0;total=0;anchor=presentation=-1;clear();}
+    void configure(int rate,int channelCount,boolean pcm16){hz=rate;channels=channelCount;enabled=pcm16&&rate>0&&channels>0;count=skip=0;total=0;anchor=-1;clear();}
+    private synchronized void clear(){java.util.Arrays.fill(history,null);head=size=0;latest=null;}
+    void requested(boolean on){requested=on;}
     Frame latest(){Frame f=latest;return f!=null&&System.nanoTime()-f.time<1_500_000_000L?f:null;}
+    private synchronized void publish(Frame f){history[head]=f;head=(head+1)%CAPACITY;if(size<CAPACITY)size++;latest=f;}
+    synchronized Frame at(long mediaUs){
+        // Never display decoded future audio. Center timestamps describe the FFT window.
+        for(int i=1;i<=size;i++){Frame f=history[(head-i+CAPACITY)%CAPACITY];if(f.mediaUs<0)continue;if(f.mediaUs<=mediaUs)return mediaUs-f.mediaUs<=180_000?f:null;}
+        return null;
+    }
     void accept(ByteBuffer input){
         if(!enabled)return;
+        if(anchor<0&&presentation>=0)anchor=presentation-total*1_000_000L/hz;
+        int frames=input.remaining()/(channels*2);
+        if(!requested){total+=frames;count=skip=0;if(latest!=null)clear();return;}
+        // Absolute reads keep the playback buffer position and byte order untouched.
         ByteBuffer b=input.duplicate().order(ByteOrder.LITTLE_ENDIAN);
         while(b.remaining()>=channels*2){
             int strongest=0;for(int i=0;i<channels;i++){int s=b.getShort();if(Math.abs(s)>Math.abs(strongest))strongest=s;}
-            if(skip>0){skip--;continue;}
+            total++;if(skip>0){skip--;continue;}
             samples[count++]=strongest/32768.0;
-            if(count==N){latest=analyze(samples,hz);count=0;skip=Math.max(0,hz/30-N);}
+            if(count==N){long center=anchor<0?-1:anchor+(total-N/2L)*1_000_000L/hz;publish(plan.analyze(samples,hz,center));count=0;skip=Math.max(0,hz/30-N);}
         }
     }
-    static Frame analyze(double[] input,int hz){
-        int n=input.length;double[] real=new double[n],imag=new double[n];double mean=0,sum=0;
-        for(double x:input){mean+=x;sum+=x*x;}mean/=n;double rms=Math.sqrt(sum/n);
-        for(int i=0;i<n;i++)real[i]=(input[i]-mean)*(.5-.5*Math.cos(2*Math.PI*i/(n-1)));
-        for(int i=1,j=0;i<n;i++){int bit=n>>1;for(;(j&bit)!=0;bit>>=1)j^=bit;j^=bit;if(i<j){double t=real[i];real[i]=real[j];real[j]=t;}}
-        for(int len=2;len<=n;len<<=1){double a=-2*Math.PI/len;for(int i=0;i<n;i+=len)for(int j=0;j<len/2;j++){double c=Math.cos(a*j),s=Math.sin(a*j);int k=i+j,l=k+len/2;double r=real[l]*c-imag[l]*s,m=real[l]*s+imag[l]*c;real[l]=real[k]-r;imag[l]=imag[k]-m;real[k]+=r;imag[k]+=m;}}
-        // Preserve actual amplitude; a gentle logarithmic mapping retains quiet frequency detail.
-        byte[] fft=new byte[n];for(int i=1;i<n/2;i++){double re=real[i]*4/n,im=imag[i]*4/n;double mag=Math.hypot(re,im);if(mag<.000025)continue;double mapped=Math.min(127,127*Math.log1p(40*mag)/Math.log(41));fft[2*i]=(byte)Math.round(mapped*re/mag);fft[2*i+1]=(byte)Math.round(mapped*im/mag);}
-        return new Frame(fft,hz,rms);
+    static Frame analyze(double[] input,int hz){return new Plan(input.length).analyze(input,hz,-1);}
+    /** Precomputed window, bit-reversal and twiddles; reusable work arrays. */
+    private static final class Plan {
+        final int n;final double[] real,imag,window,cos,sin;final int[] reverse;
+        Plan(int n){if(n<2||Integer.bitCount(n)!=1)throw new IllegalArgumentException("FFT length");this.n=n;real=new double[n];imag=new double[n];window=new double[n];cos=new double[n/2];sin=new double[n/2];reverse=new int[n];int bits=Integer.numberOfTrailingZeros(n);for(int i=0;i<n;i++){window[i]=.5-.5*Math.cos(2*Math.PI*i/(n-1));reverse[i]=Integer.reverse(i) >>> (32-bits);}for(int i=0;i<n/2;i++){cos[i]=Math.cos(-2*Math.PI*i/n);sin[i]=Math.sin(-2*Math.PI*i/n);}}
+        Frame analyze(double[] input,int hz,long mediaUs){double mean=0,sum=0;for(double x:input){mean+=x;sum+=x*x;}mean/=n;double rms=Math.sqrt(sum/n);
+            for(int i=0;i<n;i++){real[reverse[i]]=(input[i]-mean)*window[i];imag[i]=0;}
+            for(int len=2;len<=n;len<<=1){int stride=n/len;for(int i=0;i<n;i+=len)for(int j=0;j<len/2;j++){int t=j*stride,k=i+j,l=k+len/2;double r=real[l]*cos[t]-imag[l]*sin[t],m=real[l]*sin[t]+imag[l]*cos[t];real[l]=real[k]-r;imag[l]=imag[k]-m;real[k]+=r;imag[k]+=m;}}
+            byte[] fft=new byte[n];for(int i=1;i<n/2;i++){double re=real[i]*4/n,im=imag[i]*4/n;double mag=Math.hypot(re,im);if(mag<.000025)continue;double mapped=Math.min(127,127*Math.log1p(40*mag)/Math.log(41));fft[2*i]=(byte)Math.round(mapped*re/mag);fft[2*i+1]=(byte)Math.round(mapped*im/mag);}return new Frame(fft,hz,rms,mediaUs);
+        }
     }
 }

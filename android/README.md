@@ -1,4 +1,8 @@
-# Relay Music 5.12.0 — Mobile Refresh
+## 5.12.1 visualizer performance
+
+In Android Full, open Settings → Appearance → Visualizer quality to select Auto, High (60 fps), Balanced (45 fps), or Performance (30 fps). These are targets; actual frame rate depends on device and display. Audio / visual sync offers a -200 to +500 ms visual offset (positive delays the visual), intended for residual Bluetooth or wired output latency. Start at zero. The timestamped analyzer rests when Now Playing is closed. No microphone is used.
+
+# Relay Music 5.12.1 — Mobile Refresh
 
 - Android Full: compact mini-player, separate Discover/Library/Downloads/Devices navigation, larger headings, native font-weight hierarchy, flat track rows, overflow menus and cleaner settings. Now Playing owns the full transport controls. Native system typefaces, not bundled Apple fonts; translucent gradients rather than expensive live blur. Lite retains its basic layout.
 - Android Full/Lite: bulk download selection across all loaded results, select all/clear, selection count, queue limits and retry failed jobs; saved tracks support selection, playlist/folder actions and confirmed removal. Existing activity-owned queue continues while activity is alive, not a persistent background service.

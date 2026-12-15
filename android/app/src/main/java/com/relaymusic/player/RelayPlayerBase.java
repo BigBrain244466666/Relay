@@ -23,6 +23,8 @@ abstract class RelayPlayerBase {
     abstract void setVolume(float l,float r); abstract void setRate(float rate,float pitch);
     abstract void attachAuxEffect(int effect); abstract void setAuxEffectSendLevel(float level);
     void setTrackEffects(float wet,float gain){}
+    void spectrumActive(boolean active){}
+    void spectrumDelay(int ms){}
     PcmAnalysis.Frame frame(){return null;}
     boolean canSeek(){return getDuration()>0;}
 }
