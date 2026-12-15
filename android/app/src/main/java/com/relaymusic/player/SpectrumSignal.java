@@ -29,17 +29,17 @@ final class SpectrumSignal {
         if(fft==null||hz<=0)return 0;int lo=Math.max(1,(int)Math.ceil(low*fft.length/hz)),hi=Math.min(fft.length/2-1,(int)Math.floor(high*fft.length/hz));float peak=0;
         for(int i=lo;i<=hi;i++)peak=Math.max(peak,AMPLITUDE[power(fft,i)]);return peak;
     }
-    static float haloStrokeScale(float bass){return 1.45f+.45f*Math.max(0,Math.min(1,bass));}
-    static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity){
+    static float haloStrokeScale(float bass){return 1.8f+.55f*Math.max(0,Math.min(1,bass));}
+    static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity){return haloRadius(levels,angle,live,bass,intensity,0,0);}
+    static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity,float phase,float hit){
         if(!live||levels.length<3)return .265f;
-        double a=angle,warped=a+.15*Math.sin(a+.6)+.09*Math.sin(3*a-1),u=Math.abs(Math.sin(warped*2));
-        double shape=.47+.30*Math.pow((1+Math.cos(3*a+.8))/2,2)+.23*Math.pow((1+Math.sin(5*a-.7))/2,2);
-        double detail=(.78*haloSample(levels,u)+.22*haloSample(levels,Math.abs(Math.sin(warped*3+.7))))*shape*(.72+.28*Math.sin(11*a+.3));
-        double b=Math.max(0,Math.min(1,bass)),tension=Math.pow(b,1.8),lobe=.13+.87*Math.pow((1+Math.cos(3*a+.7))/2,2)*(.62+.38*Math.pow(Math.cos(2*a-.8),2));
-        double energy=Math.max(0,Math.min(2,intensity))*(detail*(1-.20*tension)+.155*tension*lobe);
-        return (float)(.265+.19*(1-Math.exp(-energy/.19)));
+        double u=Math.acos(Math.max(-1,Math.min(1,-Math.sin(angle))))/Math.PI,b=Math.max(0,Math.min(1,bass)),h=Math.max(0,Math.min(1,hit));
+        double broad=.18+.82*Math.pow((1+Math.cos(u*3*Math.PI+.65))/2,2),flow=.5+.5*Math.cos(u*6*Math.PI-phase*3),fine=.35+.65*Math.pow((1+Math.cos(u*24*Math.PI-phase*1.4))/2,2);
+        double detail=haloSample(levels,u)*(.055+.09*fine)+haloSample(levels,1-u)*.035;
+        double energy=Math.max(0,Math.min(2,intensity))*(detail+.17*Math.pow(b,1.5)*broad+.032*b*flow+.12*h*(.35+.65*flow));
+        return (float)(.265+.168*(1-Math.exp(-energy/.19))+.008*h*flow);
     }
-    private static float haloSample(float[] levels,double u){double f=2+Math.pow(Math.max(0,Math.min(1,u)),2.2)*Math.min(430,levels.length-3);int k=(int)f;double v=levels[k]*(1-(f-k))+levels[Math.min(k+1,levels.length-1)]*(f-k);return (float)(Math.pow(v,.85)*(f<8?.12:f<85?.20:.24));}
+    private static double haloSample(float[] levels,double u){double f=2+Math.pow(Math.max(0,Math.min(1,u)),2.15)*Math.min(430,levels.length-3);int k=(int)f;return Math.pow(Math.max(0,levels[k]*(1-(f-k))+levels[k+1]*(f-k)),.85);}
     static float band(byte[] fft,int sampleRate,float low,float high){
         if(fft==null||fft.length<8||sampleRate<=0)return 0;
         int first=Math.max(1,Math.round(low*fft.length/sampleRate));

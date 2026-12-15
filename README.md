@@ -1,4 +1,15 @@
-# Relay Music 5.12.1 — Performance & Synchronization
+# Relay Music 5.13.0 — Studio Preview
+
+## 5.13.0: Studio preview, visualizer dynamics and crossfades
+- Settings → Relay Studio: desktop/web preview of up to eight saved/imported audio tracks, waveform preview, offset, trim, gain, stereo pan, rate (changes pitch), bass/treble EQ, fade edges, mute/solo, local JSON projects and stereo WAV export. Tracks and exports are limited to 10 minutes and a decoded-memory budget; project restore currently resolves saved-library IDs, not externally imported files. Originals are unchanged.
+- Android Full Studio: foreground preview of up to four saved tracks, offset/trim, gain/pan, rate, mute/solo, one local project; no Android export or full timeline editor yet.
+- Settings → Track crossfade: 0–12 seconds on desktop and preset choices on Android Full. Saved-track transitions only; streaming and unsupported routes retain ordinary transitions. Overlap is bounded and cancelled on safety interruptions. Real-device testing is required.
+- Halo: left/right mirroring only, traveling contour detail, independent hit accent, thicker ribbon; adaptive drawing modes and heavy-bass shake gate retained.
+- Android: listening dashboard, structured update notes, progress percentage, neutral system bars on non-player pages, accent-themed dialog actions.
+- Contributors: Victor Jiao (project creator/development); Israel Samson (testing and feedback).
+
+The Studio and crossfade additions are previews, not a fully featured DAW. Android APK signing and compilation are handled by the existing GitHub workflow. The Windows hibernation-volume root cause is still unresolved; existing guards remain.
+
 
 - Android Full selects timestamped PCM spectrum frames by Media3 playback position instead of showing audio queued ahead of playback. Optional audio/visual sync offset (-200 to +500 ms) in Settings > Appearance; positive values delay the visuals. Bluetooth endpoint latency is not measured directly.
 - Android FFT uses precomputed coefficients and reusable work buffers. Renderer caches gradients, spectrum magnitudes and drawing objects; uses display-aligned updates, adaptive 60/45/30 fps targets, and lower particle/stroke counts at reduced quality. Paused visuals do not redraw continuously. Analysis is disabled while Now Playing is not active.

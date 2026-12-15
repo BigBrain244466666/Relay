@@ -371,3 +371,5 @@ body.relay-library-out:not(.now-playing)>main,body.relay-library-out:not(.now-pl
 
 /* 5.11.6 — no divider or inset highlight at the custom title-bar seam. */
 body.relay-custom-chrome > header{border-top:0;box-shadow:none}
+
+#studioDialog{width:min(940px,94vw);max-height:88vh;overflow:auto}.studio-track{padding:16px;border:1px solid var(--border,#38404a);border-radius:16px;margin:12px 0;background:rgba(100,120,140,.06)}.studio-track h3{font-size:16px;margin:0 0 8px}.studio-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:9px;margin:10px 0}.studio-fields label{display:flex;flex-direction:column;font-size:12px;gap:5px}.studio-fields input{width:100%;min-width:0;padding:6px}.studio-track button{margin-right:8px}#studioDialog .chips{flex-wrap:wrap;gap:8px}#studioSaved{max-width:50%}
