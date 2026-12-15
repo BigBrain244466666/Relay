@@ -1,4 +1,4 @@
-# Relay Music 5.13.5 — Wide Halo Experiment
+# Relay Music 5.13.6 — Beat-Locked Wave Mapping
 
 - Triple the nominal glow spread compared with 5.13.2; increase the solid core by 30%.
 - Preserve the feathered opacity profile, existing beat timing, contour geometry and motion gate. At large peaks the wide faint glow can reach the viewport edge.

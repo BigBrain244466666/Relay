@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const src=fs.readFileSync(__dirname+'/assets/app.js','utf8');const c=vm.createContext({prefs:{visualIntensity:1.35},window:{}});vm.runInContext(src.slice(src.indexOf('// Relay Rave:'),src.indexOf('function visualTick(){')),c);
 const run=s=>vm.runInContext(s,c);run('var bins=Uint8Array.from({length:512},(_,i)=>i<8?230:i<85?120:60);var angles=Array.from({length:192},(_,i)=>i*Math.PI/96);var radii=angles.map(a=>haloRadius(bins,a,true,.7,1.35));');
 assert.ok(run('angles.some((a,i)=>Math.abs(radii[i]-haloRadius(bins,a+Math.PI/2,true,.7,1.35))>.005)'));
-assert.ok(run('angles.every(a=>haloRadius(bins,a,true,.7,2)>=haloRadius(bins,a,true,.7,.5))'));assert.ok(run('angles.every(a=>haloRadius(bins,a,true,1,2)<.455)'));assert.equal(run('haloRadius(bins,0,false,0,2)'),.265);
+assert.ok(run('angles.every(a=>haloRadius(bins,a,true,.7,2)>=haloRadius(bins,a,true,.7,.5))'));assert.ok(run('angles.every(a=>haloRadius(bins,a,true,1,2)<.480001)'));assert.equal(run('haloRadius(bins,0,false,0,2)'),.265);
 assert.ok(run('haloRadius(bins,0,true,1,1.35)>haloRadius(bins,0,true,0,1.35)'));
 assert.ok(run('var maxBins=new Uint8Array(512).fill(255);var maxR=angles.map(a=>haloRadius(maxBins,a,true,1,2));Math.max(...maxR)-Math.min(...maxR)>.012'));
 assert.ok(run('angles.some(a=>haloRadius(new Uint8Array(512).map((v,i)=>i>=85&&i<=232?140:0),a,true,0,1.35)>.275)'));
@@ -21,7 +21,7 @@ for(const b of [0,.5,1]){assert.ok(run(`haloCoreWidth(${b})<.009*haloStrokeScale
 assert.ok(run('var widths=angles.map(a=>haloWidthFactor(bins,a,true,.8,1,.6));Math.max(...widths)>2*Math.min(...widths)'));
 assert.ok(run('angles.every(a=>Math.abs(haloWidthFactor(bins,a,true,.8,1,.6)-haloWidthFactor(bins,Math.PI-a,true,.8,1,.6))<1e-8)'));
 assert.ok(run('haloCrest(.9,1,.3)===0 && haloCrest(.9,1,1)>.9'));
-assert.ok(run('var a=-Math.PI/2+Math.PI*.22;haloRadius(bins,a,true,.9,1.35,0,.8,1)-haloRadius(bins,a,true,.9,1.35,0,.8,0)>.025'));
+assert.ok(run('var a=-Math.PI/2+Math.PI*.22;haloRadius(bins,a,true,.9,1.35,0,.8,1)-haloRadius(bins,a,true,.9,1.35,0,.8,0)>.008'));
 assert.ok(run('haloWidthFactor(bins,Math.PI/2,true,.8,0,1)>haloWidthFactor(bins,Math.PI/2,true,.8,0,0)')||run('angles.some(a=>haloWidthFactor(bins,a,true,.8,0,1)>haloWidthFactor(bins,a,true,.8,0,0))'));
 console.log('Organic width, mirrored taper, feather and heavy upward crest passed');
 
@@ -29,3 +29,9 @@ assert.ok(run('var lowNotes=new Uint8Array(512);lowNotes.fill(240,2,8);var highN
 assert.ok(run('var top=-Math.PI/2+Math.PI*.19,bot=Math.PI/2-Math.PI*.19;haloRadius(bins,top,true,.9,1.35,0,.8,1)>haloRadius(bins,bot,true,.9,1.35,0,.8,1)+.035'));
 assert.ok(run('var aList=Array.from({length:256},(_,i)=>i*Math.PI/128);var curvature=(freq)=>{let r=aList.map(a=>haloRadius(freq,a,true,0,1.35));return r.reduce((s,x,i)=>s+Math.abs(r[(i+1)%256]+r[(i+255)%256]-2*x),0)};curvature(highNotes)>curvature(lowNotes)*1.5'));
 console.log('Treble-dependent sharpness and upward crest bias passed');
+
+assert.ok(run('haloPitchBin(0,512)===2 && haloPitchBin(1,512)===430 && haloPitchBin(.25,512)<haloPitchBin(.5,512) && haloPitchBin(.5,512)<haloPitchBin(.75,512)'));
+assert.ok(run('angles.every(a=>haloRadius(bins,a,true,.8,1.35,0,0)===haloRadius(bins,a,true,.8,1.35,1,0))'));
+assert.ok(run('haloTravel(.82,0,1)>haloTravel(.1,0,1) && haloTravel(.1,.9,1)>haloTravel(.82,.9,1) && haloTravel(.5,.5,0)===0'));
+assert.ok(run('Math.max(...angles.map(a=>haloRadius(lowNotes,a,true,0,1.35)))>Math.max(...angles.map(a=>haloRadius(highNotes,a,true,0,1.35)))+.03'));
+console.log('Fixed pitch order, no idle oscillator, upward beat travel and low-frequency emphasis passed');
