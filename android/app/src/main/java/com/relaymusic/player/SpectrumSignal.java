@@ -29,20 +29,28 @@ final class SpectrumSignal {
         if(fft==null||hz<=0)return 0;int lo=Math.max(1,(int)Math.ceil(low*fft.length/hz)),hi=Math.min(fft.length/2-1,(int)Math.floor(high*fft.length/hz));float peak=0;
         for(int i=lo;i<=hi;i++)peak=Math.max(peak,AMPLITUDE[power(fft,i)]);return peak;
     }
-    static float haloStrokeScale(float bass){return 1.8f+.55f*Math.max(0,Math.min(1,bass));}
-    // Narrow core with broad, low-opacity feather; same profile at every quality level.
-    static float haloCoreWidth(float bass){return .0143f*haloStrokeScale(bass);}
-    static float haloGlowWidth(float bass,float t){float outer=3f*Math.min(.118f,.055f*haloStrokeScale(bass));return outer+(haloCoreWidth(bass)-outer)*t;}
-    static float haloGlowOpacity(float bass,int i,int n){double peak=.40+.13*Math.max(0,Math.min(1,bass)),a=peak*Math.pow((double)i/n,2.8),b=peak*Math.pow((double)(i+1)/n,2.8);return (float)((b-a)/(1-a));}
-    static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity){return haloRadius(levels,angle,live,bass,intensity,0,0);}
-    static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity,float phase,float hit){
-        if(!live||levels.length<3)return .265f;
-        double u=Math.acos(Math.max(-1,Math.min(1,-Math.sin(angle))))/Math.PI,b=Math.max(0,Math.min(1,bass)),h=Math.max(0,Math.min(1,hit));
-        double broad=Math.pow((1+Math.cos(u*3*Math.PI+.65))/2,3.2),flow=Math.pow((1+Math.cos(u*5*Math.PI-phase*4.5))/2,2.2),fine=(1+Math.cos(u*32*Math.PI-phase*2.2))/2;
-        double detail=haloSample(levels,u)*(.018+.085*Math.pow(fine,2.4))+haloSample(levels,1-u)*.012;
-        double body=Math.pow(b,2.4)*(.21*broad+.065*flow),impact=Math.pow(h,.85)*(.052+.23*flow);
-        double energy=Math.max(0,Math.min(2,intensity))*(detail+body+impact);
-        return (float)(.265+.173*Math.tanh(energy/.245));
+    static float clamp(float v){return Math.max(0,Math.min(1,v));}
+    static float haloStrokeScale(float bass){return 1.8f+.55f*clamp(bass);}
+    static float haloCoreWidth(float bass){return .0068f*haloStrokeScale(bass);}
+    static float haloGlowWidth(float bass,float t){float outer=.235f+.045f*clamp(bass);return outer+(haloCoreWidth(bass)-outer)*t;}
+    static float haloGlowOpacity(float bass,int i,int n){double peak=.31+.13*clamp(bass),a=peak*Math.pow((double)i/n,3.4),b=peak*Math.pow((double)(i+1)/n,3.4);return (float)((b-a)/(1-a));}
+    static float haloCrest(float b,float h,float section){return (float)(clamp((section-.45f)/.45f)*Math.pow(clamp((b-.30f)/.46f),.8)*(.40+.60*clamp(h)));}
+    static float haloWidthFactor(float[] levels,double angle,boolean live,float bass,float phase,float hit){if(!live||levels.length<4)return .48f;double u=Math.acos(Math.max(-1,Math.min(1,-Math.sin(angle))))/Math.PI,f=2+Math.pow((1+Math.sin(angle))/2,2.5)*Math.min(230,levels.length-3);int k=(int)f;double env=levels[k]*(1-f+k)+levels[Math.min(k+1,levels.length-1)]*(f-k),lobe=Math.pow((1+Math.cos(u*5*Math.PI-phase*4.5))/2,2.1),fine=(1+Math.cos(u*19*Math.PI+phase*1.8))/2;return (float)(.28+.26*env+.65*lobe*(.28+.72*clamp(bass))+.19*fine+.24*clamp(hit)*lobe);}
+    static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity){return haloRadius(levels,angle,live,bass,intensity,0,0,0);}
+    static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity,float phase,float hit){return haloRadius(levels,angle,live,bass,intensity,phase,hit,0);}
+    static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity,float phase,float hit,float section){
+        return haloRadius(levels,angle,live,bass,intensity,phase,hit,section,haloSharpness(levels));
+    }
+    static float haloSharpness(float[] levels){if(levels.length<86)return 0;float peak=0,sum=0;int n=0;for(int k=85;k<Math.min(431,levels.length);k++){float v=levels[k];peak=Math.max(peak,v);sum+=v;n++;}return clamp((.72f*peak+.28f*sum/Math.max(1,n)-.16f)/.68f);}
+    static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity,float phase,float hit,float section,float sharpness){
+        if(!live||levels.length<4)return .265f;
+        double u=Math.acos(Math.max(-1,Math.min(1,-Math.sin(angle))))/Math.PI,b=clamp(bass),h=clamp(hit),q=clamp(sharpness);
+        double top=Math.exp(-Math.pow((u-.19)/.17,2)),lower=1-.72*u*u;
+        double swell=.5+.5*Math.cos(u*2*Math.PI-phase*.8),wave=.5+.5*Math.cos(u*8*Math.PI-phase*1.1),fine=.5+.5*Math.cos(u*24*Math.PI-phase*1.4);
+        double detail=(.009+.018*wave)*haloSample(levels,u)+.070*q*Math.pow(fine,1+5*q)*haloSample(levels,.45+.55*u);
+        double body=Math.pow(b,1.6)*(.022+.028*swell+.045*top),impact=h*(.027+.070*top+.018*wave*lower);
+        double energy=Math.max(0,Math.min(2,intensity))*(detail+body+impact),curve=Math.tanh(energy/.20);
+        return (float)(.265+.174*curve+.058*haloCrest(bass,hit,section)*top*(1-.38*curve));
     }
     private static double haloSample(float[] levels,double u){double f=2+Math.pow(Math.max(0,Math.min(1,u)),2.15)*Math.min(430,levels.length-3);int k=(int)f;return Math.pow(Math.max(0,levels[k]*(1-(f-k))+levels[k+1]*(f-k)),.85);}
     static float band(byte[] fft,int sampleRate,float low,float high){
