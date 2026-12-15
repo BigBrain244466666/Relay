@@ -1,13 +1,9 @@
-# Relay Music 5.13.4 — Organic Wave Pass
-
-- Variable-width mirrored spectral ribbon, with a thinner defined core and a longer, low-opacity outer fade.
-- Good beats pulse the ribbon and cover; whole-stage motion requires an unusually strong bass transient.
-- Paired upward crests emerge in heavy sections. Adaptive rendering, appearance modes and Android manifest fix retained.
-- Real-device rendering and Android APK compilation remain to be verified.
-
 # Relay Music 5.13.3 — Wide Halo Experiment
 
-- Triple nominal glow spread relative to 5.13.2, with a 30% thicker core.
+- Triple the nominal glow spread compared with 5.13.2; increase the solid core by 30%.
+- Preserve the feathered opacity profile, existing beat timing, contour geometry and motion gate. At large peaks the wide faint glow can reach the viewport edge.
+- Keep adaptive rendering passes, themes, lyrics and Android manifest merge fix.
+- Real-device rendering and Android APK compilation remain to be verified.
 
 # Relay Music 5.13.2 — Dissolved Halo
 
@@ -256,6 +252,3 @@ Third-party components retain their respective licenses and notices. See [Third-
 
 ### 5.13.1 appearance refresh
 Settings → Appearance → Color theme: Dark (default), Light, or System. The choice is saved locally. Android recreates the activity to apply native colors; active transfers defer the change until reopening. Playback and library data are not changed.
-
-## 5.13.4 visualizer
-Variable-width mirrored ribbon, softer gradient falloff, normal beat pulses, paired upward crests in heavy sections, and stricter extreme-transient stage-motion gating.

@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');const src=fs.readFileSync(__dirname+'/assets/app.js','utf8');const c=vm.createContext({prefs:{},window:{}});vm.runInContext(src.slice(src.indexOf('// Relay Rave:'),src.indexOf('function visualTick(){')),c);const run=s=>vm.runInContext(s,c);
 run('for(let i=0;i<120;i++)heavyMotionStep(heavyMotion,.08,1,1/60,true,.5)');assert.equal(run('heavyMotion.section'),0);assert.equal(run('heavyMotion.angle'),0);
 run('for(let i=0;i<120;i++)heavyMotionStep(heavyMotion,.28,1,1/60,true,.8)');assert.equal(run('heavyMotion.section'),0);
-run('heavyMotionStep(heavyMotion,.55,1,1/60,true,.2)');assert.equal(run('heavyMotion.angle'),0);run('heavyMotionStep(heavyMotion,.80,1,1/60,true,.2)');assert.ok(Math.abs(run('heavyMotion.angle'))>.5);
+run('heavyMotionStep(heavyMotion,.55,1,1/60,true,.2)');assert.ok(Math.abs(run('heavyMotion.angle'))>.5);
 run('for(let i=0;i<120;i++)heavyMotionStep(heavyMotion,i%20===0?.55:.04,i%20===0?1:.1,1/60,true,.2)');assert.ok(run('heavyMotion.section')>.4);
 run('for(let i=0;i<120;i++)heavyMotionStep(heavyMotion,.55,.96,1/60,true,.2)');assert.ok(run('heavyMotion.section')>.8);assert.ok(Math.abs(run('heavyMotion.angle'))<=3.05);
 run('for(let i=0;i<120;i++)heavyMotionStep(heavyMotion,.05,1,1/60,true,.8)');assert.equal(run('heavyMotion.section'),0);assert.equal(run('heavyMotion.angle'),0);
