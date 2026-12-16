@@ -54,14 +54,14 @@ final class SpectrumSignal {
         return haloRadius(levels,angle,live,bass,intensity,phase,hit,section,haloSharpness(levels));
     }
     static float haloSharpness(float[] levels){if(levels.length<86)return 0;float peak=0,sum=0;int n=0;for(int k=85;k<Math.min(431,levels.length);k++){float v=levels[k];peak=Math.max(peak,v);sum+=v;n++;}return clamp((.72f*peak+.28f*sum/Math.max(1,n)-.16f)/.68f);}
-    static double haloFold(double u,float b,float h,float section){double strength=haloCrest(b,h,section)*(.55+.45*clamp(h));return strength*(.245*Math.exp(-Math.pow(u/.10,2))-.027*Math.exp(-Math.pow((u-.19)/.075,2)));}
+    static double haloFold(double u,float b,float h,float section){double strength=Math.max(Math.max(clamp((section-.12f)/.48f)*clamp((b-.18f)/.42f),.86*clamp((b-.77f)/.18f)),clamp((h-.18f)/.55f)*clamp((b-.16f)/.42f));return strength*(.43*Math.exp(-Math.pow(u/.125,2))-.075*Math.exp(-Math.pow((u-.215)/.078,2)));}
     static void haloDominant(float[] source,float[] out){System.arraycopy(source,0,out,0,source.length);float peak=0;for(int i=85;i<Math.min(431,source.length);i++)peak=Math.max(peak,source[i]);float gate=Math.max(16f/255,peak*.43f);for(int i=85;i<source.length;i++){int span=Math.max(3,Math.round(i*.026f));float sum=0,weight=0;for(int j=-span;j<=span;j++){int k=Math.max(85,Math.min(source.length-1,i+j)),w=span+1-Math.abs(j);sum+=source[k]*w;weight+=w;}float v=Math.max(sum/weight,source[i]*.82f),keep=clamp((v-gate)/Math.max(20f/255,peak*.25f));out[i]=v*(.12f+.88f*keep);}}
     static float haloRadius(float[] levels,double angle,boolean live,float bass,float intensity,float phase,float hit,float section,float sharpness){
         if(!live||levels.length<4)return .265f;
         double u=Math.acos(Math.max(-1,Math.min(1,-Math.sin(angle))))/Math.PI,b=clamp(bass),h=clamp(hit),q=clamp(sharpness);
         double v=haloPitchSample(levels,u),top=Math.exp(-Math.pow(u/.32,2));
         double detail=(.295-.095*u)*(Math.pow(v,1+.38*u*q)-.22*u),body=Math.pow(b,1.15)*(.014+.105*top*(.35+.65*v)),impact=h*(.024+.075*top)+.092*haloTravel(u,phase,hit),surge=haloCrest(bass,hit,section)*(.012+.043*top);
-        return (float)Math.max(.17+.077*top,.265+.28*Math.tanh(Math.max(0,Math.min(2,intensity))*(detail+body)/.42)+.15*Math.tanh(Math.max(0,Math.min(2,intensity))*(impact+surge)/.18)-haloFold(u,bass,hit,section)*Math.max(0,Math.min(1,intensity/1.35)));
+        double fold=haloFold(u,bass,hit,section)*Math.max(0,Math.min(1,intensity/1.35));return (float)Math.max(.17+(.077+.058*clamp((float)(fold/.12)))*top,.265+.28*Math.tanh(Math.max(0,Math.min(2,intensity))*(detail+body)/.42)+.15*Math.tanh(Math.max(0,Math.min(2,intensity))*(impact+surge)/.18)-fold);
     }
     static float band(byte[] fft,int sampleRate,float low,float high){
         if(fft==null||fft.length<8||sampleRate<=0)return 0;

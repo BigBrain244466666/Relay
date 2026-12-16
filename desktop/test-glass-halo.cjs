@@ -50,3 +50,9 @@ assert.ok(run('haloPoints(bins,0,0,1,true,.8)===haloPoints(bins,0,0,1,true,.8)')
 console.log('Bass fold, dominant-frequency filter and reused contour buffer passed');
 
 assert.ok(run("noisy[350]=255;haloDominant(noisy,clean);clean[350]>175 && clean[340]<20"));
+
+// Actual sustained-bass geometry, not just a nonzero fold coefficient.
+assert.ok(run(`var sustained=new Uint8Array(512).fill(230);haloRadius(sustained,-Math.PI/2+Math.PI*.215,true,.9,1.35,0,0,.6)-haloRadius(sustained,-Math.PI/2,true,.9,1.35,0,0,.6)>.18`));
+assert.ok(run(`haloRadius(sustained,-Math.PI/2+Math.PI*.215,true,.9,1.35,0,0,0)-haloRadius(sustained,-Math.PI/2,true,.9,1.35,0,0,0)>.15`));
+assert.ok(run(`haloFold(0,.2,0,0)===0`));
+console.log('Pronounced sustained bass fold, including section-gate fallback, passed');

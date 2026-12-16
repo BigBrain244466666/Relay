@@ -280,3 +280,6 @@ Inward bass folds, selective high-frequency detail, lower renderer workload and 
 
 ### 5.13.8 desktop optimized refresh (opt1)
 This same-version refresh preserves the 5.13.8 bass fold, filtering and layout. The mini WebView is created on demand and destroyed on close; hidden Now Playing surfaces release their backing buffers and HD cover, drawing budgets are 520k and 160k pixels, background lighting is rendered at reduced resolution, and slow frames fall back to 30 FPS with recovery. The static backdrop uses theme gradients instead of live full-screen image blur. Native audio process snapshots are cached for two seconds, idle route polls are reduced without changing active protection cadence, and zero echo bypasses the wet input. Native Android source is unchanged. The actual Windows working set and private memory still require measurement; no guaranteed 100 MB claim. Quit Relay from the tray before launching this refresh; same-version automatic update detection will not install it.
+
+### 5.13.9 — Layout and bass fold correction
+Explicit artwork and control grid placement prevents wide-screen overlap. A stronger inward bass fold responds to heavy sustained bass and strong beat accents, with raised shoulders. Retains the 5.13.8 low-memory rendering changes.
