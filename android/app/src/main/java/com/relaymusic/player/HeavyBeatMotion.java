@@ -17,6 +17,6 @@ final class HeavyBeatMotion {
         if(strong&&raw>=.68f&&warm>=.20f&&age>=.36f&&onset>=Math.max(.16f,mean*.38f)){age=0;strength=.55f+.45f*Math.max(0,Math.min(1,(raw-.21f)/.35f));side=-side;}
         warm+=dt;mean+=(raw-mean)*(1-(float)Math.exp(-dt*3));previous=raw;phase=Math.min(1,pulseAge/.38f);
         float e=age<.24f&&section>.08f?strength*(float)(Math.exp(-age*16)):0;
-        x=side*e*.0115f;y=-e*.0042f;angle=side*e*1.5f;
+        x=side*e*.0205f;y=-e*.0085f;angle=side*e*2.5f;
     }
 }

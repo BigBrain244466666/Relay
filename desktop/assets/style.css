@@ -411,3 +411,9 @@ body.relay-custom-chrome > header{border-top:0;box-shadow:none}
 .relay-light #settings .settings-card{background:#eef2f7}
 .relay-light .cover{background:linear-gradient(145deg,#dce7ed,#e5eaf5);color:var(--accent)}
 .relay-light .replay-story-card{color:#f1f6fa}
+
+/* 5.13.7: a padded transparent surface, not a clipped square. Keep the artwork layout unchanged. */
+.now-playing .visual-stage{overflow:visible;filter:none;isolation:isolate}
+.now-playing .visual-stage #visualCanvas{inset:auto;left:50%;top:50%;width:200%;height:200%;max-width:none;max-height:none;transform:translate(-50%,-50%);background:transparent;border:0;pointer-events:none}
+.now-playing .visual-top,.now-playing .visual-details{position:relative;z-index:2}
+#raveLights{opacity:.86}

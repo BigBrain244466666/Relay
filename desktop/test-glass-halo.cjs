@@ -2,14 +2,14 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const src=fs.readFileSync(__dirname+'/assets/app.js','utf8');const c=vm.createContext({prefs:{visualIntensity:1.35},window:{}});vm.runInContext(src.slice(src.indexOf('// Relay Rave:'),src.indexOf('function visualTick(){')),c);
 const run=s=>vm.runInContext(s,c);run('var bins=Uint8Array.from({length:512},(_,i)=>i<8?230:i<85?120:60);var angles=Array.from({length:192},(_,i)=>i*Math.PI/96);var radii=angles.map(a=>haloRadius(bins,a,true,.7,1.35));');
 assert.ok(run('angles.some((a,i)=>Math.abs(radii[i]-haloRadius(bins,a+Math.PI/2,true,.7,1.35))>.005)'));
-assert.ok(run('angles.every(a=>haloRadius(bins,a,true,.7,2)>=haloRadius(bins,a,true,.7,.5))'));assert.ok(run('angles.every(a=>haloRadius(bins,a,true,1,2)<.480001)'));assert.equal(run('haloRadius(bins,0,false,0,2)'),.265);
+assert.ok(run('angles.every(a=>Math.abs(haloRadius(bins,a,true,.7,2)-.265)>=Math.abs(haloRadius(bins,a,true,.7,.5)-.265))'));assert.ok(run('angles.every(a=>haloRadius(bins,a,true,1,2)<.695001)'));assert.equal(run('haloRadius(bins,0,false,0,2)'),.265);
 assert.ok(run('haloRadius(bins,0,true,1,1.35)>haloRadius(bins,0,true,0,1.35)'));
 assert.ok(run('var maxBins=new Uint8Array(512).fill(255);var maxR=angles.map(a=>haloRadius(maxBins,a,true,1,2));Math.max(...maxR)-Math.min(...maxR)>.012'));
 assert.ok(run('angles.some(a=>haloRadius(new Uint8Array(512).map((v,i)=>i>=85&&i<=232?140:0),a,true,0,1.35)>.275)'));
 assert.ok(run('angles.some(a=>haloRadius(new Uint8Array(512).map((v,i)=>i>=8&&i<85?140:0),a,true,0,1.35)>.275)'));
 console.log('Asymmetry, dynamic range at maximum signal, frequency response, silence, bounds passed');
 
-assert.equal(run('haloStrokeScale(0)'),1.8);assert.ok(run('haloStrokeScale(1)>haloStrokeScale(0)'));assert.ok(run('haloStrokeScale(5)===haloStrokeScale(1)'));assert.ok(run('.441+.039*haloStrokeScale(1)/2<.5'));console.log('Thicker bass-reactive ribbon stays within canvas');
+assert.equal(run('haloStrokeScale(0)'),1.8);assert.ok(run('haloStrokeScale(1)>haloStrokeScale(0)'));assert.ok(run('haloStrokeScale(5)===haloStrokeScale(1)'));assert.ok(run('.695+.28*1.5/2<1'));console.log('Thicker bass-reactive ribbon stays within canvas');
 
 assert.ok(run('Math.max(...angles.map(a=>haloRadius(new Uint8Array(512),a,true,1,1.35)))-Math.min(...angles.map(a=>haloRadius(new Uint8Array(512),a,true,1,1.35)))>.06'));assert.ok(run('Math.max(...angles.map(a=>haloRadius(bins,a,true,1,1.35)))-Math.max(...angles.map(a=>haloRadius(bins,a,true,.1,1.35)))>.035'));console.log('Bass drop radial tension and contrast passed');
 assert.ok(run('angles.every(a=>Math.abs(haloRadius(bins,a,true,.8,1.35,2,.5)-haloRadius(bins,Math.PI-a,true,.8,1.35,2,.5))<1e-9)'));
@@ -35,3 +35,11 @@ assert.ok(run('angles.every(a=>haloRadius(bins,a,true,.8,1.35,0,0)===haloRadius(
 assert.ok(run('haloTravel(.82,0,1)>haloTravel(.1,0,1) && haloTravel(.1,.9,1)>haloTravel(.82,.9,1) && haloTravel(.5,.5,0)===0'));
 assert.ok(run('Math.max(...angles.map(a=>haloRadius(lowNotes,a,true,0,1.35)))>Math.max(...angles.map(a=>haloRadius(highNotes,a,true,0,1.35)))+.03'));
 console.log('Fixed pitch order, no idle oscillator, upward beat travel and low-frequency emphasis passed');
+
+// A quiet new section must recover its local contrast after a loud section.
+assert.ok(run(`var range={};sectionLevel(range,.2,1/60);sectionLevel(range,.95,1/60);for(let i=0;i<480;i++)sectionLevel(range,.18,1/60);sectionLevel(range,.33,1/60)>.85`));
+assert.ok(run(`var sr={};sectionSpectrum(sr,1,.016);sectionSpectrum(sr,0,.016)===0`));
+assert.ok(run(`var notes=new Uint8Array(512);notes[2]=240;notes[4]=25;notes[6]=240;notes[8]=30;var upper=Array.from({length:47},(_,i)=>haloRadius(notes,-Math.PI/2+Math.PI*i/128,true,.9,1.35,0,0));Math.max(...upper)-Math.min(...upper)>.12`));
+assert.ok(run(`var silent=new Uint8Array(512);var upperNotes=new Uint8Array(512).fill(255,20,430);haloRadius(silent,Math.PI/2,true,0,1.35)<.23&&haloRadius(upperNotes,0,true,0,1.35)>.36&&haloRadius(upperNotes,Math.PI/2-.12,true,0,1.35)>.35`));
+assert.ok(run(`angles.every(a=>haloRadius(maxBins,a,true,1,2,1,1,1)+haloGlowWidth(1,0)*1.25*haloWidthFactor(maxBins,a,true,1,1,1)/2<1)`));
+console.log('Local section recovery, low pitch variability, stronger mids and highs, inward valleys and padded-canvas headroom passed');

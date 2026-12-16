@@ -1,4 +1,4 @@
-# Relay Music 5.13.6 — Beat-Locked Wave Mapping
+# Relay Music 5.13.7 — Section-Adaptive Spectrum
 
 - Variable-width mirrored spectral ribbon, with a thinner defined core and a longer, low-opacity outer fade.
 - Good beats pulse the ribbon and cover; whole-stage motion requires an unusually strong bass transient.
@@ -257,7 +257,7 @@ Third-party components retain their respective licenses and notices. See [Third-
 ### 5.13.1 appearance refresh
 Settings → Appearance → Color theme: Dark (default), Light, or System. The choice is saved locally. Android recreates the activity to apply native colors; active transfers defer the change until reopening. Playback and library data are not changed.
 
-## 5.13.6 visualizer
+## Previous visualizer refinements
 
 Heavy transient pulse gate, smooth decay, upward rounded crests, treble-dependent fine peaks, variable-width ribbon and wider feathered haze. Classic lines remain unchanged.
 
@@ -267,3 +267,10 @@ Heavy transient pulse gate, smooth decay, upward rounded crests, treble-dependen
 - Strong bass attacks launch upward traveling crests; no free-running contour waves.
 - Broader low-frequency motion, faster attack and gentler high-frequency detail; physical spectrum levels avoid display saturation.
 - Extreme-hit stage movement gate, haze, and classic mode retained.
+
+## 5.13.7 section-adaptive spectrum
+
+- Padded desktop drawing surface and unclipped stage; Android parent clipping disabled.
+- Section-relative per-frequency ranges with 1.6/2.4-second time constants; retain absolute signal floor.
+- Expanded bass pitch arc, higher mid/treble contrast, inward valleys, extra radius headroom.
+- Stronger extreme-hit shake; beat-driven themed background glow and subtle particles.
