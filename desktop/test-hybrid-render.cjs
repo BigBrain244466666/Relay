@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
+const src=fs.readFileSync(__dirname+'/assets/app.js','utf8');const code=src.slice(src.indexOf('// Relay Rave:'),src.indexOf('function visualTick(){'));
+const ctx=vm.createContext({prefs:{},window:{matchMedia:()=>({matches:false})},console:{warn(){}}});vm.runInContext(code,ctx);
+ctx.make=()=>({width:300,height:300,dataset:{},getContext(){return null},cloneNode(){return ctx.make()},replaceWith(){}});
+const run=s=>vm.runInContext(s,ctx);
+run('var c=make();c=raveStageCanvas(c,false)');assert.equal(run('c.dataset.raveBackend'),'2d');assert.equal(run('raveStageBackend'),'software-2d');assert.equal(run('raveHybridUnavailable'),true);
+run("relayRenderMode='browser';c=raveStageCanvas(c,false)");assert.equal(run('raveStageBackend'),'browser-2d');
+run("relayRenderMode='hybrid';raveHybridUnavailable=false;c=raveStageCanvas(c,true)");assert.equal(run('c.dataset.raveBackend'),'2d');
+assert.ok(run('raveRGBA([156,239,206],0,.3).every(v=>v>=0&&v<=1)'));
+assert.ok(src.includes('gl.texSubImage2D')&&src.includes('gl.texStorage2D')&&src.includes('Use selected backend'));
+console.log('Hybrid fallback, Classic Canvas, color bounds and explicit backend recovery passed');

@@ -113,6 +113,9 @@ class Bridge:
     def other_audio(self):
         from audio_activity import other_audio
         return other_audio()
+    def python_heap_probe(self, action):
+        from heap_probe import probe
+        return probe(action)
     def show_mini(self):
         show_mini_window()
 

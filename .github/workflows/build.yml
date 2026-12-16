@@ -40,6 +40,8 @@ jobs:
           node test-media-interruption.cjs
           node test-glass-halo.cjs
           node test-heavy-motion.cjs
+          node test-render-resources.cjs
+          node test-hybrid-render.cjs
           node test-speed.cjs
           node test-release-history.cjs
           node test-library-recovery.cjs
