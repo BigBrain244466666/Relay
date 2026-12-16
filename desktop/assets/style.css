@@ -451,3 +451,6 @@ body.now-playing{overflow:hidden}
 
 /* 5.14.0: consistent update action sizing. */
 #releaseDialog .release-actions{align-items:stretch;grid-template-columns:1fr 2fr;gap:10px}#releaseDialog .release-actions button{min-height:44px;height:44px;align-self:stretch;margin:0;display:flex;align-items:center;justify-content:center;line-height:1.2;font-size:14px;box-shadow:none}#releaseDialog .release-actions .primary{font-weight:650}
+
+/* Opt-in diagnostic isolation only; ordinary playback is unchanged. */
+.relay-render-test-static .visual-cover{box-shadow:0 0 12px rgba(var(--art-rgb),.45),0 0 24px rgba(var(--art-rgb),.35)!important;transform:none!important}.relay-render-test-static .visual-stage{transform:none!important}.relay-render-test-static .visual-content{background:linear-gradient(90deg,rgba(9,13,21,.04),rgba(9,13,21,.17))!important}

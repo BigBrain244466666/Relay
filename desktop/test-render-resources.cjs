@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
+const src=fs.readFileSync(__dirname+'/assets/app.js','utf8');const code=src.slice(src.indexOf('// Relay Rave:'),src.indexOf('function visualTick(){'));
+const ctx=vm.createContext({prefs:{},window:{matchMedia:()=>({matches:false})}});vm.runInContext(code,ctx);
+let radial=0,linear=0,contexts=0,opts;const g=new Proxy({globalAlpha:1,createRadialGradient(){radial++;return {addColorStop(){}}},createLinearGradient(){linear++;return {addColorStop(){}}}},{get:(t,k)=>k in t?t[k]:()=>{}});
+ctx.g=g;ctx.c={getContext(type,o){contexts++;opts=o;return g}};ctx.freq=new Uint8Array(512).fill(180);
+const run=s=>vm.runInContext(s,ctx);
+run('raveContext(c);raveContext(c)');assert.equal(contexts,1);assert.equal(opts.willReadFrequently,true);
+run('raveBass=.8;raveHigh=.6;for(let i=0;i<60;i++)drawRaveStage(g,500,500,i/60,true,false,[156,239,206],freq)');assert.equal(radial,1);assert.equal(linear,1);assert.equal(g.globalAlpha,1);
+run('drawRaveStage(g,501,501,1,true,false,[156,239,206],freq)');assert.equal(radial,2);assert.equal(linear,2);
+run('for(let i=0;i<60;i++)drawRaveStage(g,501,501,i/60,true,false,[i+45,239,206],freq)');assert.equal(run('raveGradientCache.get(g).size'),2);
+run("relayRenderIsolation='no-stage';drawRaveStage(g,500,500,1,true,false,[156,239,206],freq)");assert.equal(run('raveGradientCache.get(g).size'),2);
+console.log('Canvas preference, fixed gradient reuse, resize/theme invalidation and bounded cache passed');

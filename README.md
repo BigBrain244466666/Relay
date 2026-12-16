@@ -1,4 +1,4 @@
-# Relay Music 5.14.0 — Performance Foundation
+# Relay Music 5.14.1 — Rendering Optimization
 
 - Variable-width mirrored spectral ribbon, with a thinner defined core and a longer, low-opacity outer fade.
 - Good beats pulse the ribbon and cover; whole-stage motion requires an unusually strong bass transient.
@@ -289,3 +289,6 @@ Broad bass contraction replaces artificial raised shoulders, native Windows wind
 
 ### 5.14.0
 Windows shares the local server and window host in one Python interpreter by default. The selected media-engine environment remains isolated and is invoked only for extraction. `--separate-server` restores the previous architecture for troubleshooting. WebView2 is asked to reduce memory when minimized or hidden, where supported; audio and scripts are not suspended. Unchanged embedded files are not rewritten at each launch. The visualizer, playback, UI, library and sync features are unchanged. Windows working-set and commit measurements are required to quantify savings.
+
+### 5.14.1 — Rendering optimization
+The desktop/web renderer requests software-backed Canvas 2D surfaces to avoid generating changing GPU path resources every frame; browser compositing remains accelerated where supported. A bounded per-context gradient cache reuses the existing colors and opacity profiles. Shape geometry, frequency mapping, pulse timing, haze passes, particles, audio and Android rendering are unchanged. Windows memory/CPU improvements are not guaranteed until measured. Press Ctrl+Shift+F9 on desktop to open a temporary renderer isolation panel; choose Optimized or Browser default with all effects, or isolate the stage, lights or CSS effects. The panel reports phase times and JS frame timings; copy its report before closing. Close restores normal behavior. The external two-minute monitor measures actual process memory; JS timing does not measure deferred GPU work.
