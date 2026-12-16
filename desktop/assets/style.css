@@ -455,7 +455,7 @@ body.now-playing{overflow:hidden}
 /* Opt-in diagnostic isolation only; ordinary playback is unchanged. */
 .relay-render-test-static .visual-cover{box-shadow:0 0 12px rgba(var(--art-rgb),.45),0 0 24px rgba(var(--art-rgb),.35)!important;transform:none!important}.relay-render-test-static .visual-stage{transform:none!important}.relay-render-test-static .visual-content{background:linear-gradient(90deg,rgba(9,13,21,.04),rgba(9,13,21,.17))!important}
 
-/* 5.14.2: compositor-friendly fixed-radius light layers; pulse changes opacity, not blur radius. */
+/* 5.14.3: compositor-friendly fixed-radius light layers; pulse changes opacity, not blur radius. */
 .now-playing .visual-stage .relay-cover-glow{position:absolute;left:50%;top:50%;width:46%;aspect-ratio:1;border-radius:50%;pointer-events:none;z-index:1;transform:translate(-50%,-50%) scale(calc(1 + var(--pulse,0)*.105));box-shadow:0 0 18px rgba(var(--art-rgb),.42)}
 .now-playing .visual-stage .relay-cover-glow::before{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 24px rgba(var(--art-rgb),.30);opacity:calc(1 - clamp(0,calc(var(--pulse,0)/1.5),1));pointer-events:none}
 .now-playing .visual-stage .relay-cover-glow::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 84px rgba(var(--art-rgb),.30);opacity:clamp(0,calc(var(--pulse,0)/1.5),1);pointer-events:none}

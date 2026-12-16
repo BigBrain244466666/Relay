@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
+const src=fs.readFileSync(__dirname+'/assets/app.js','utf8');
+const start=src.indexOf('function relayFrameMetric('),end=src.indexOf('let visualLastDraw=',start);
+assert(start>=0&&end>start);
+const ctx=vm.createContext({performance:{now:()=>101.5},raveStageBackend:'hybrid-webgl2',relayRenderDiagnostic:{current:{frames:0,drawSum:0,stageSum:0,lightSum:0,max:0,late:0,pixels:0}}});
+vm.runInContext(src.slice(start,end),ctx);
+vm.runInContext('relayFrameMetric(100,.016,.4,.2,721,721);relayFrameMetric(99,.041,.7,.3,721,721);relayFrameMetric(100,.04,.3,.1,1,1)',ctx);
+const a=ctx.relayRenderDiagnostic.current;assert.equal(a.frames,3);assert.equal(a.late,1);assert.equal(a.pixels,519841);assert.equal(a.backend,'hybrid-webgl2');assert.equal(a.max,2.5);
+ctx.relayRenderDiagnostic.current=null;vm.runInContext('relayFrameMetric(100,.1,0,0,1,1)',ctx);
+ctx.relayRenderDiagnostic=null;vm.runInContext('relayFrameMetric(100,.1,0,0,1,1)',ctx);
+assert(src.includes('try{relayFrameMetric(started,realDt,stageMs,performance.now()-lightStart,w,h)}catch(error)'));
+console.log('Diagnostic samples, real late-frame interval and disabled sampler passed');
