@@ -3,7 +3,7 @@ import hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, 
 REPO='BigBrain244466666/Relay'
 BASE='https://github.com/'+REPO+'/releases/download/'
 API='https://api.github.com/repos/'+REPO+'/releases?per_page=100'
-VERSION='5.13.10'
+VERSION='5.14.0'
 MAX=512*1024*1024
 
 def version(s):

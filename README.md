@@ -1,4 +1,4 @@
-# Relay Music 5.13.10 — Broad Bass Fold and Native Window Controls
+# Relay Music 5.14.0 — Performance Foundation
 
 - Variable-width mirrored spectral ribbon, with a thinner defined core and a longer, low-opacity outer fade.
 - Good beats pulse the ribbon and cover; whole-stage motion requires an unusually strong bass transient.
@@ -286,3 +286,6 @@ Explicit artwork and control grid placement prevents wide-screen overlap. A stro
 
 ### 5.13.10
 Broad bass contraction replaces artificial raised shoulders, native Windows window controls replace custom caption, and speculative hover extraction and startup recommendation fetching are disabled. Explicit search, playback, downloads and recommendation refresh still work. Memory reduction requires a Windows measurement; Deno remains available for real YouTube requests.
+
+### 5.14.0
+Windows shares the local server and window host in one Python interpreter by default. The selected media-engine environment remains isolated and is invoked only for extraction. `--separate-server` restores the previous architecture for troubleshooting. WebView2 is asked to reduce memory when minimized or hidden, where supported; audio and scripts are not suspended. Unchanged embedded files are not rewritten at each launch. The visualizer, playback, UI, library and sync features are unchanged. Windows working-set and commit measurements are required to quantify savings.

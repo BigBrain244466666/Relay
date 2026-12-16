@@ -24,7 +24,7 @@ import (
 //go:embed assets/README.md assets/app.js assets/icon-192.png assets/icon-512.png assets/icon.svg assets/index.html assets/manifest.webmanifest assets/provider-config.example.json assets/providers.py assets/devices.py assets/internet_connect.py assets/shares.py assets/server.py assets/streaming.py assets/media_proxy.py assets/transfers.py assets/nearby.py assets/offline_sync.py assets/desktop.py assets/windows_identity.py assets/audio_route.py assets/audio_activity.py assets/release_update.py assets/release-ui.js assets/release.json assets/local_music.py assets/disk_library.py assets/track_level.py assets/effect_export.py assets/pc_transfer.py assets/relay.ico assets/qr-lib.zip assets/style.css assets/sw.js
 var assets embed.FS
 
-const appVersion = "5.13.10"
+const appVersion = "5.14.0"
 const relayURL = "http://localhost:8765"
 
 var input = bufio.NewReader(os.Stdin)
@@ -72,7 +72,11 @@ func extractAssets(dir string) error {
 		if e != nil {
 			return e
 		}
-		if e = write(filepath.Join(dir, x.Name()), b); e != nil {
+		target := filepath.Join(dir, x.Name())
+		if old, err := os.ReadFile(target); err == nil && bytes.Equal(old, b) {
+			continue
+		}
+		if e = write(target, b); e != nil {
 			return e
 		}
 	}
@@ -603,8 +607,11 @@ func start() error {
 		}
 	}
 	mode := "auto"
+	separateServer := false
 	for _, arg := range os.Args[1:] {
 		switch arg {
+		case "--separate-server":
+			separateServer = true
 		case "--skip-update":
 			mode = "skip"
 		case "--rollback-engine":
@@ -624,15 +631,20 @@ func start() error {
 	}
 	startupStage(5, "Preparing local audio engine")
 	startupStage(6, "Starting the private Relay server")
-	cmd := command(app, py, filepath.Join(app, "server.py"))
-	cmd.Env = envWith(map[string]string{"RELAY_COBALT_URL": "", "RELAY_COBALT_KEY": "", "RELAY_NATIVE_COBALT": "0"})
-	relay, e := launch(cmd)
-	if e != nil {
-		return e
-	}
-	defer relay.stop()
-	if e = waitReady(relay, relayReady, 25*time.Second); e != nil {
-		return e
+	var relay *process
+	var relayDone <-chan error
+	if separateServer {
+		cmd := command(app, py, filepath.Join(app, "server.py"))
+		cmd.Env = envWith(map[string]string{"RELAY_COBALT_URL": "", "RELAY_COBALT_KEY": "", "RELAY_NATIVE_COBALT": "0", "RELAY_ENGINE_PYTHON": ""})
+		relay, e = launch(cmd)
+		if e != nil {
+			return e
+		}
+		defer relay.stop()
+		relayDone = relay.done
+		if e = waitReady(relay, relayReady, 25*time.Second); e != nil {
+			return e
+		}
 	}
 	fmt.Println("Starting dedicated Relay window.")
 	startupStage(7, "Opening your music library")
@@ -646,13 +658,17 @@ func start() error {
 	defer os.Remove(readyPath)
 	windowCmd := command(app, desktopPy, filepath.Join(app, "desktop.py"))
 	launcherPath, _ := os.Executable()
-	windowCmd.Env = envWith(map[string]string{"RELAY_DESKTOP_READY": readyPath, "RELAY_LAUNCHER_EXE": launcherPath})
+	hostEnv := map[string]string{"RELAY_DESKTOP_READY": readyPath, "RELAY_LAUNCHER_EXE": launcherPath, "RELAY_COBALT_URL": "", "RELAY_COBALT_KEY": "", "RELAY_NATIVE_COBALT": "0", "RELAY_ENGINE_PYTHON": py, "RELAY_EMBED_SERVER": "0"}
+	if !separateServer {
+		hostEnv["RELAY_EMBED_SERVER"] = "1"
+	}
+	windowCmd.Env = envWith(hostEnv)
 	window, e := launch(windowCmd)
 	if e != nil {
 		return e
 	}
 	defer window.stop()
-	if e = waitReady(window, func() bool { return exists(readyPath) }, 90*time.Second); e != nil {
+	if e = waitReady(window, func() bool { return exists(readyPath) && relayReady() }, 90*time.Second); e != nil {
 		return fmt.Errorf("Desktop could not open: %w", e)
 	}
 	closeSplash()
@@ -667,7 +683,7 @@ func start() error {
 			return fmt.Errorf("Desktop window failed: %v", e)
 		}
 		return nil
-	case e := <-relay.done:
+	case e := <-relayDone:
 		return fmt.Errorf("Relay stopped: %v", e)
 	}
 }

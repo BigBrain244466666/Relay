@@ -15,7 +15,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class ReleaseUpdates {
-    static final String CURRENT="5.13.10", REPO="https://github.com/BigBrain244466666/Relay/releases/download/", API="https://api.github.com/repos/BigBrain244466666/Relay/releases?per_page=100";
+    static final String CURRENT="5.14.0", REPO="https://github.com/BigBrain244466666/Relay/releases/download/", API="https://api.github.com/repos/BigBrain244466666/Relay/releases?per_page=100";
     static volatile boolean foreground;
     static final long MAX=512L*1024*1024;
     final Activity a; final Button badge; final android.content.SharedPreferences prefs; final Handler ui=new Handler(Looper.getMainLooper());

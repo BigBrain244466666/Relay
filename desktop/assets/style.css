@@ -418,7 +418,7 @@ body.relay-custom-chrome > header{border-top:0;box-shadow:none}
 .now-playing .visual-top,.now-playing .visual-details{position:relative;z-index:2}
 #raveLights{opacity:.86}
 
-/* 5.13.10: fit the entire Now Playing scene to its viewport, not its content height. */
+/* 5.14.0: fit the entire Now Playing scene to its viewport, not its content height. */
 body.now-playing{overflow:hidden}
 .now-playing .visual-page{overflow:hidden;overscroll-behavior:none}
 .now-playing .visual-content{height:100%;min-height:0;max-height:100%;box-sizing:border-box;grid-template-rows:auto minmax(0,1fr) auto;align-content:stretch;gap:clamp(4px,1vh,12px);padding:clamp(6px,1.5vh,20px) clamp(8px,2.5vw,40px)}
@@ -443,11 +443,11 @@ body.now-playing{overflow:hidden}
 /* Low-memory scene: the theme lighting canvas supplies the soft bloom; no full-screen image blur. */
 .now-playing .visual-backdrop,.relay-light .now-playing .visual-backdrop{filter:none!important;transform:none!important;opacity:.24!important}
 
-/* 5.13.10: explicit grid areas keep the artwork slot and controls separate. */
+/* 5.14.0: explicit grid areas keep the artwork slot and controls separate. */
 .now-playing .visual-content>.visual-stage-slot{grid-area:2/1;max-width:100%;width:100%;}
 .now-playing .visual-content>.visual-details{grid-area:3/1;min-width:0;}
 @media(min-width:700px) and (min-aspect-ratio:6/5){.now-playing .visual-content>.visual-details{grid-area:2/2}.now-playing .visual-content>.visual-stage-slot{grid-area:2/1}}
 @media(max-width:699px) and (max-height:440px){.now-playing .visual-content>.visual-details{grid-area:2/1}}
 
-/* 5.13.10: consistent update action sizing. */
+/* 5.14.0: consistent update action sizing. */
 #releaseDialog .release-actions{align-items:stretch;grid-template-columns:1fr 2fr;gap:10px}#releaseDialog .release-actions button{min-height:44px;height:44px;align-self:stretch;margin:0;display:flex;align-items:center;justify-content:center;line-height:1.2;font-size:14px;box-shadow:none}#releaseDialog .release-actions .primary{font-weight:650}

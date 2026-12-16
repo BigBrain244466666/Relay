@@ -16,6 +16,15 @@ if os.name == 'nt':
     except Exception as e: print('Process identity:', e, flush=True)
 
 import webview
+# The launcher validates the isolated media engine before starting this host.
+# Reuse the UI interpreter for HTTP/library services; yt-dlp still runs separately on demand.
+_local_server=None
+_local_thread=None
+if os.name=='nt' and os.environ.get('RELAY_EMBED_SERVER')=='1':
+    import server, threading
+    _local_server=server.create_local_server()
+    _local_thread=threading.Thread(target=_local_server.serve_forever,name='relay-local-http',daemon=True)
+    _local_thread.start()
 webview.settings['ALLOW_DOWNLOADS'] = True
 webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
 webview.settings['OPEN_DEVTOOLS_IN_DEBUG'] = False
@@ -346,8 +355,45 @@ def install_power_monitor():
         SystemEvents.PowerModeChanged += _power_handler
     except Exception as e: print('Power monitor unavailable:', e, flush=True)
 
+_memory_policy_installed=False
+def install_memory_policy():
+    global _memory_policy_installed
+    if os.name!='nt' or _memory_policy_installed: return
+    try:
+        from System.Windows.Forms import FormWindowState
+        from Microsoft.Web.WebView2.Core import CoreWebView2MemoryUsageTargetLevel as Level
+        form=window.native
+        last=[None]
+        def cores(control):
+            core=getattr(control,'CoreWebView2',None)
+            if core is not None: yield core
+            for child in control.Controls: yield from cores(child)
+        def apply(sender=None,event=None):
+            try:
+                low=not form.Visible or form.WindowState==FormWindowState.Minimized
+                if last[0]==low:return
+                found=False
+                for core in cores(form):
+                    core.MemoryUsageTargetLevel=Level.Low if low else Level.Normal
+                    found=True
+                if found:last[0]=low
+            except Exception: pass  # Older WebView2 runtimes keep normal behavior.
+        form.VisibleChanged += apply
+        form.Resize += apply
+        form.Activated += apply
+        _memory_policy_installed=True
+    except Exception: pass
+
 window.events.before_show += install_power_monitor
 window.events.before_show += install_icon
 window.events.before_show += install_tray
+window.events.before_show += install_memory_policy
 window.events.loaded += ready
-webview.start(gui='edgechromium' if os.name=='nt' else None, private_mode=False, storage_path=str(root/'desktop-profile'), debug=False)
+try:
+    webview.start(gui='edgechromium' if os.name=='nt' else None, private_mode=False, storage_path=str(root/'desktop-profile'), debug=False)
+finally:
+    if _local_server is not None:
+        _local_server.shutdown()
+        _local_server.server_close()
+        server.CONNECT.stop()
+        server.disable_devices()

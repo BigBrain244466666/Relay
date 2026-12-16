@@ -14,7 +14,7 @@ import effect_export
 import pc_transfer
 from internet_connect import InternetConnect
 import base64
-from importlib.metadata import version, PackageNotFoundError
+from importlib.metadata import version, PackageNotFoundError, distributions
 import argparse, json, re, shutil, subprocess, sys, tempfile, threading, mimetypes, importlib.util, os, html
 from urllib.request import urlopen
 from urllib.parse import urlencode
@@ -144,12 +144,21 @@ def diagnose(message):
         return 'transient', 'Temporary network or service failure. You can retry this download.'
     return 'other', auth_help(message)
 
+# Keep the extractor's isolated environment even when the UI and server share a host.
+ENGINE_PYTHON = os.environ.get('RELAY_ENGINE_PYTHON') or sys.executable
+_engine_versions = None
 def package_version(name):
+    global _engine_versions
+    if os.path.normcase(ENGINE_PYTHON) != os.path.normcase(sys.executable):
+        if _engine_versions is None:
+            site = Path(ENGINE_PYTHON).parent.parent / 'Lib' / 'site-packages'
+            _engine_versions = {re.sub(r'[-_.]+','-',d.metadata.get('Name','')).lower():d.version for d in distributions(path=[str(site)])}
+        return _engine_versions.get(re.sub(r'[-_.]+','-',name).lower())
     try: return version(name)
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.13.10','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.14.0','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -344,7 +353,7 @@ def convert_mp3(source, target, quality, limit, job, expected_duration=None, idl
     print(f'[Relay conversion] Validated {target.stat().st_size} bytes in {time.monotonic()-start:.1f}s',flush=True)
     return target
 
-BASE = [sys.executable,'-m','yt_dlp','--ignore-config','--cache-dir',str(ROOT.parent/'extractor-cache'),'--no-colors','--socket-timeout','20']
+BASE = [ENGINE_PYTHON,'-m','yt_dlp','--ignore-config','--cache-dir',str(ROOT.parent/'extractor-cache'),'--no-colors','--socket-timeout','20']
 # PATH already includes verified tool directories; explicitly select Deno and co-located FFmpeg tools.
 if os.environ.get('RELAY_DENO') and providers.tool('deno'): BASE += ['--js-runtimes','deno:'+providers.tool('deno')]
 if os.environ.get('RELAY_FFMPEG') and providers.tool('ffmpeg') and providers.tool('ffprobe') and Path(providers.tool('ffmpeg')).parent == Path(providers.tool('ffprobe')).parent: BASE += ['--ffmpeg-location',str(Path(providers.tool('ffmpeg')).parent)]
@@ -623,7 +632,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.13.10','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.14.0','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream-status':
             query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
@@ -1051,26 +1060,37 @@ class Handler(BaseHTTPRequestHandler):
             else: self.close_connection=True
         finally: DOWNLOAD.release()
 
+def create_local_server(host='127.0.0.1', port=8765, youtube_browser=None):
+    """Bind and initialize before the GUI navigates. Standalone mode uses this too."""
+    global AUTH_BROWSER, DEVICE_STORE, SHARES
+    if host!='127.0.0.1': raise ValueError('Use Settings > Devices for authenticated LAN access.')
+    listener=ThreadingHTTPServer((host,port),Handler)
+    try:
+        AUTH_BROWSER=youtube_browser
+        if AUTH_BROWSER: print(f'Optional local browser-session mode: {AUTH_BROWSER}. No cookie file is exported. Only authorized downloads. Account restrictions are possible.',flush=True)
+        if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
+        if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
+        DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
+        migration=ROOT.parent/'tls-pairing-v1'
+        if not migration.exists():
+            DEVICE_STORE.revoke(); DEVICE_STORE.set_enabled(False); migration.write_text('TLS only',encoding='ascii')
+        SHARES=shares.Shares(ROOT.parent/'audio-shares'); SHARES.prune()
+        def expire_shares():
+            while True:
+                time.sleep(300); SHARES.prune(); transfers.prune(ROOT.parent/"transfer-exports")
+        threading.Thread(target=expire_shares,daemon=True).start()
+        if DEVICE_STORE.data.get('enabled') and not AUTH_BROWSER:
+            try: enable_devices(); CONNECT.start(); print(f'Paired device access enabled on private network port {DEVICE_PORT}.',flush=True)
+            except OSError as e: print(f'Device listener unavailable: {e}',flush=True)
+        print(f'Relay Music 5.14.0: http://{host}:{listener.server_port}',flush=True)
+        return listener
+    except BaseException:
+        listener.server_close()
+        raise
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8765); p.add_argument('--host',default='127.0.0.1'); p.add_argument('--youtube-browser',choices=('firefox','chrome','edge')); args=p.parse_args()
-    AUTH_BROWSER=args.youtube_browser
-    if AUTH_BROWSER and args.host!='127.0.0.1': p.error('Browser-session mode must bind to 127.0.0.1 only.')
-    if AUTH_BROWSER: print(f'Optional local browser-session mode: {AUTH_BROWSER}. No cookie file is exported. Only authorized downloads. Account restrictions are possible.',flush=True)
-    if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
-    if not providers.tool('deno') and not shutil.which('node'): print('NOTICE: No Deno or Node runtime detected. See the official yt-dlp EJS dependency guide in README.',flush=True)
-    if not providers.tool('ffmpeg') or not providers.tool('ffprobe'): print('WARNING: FFmpeg/ffprobe missing. Search still works; MP3 conversion requires both.',flush=True)
-    print(f'Relay Music 5.13.10: http://{args.host}:{args.port}',flush=True)
     if args.host!='127.0.0.1': p.error('Use Settings > Devices for authenticated LAN access.')
-    DEVICE_STORE=devices.DeviceStore(ROOT.parent/'device-state.json')
-    migration=ROOT.parent/'tls-pairing-v1'
-    if not migration.exists():
-        DEVICE_STORE.revoke(); DEVICE_STORE.set_enabled(False); migration.write_text('TLS only',encoding='ascii')
-    SHARES=shares.Shares(ROOT.parent/'audio-shares'); SHARES.prune()
-    def expire_shares():
-        while True:
-            time.sleep(300); SHARES.prune(); transfers.prune(ROOT.parent/"transfer-exports")
-    threading.Thread(target=expire_shares,daemon=True).start()
-    if DEVICE_STORE.data.get('enabled') and not AUTH_BROWSER:
-        try: enable_devices(); CONNECT.start(); print(f'Paired device access enabled on private network port {DEVICE_PORT}.',flush=True)
-        except OSError as e: print(f'Device listener unavailable: {e}',flush=True)
-    ThreadingHTTPServer((args.host,args.port),Handler).serve_forever()
+    if importlib.util.find_spec('yt_dlp') is None: sys.exit('Install dependencies: python -m pip install -U "yt-dlp[default]"')
+    with create_local_server(args.host,args.port,args.youtube_browser) as listener:
+        listener.serve_forever()
