@@ -2,6 +2,8 @@
 import ctypes as c
 import os
 import uuid
+import time
+import threading
 
 
 def descendants(parents, root):
@@ -48,8 +50,19 @@ def other_audio():
     except Exception: return None
 
 
+_process_cache = (0.0, set())
+_process_lock = threading.Lock()
+
+def own_processes():
+    global _process_cache
+    with _process_lock:
+        now=time.monotonic()
+        if not _process_cache[1] or now-_process_cache[0]>=2.0:
+            _process_cache=(now,descendants(windows_processes(),os.getpid()))
+        return _process_cache[1]
+
 def windows_audio():
-    own = descendants(windows_processes(), os.getpid())
+    own = own_processes()
     class GUID(c.Structure):
         _fields_ = [('raw', c.c_ubyte * 16)]
         @classmethod

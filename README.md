@@ -1,4 +1,4 @@
-# Relay Music 5.13.7 — Section-Adaptive Spectrum
+# Relay Music 5.13.8 — Section-Adaptive Spectrum
 
 - Variable-width mirrored spectral ribbon, with a thinner defined core and a longer, low-opacity outer fade.
 - Good beats pulse the ribbon and cover; whole-stage motion requires an unusually strong bass transient.
@@ -268,9 +268,15 @@ Heavy transient pulse gate, smooth decay, upward rounded crests, treble-dependen
 - Broader low-frequency motion, faster attack and gentler high-frequency detail; physical spectrum levels avoid display saturation.
 - Extreme-hit stage movement gate, haze, and classic mode retained.
 
-## 5.13.7 section-adaptive spectrum
+## 5.13.8 section-adaptive spectrum
 
 - Padded desktop drawing surface and unclipped stage; Android parent clipping disabled.
 - Section-relative per-frequency ranges with 1.6/2.4-second time constants; retain absolute signal floor.
 - Expanded bass pitch arc, higher mid/treble contrast, inward valleys, extra radius headroom.
 - Stronger extreme-hit shake; beat-driven themed background glow and subtle particles.
+
+### 5.13.8
+Inward bass folds, selective high-frequency detail, lower renderer workload and viewport-fit Now Playing.
+
+### 5.13.8 desktop optimized refresh (opt1)
+This same-version refresh preserves the 5.13.8 bass fold, filtering and layout. The mini WebView is created on demand and destroyed on close; hidden Now Playing surfaces release their backing buffers and HD cover, drawing budgets are 520k and 160k pixels, background lighting is rendered at reduced resolution, and slow frames fall back to 30 FPS with recovery. The static backdrop uses theme gradients instead of live full-screen image blur. Native audio process snapshots are cached for two seconds, idle route polls are reduced without changing active protection cadence, and zero echo bypasses the wet input. Native Android source is unchanged. The actual Windows working set and private memory still require measurement; no guaranteed 100 MB claim. Quit Relay from the tray before launching this refresh; same-version automatic update detection will not install it.

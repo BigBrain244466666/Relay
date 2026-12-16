@@ -43,3 +43,10 @@ assert.ok(run(`var notes=new Uint8Array(512);notes[2]=240;notes[4]=25;notes[6]=2
 assert.ok(run(`var silent=new Uint8Array(512);var upperNotes=new Uint8Array(512).fill(255,20,430);haloRadius(silent,Math.PI/2,true,0,1.35)<.23&&haloRadius(upperNotes,0,true,0,1.35)>.36&&haloRadius(upperNotes,Math.PI/2-.12,true,0,1.35)>.35`));
 assert.ok(run(`angles.every(a=>haloRadius(maxBins,a,true,1,2,1,1,1)+haloGlowWidth(1,0)*1.25*haloWidthFactor(maxBins,a,true,1,1,1)/2<1)`));
 console.log('Local section recovery, low pitch variability, stronger mids and highs, inward valleys and padded-canvas headroom passed');
+
+assert.ok(run('haloFold(0,.9,1,1)>.15 && haloFold(.2,.9,1,1)<0 && haloFold(0,.2,0,0)===0'));
+assert.ok(run('var noisy=new Float32Array(512).fill(20), clean=new Float32Array(512);noisy.fill(220,180,200);haloDominant(noisy,clean);clean[10]===20&&clean[190]>180&&clean[300]<5'));
+assert.ok(run('haloPoints(bins,0,0,1,true,.8)===haloPoints(bins,0,0,1,true,.8)'));
+console.log('Bass fold, dominant-frequency filter and reused contour buffer passed');
+
+assert.ok(run("noisy[350]=255;haloDominant(noisy,clean);clean[350]>175 && clean[340]<20"));

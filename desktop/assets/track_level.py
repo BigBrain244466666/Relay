@@ -15,7 +15,7 @@ def analyze(ffmpeg, data):
     if not ffmpeg or not data:return 1.
     try:
         # No nested network or file access from untrusted media. Cap decode time/output.
-        proc=subprocess.run([ffmpeg,'-nostdin','-v','error','-protocol_whitelist','pipe','-i','pipe:0','-map','0:a:0','-vn','-sn','-dn','-t','30','-ac','1','-ar','8000','-f','s16le','pipe:1'],input=data,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=2)
+        proc=subprocess.run([ffmpeg,'-nostdin','-v','error','-protocol_whitelist','pipe','-threads','1','-filter_threads','1','-i','pipe:0','-map','0:a:0','-vn','-sn','-dn','-t','30','-ac','1','-ar','8000','-f','s16le','pipe:1'],input=data,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=2)
         raw=proc.stdout[:480000];pcm=array.array('h');pcm.frombytes(raw[:len(raw)//2*2])
         if sys.byteorder!='little':pcm.byteswap()
         return pcm_gain(pcm) if len(pcm)>=4000 else 1.

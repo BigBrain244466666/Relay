@@ -146,7 +146,10 @@ class MiniBridge:
         except Exception: return None
     def hide(self): hide_mini_window()
     def restore(self): restore_main_window(); hide_mini_window()
-mini=webview.create_window('Relay mini player',html="""<!doctype html><meta charset=utf-8><style>
+mini=None
+
+def create_mini_window():
+    return webview.create_window('Relay mini player',html="""<!doctype html><meta charset=utf-8><style>
 html,body{height:100%;overflow:hidden}html{--mini-accent:#99efcc}*{box-sizing:border-box}body{margin:0;padding:0;background:#171e28;color:#eef7f4;font:13px Inter,Segoe UI,system-ui,sans-serif}
 .overlay{height:100%;display:flex;flex-direction:column;justify-content:center;padding:19px 24px;background:linear-gradient(180deg,rgba(21,27,36,.98),rgba(16,22,29,.98));border:0;border-radius:0;box-shadow:none}
 .top{display:flex;align-items:center;gap:14px;min-width:0}.meta{min-width:0;flex:1}.title{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.time{margin-top:4px;color:#9db1ad;font-size:11px}
@@ -154,7 +157,7 @@ html,body{height:100%;overflow:hidden}html{--mini-accent:#99efcc}*{box-sizing:bo
 .row{display:flex;align-items:center;gap:16px;margin-top:15px}.controls{display:flex;gap:10px;align-items:center;flex-shrink:0}.btn{width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:14px;background:#23313d;color:#eff7f2;cursor:pointer;font-size:16px}.btn.big{width:54px;height:54px;border-radius:18px;background:var(--mini-accent);color:#12231d;font-size:21px;font-weight:800}
 .volwrap{margin-left:auto;display:flex;align-items:center;gap:8px;min-width:150px}.volwrap input{flex:1;min-width:84px;accent-color:var(--mini-accent)}.pct{width:42px;text-align:right;color:#b9c9c5;font-size:12px}
 .badge{width:40px;height:40px;border-radius:10px;background:#30404d;color:var(--mini-accent);display:grid;place-items:center;overflow:hidden;flex:none}.badge img{width:100%;height:100%;object-fit:cover}.mini-progress{height:3px;border-radius:99px;background:#ffffff20;overflow:hidden;margin-top:10px}.mini-progress i{display:block;background:var(--mini-accent);height:100%;width:0}.row{margin-top:10px}.btn,.chip{border-radius:50%}.btn.big{border-radius:50%}.volwrap input{height:4px}
-</style><div class=overlay><div class=top><div class=badge id=art>♫</div><div class=meta><div id=t class=title>Relay Music</div><div id=tm class=time>0:00 / 0:00</div></div><div class=actions><button class=chip onclick="api('restore')" aria-label="Open full player">↗</button><button class=chip onclick="api('hide')" aria-label="Close mini player">✕</button></div></div><div class=mini-progress><i id=progress></i></div><div class=row><div class=controls><button class=btn onclick="cmd('prev')" aria-label="Previous">⏮</button><button id=play class="btn big" onclick="cmd('toggle')" aria-label="Play or pause">▶</button><button class=btn onclick="cmd('stop')" aria-label="Stop">■</button><button class=btn onclick="cmd('next')" aria-label="Next">⏭</button><button id=repeat class=btn onclick="cmd('repeat')" aria-label="Repeat one">↻1</button></div><div class=volwrap><input id=vol type=range min=0 max=200 value=85 aria-label="Volume"><div id=v class=pct>85%</div></div></div></div><script>let busy=false,drag=false;const el=id=>document.getElementById(id);function show(s){if(!s)return;if(s.accent)document.documentElement.style.setProperty('--mini-accent',s.accent);el('t').textContent=s.title;el('progress').style.width=(100*(s.progress||0))+'%';if(el('art').dataset.src!==(s.art||'')){el('art').dataset.src=s.art||'';el('art').textContent='♫';if((s.art||'').startsWith('https://')||(s.art||'').startsWith('http://')){const img=new Image();img.onload=()=>{if(el('art').dataset.src===s.art)el('art').replaceChildren(img)};img.src=s.art}}el('tm').textContent=s.position+' / '+s.duration;el('play').textContent=s.playing?'Ⅱ':'▶';el('repeat').style.color=s.repeatOne?'var(--mini-accent)':'';el('repeat').setAttribute('aria-pressed',String(s.repeatOne));if(!drag)el('vol').value=s.volume;el('v').textContent=(drag?el('vol').value:s.volume)+'%'}async function api(n){return window.pywebview.api[n]()}async function cmd(c,v=0){try{show(await window.pywebview.api.command(c,v))}catch{}}el('vol').onpointerdown=()=>drag=true;el('vol').oninput=()=>{el('v').textContent=el('vol').value+'%'};el('vol').onchange=()=>{drag=false;cmd('volume',Number(el('vol').value))};window.addEventListener('pywebviewready',()=>{setInterval(async()=>{if(busy||document.hidden)return;busy=true;try{show(await api('state'))}catch{}finally{busy=false}},700)})</script>""",width=564,height=196,min_size=(564,196),on_top=True,hidden=True,resizable=False,js_api=MiniBridge(),background_color='#171e28',frameless=True,easy_drag=True)
+</style><div class=overlay><div class=top><div class=badge id=art>♫</div><div class=meta><div id=t class=title>Relay Music</div><div id=tm class=time>0:00 / 0:00</div></div><div class=actions><button class=chip onclick="api('restore')" aria-label="Open full player">↗</button><button class=chip onclick="api('hide')" aria-label="Close mini player">✕</button></div></div><div class=mini-progress><i id=progress></i></div><div class=row><div class=controls><button class=btn onclick="cmd('prev')" aria-label="Previous">⏮</button><button id=play class="btn big" onclick="cmd('toggle')" aria-label="Play or pause">▶</button><button class=btn onclick="cmd('stop')" aria-label="Stop">■</button><button class=btn onclick="cmd('next')" aria-label="Next">⏭</button><button id=repeat class=btn onclick="cmd('repeat')" aria-label="Repeat one">↻1</button></div><div class=volwrap><input id=vol type=range min=0 max=200 value=85 aria-label="Volume"><div id=v class=pct>85%</div></div></div></div><script>let busy=false,drag=false;const el=id=>document.getElementById(id);function show(s){if(!s)return;if(s.accent)document.documentElement.style.setProperty('--mini-accent',s.accent);el('t').textContent=s.title;el('progress').style.width=(100*(s.progress||0))+'%';if(el('art').dataset.src!==(s.art||'')){el('art').dataset.src=s.art||'';el('art').textContent='♫';if((s.art||'').startsWith('https://')||(s.art||'').startsWith('http://')){const img=new Image();img.onload=()=>{if(el('art').dataset.src===s.art)el('art').replaceChildren(img)};img.src=s.art}}el('tm').textContent=s.position+' / '+s.duration;el('play').textContent=s.playing?'Ⅱ':'▶';el('repeat').style.color=s.repeatOne?'var(--mini-accent)':'';el('repeat').setAttribute('aria-pressed',String(s.repeatOne));if(!drag)el('vol').value=s.volume;el('v').textContent=(drag?el('vol').value:s.volume)+'%'}async function api(n){return window.pywebview.api[n]()}async function cmd(c,v=0){try{show(await window.pywebview.api.command(c,v))}catch{}}el('vol').onpointerdown=()=>drag=true;el('vol').oninput=()=>{el('v').textContent=el('vol').value+'%'};el('vol').onchange=()=>{drag=false;cmd('volume',Number(el('vol').value))};window.addEventListener('pywebviewready',()=>{setInterval(async()=>{if(busy||document.hidden)return;busy=true;try{show(await api('state'))}catch{}finally{busy=false}},700)})</script>""",width=564,height=196,min_size=(564,196),on_top=True,hidden=False,resizable=False,js_api=MiniBridge(),background_color='#171e28',frameless=True,easy_drag=True)
 closing_main=False
 _quitting=False
 _tray=None
@@ -164,8 +167,13 @@ mini_visible=False
 main_hidden=False
 
 def show_mini_window():
-    global mini_visible
-    mini.show()
+    global mini, mini_visible
+    if mini is None:
+        mini=create_mini_window()
+        mini.events.closing += close_mini
+        mini.events.closed += mini_closed
+    else:
+        mini.show()
     mini_visible=True
 
 def restore_main_window():
@@ -178,8 +186,9 @@ def hide_mini_window():
     # Without a tray, the last visible window must never disappear.
     if main_hidden and _tray is None and not _quitting:
         restore_main_window()
-    mini.hide()
     mini_visible=False
+    if mini is not None:
+        mini.destroy()
 
 def close_to_tray():
     global main_hidden
@@ -207,14 +216,21 @@ def close_main():
     if _tray is not None:
         _tray.Visible=False
         _tray.Dispose()
-    mini.destroy()
+    if mini is not None:
+        mini.destroy()
 def close_mini():
-    if not closing_main:
-        hide_mini_window()
-        return False
+    global mini_visible
+    if not closing_main and main_hidden and _tray is None and not _quitting:
+        restore_main_window()
+    mini_visible=False
+    return True
+
+def mini_closed():
+    global mini, mini_visible
+    mini=None
+    mini_visible=False
 window.events.closing += close_to_tray
 window.events.closed += close_main
-mini.events.closing += close_mini
 
 _native_icon = None
 
@@ -298,7 +314,8 @@ def ready():
     global _shell_recovery_attempted
     try:
         displayed=window.evaluate_js("document.querySelector('meta[name=relay-version]')?.content || ''")
-        if displayed!=APP_VERSION and not _shell_recovery_attempted:
+        build=window.evaluate_js("document.querySelector('meta[name=relay-build]')?.content || ''")
+        if (displayed!=APP_VERSION or build!='opt1') and not _shell_recovery_attempted:
             _shell_recovery_attempted=True
             print('Stale frontend:',displayed,'expected:',APP_VERSION,flush=True)
             target=json.dumps('http://localhost:8765/?relay='+APP_VERSION+'&refresh='+uuid.uuid4().hex)

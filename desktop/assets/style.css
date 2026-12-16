@@ -417,3 +417,28 @@ body.relay-custom-chrome > header{border-top:0;box-shadow:none}
 .now-playing .visual-stage #visualCanvas{inset:auto;left:50%;top:50%;width:200%;height:200%;max-width:none;max-height:none;transform:translate(-50%,-50%);background:transparent;border:0;pointer-events:none}
 .now-playing .visual-top,.now-playing .visual-details{position:relative;z-index:2}
 #raveLights{opacity:.86}
+
+/* 5.13.8: fit the entire Now Playing scene to its viewport, not its content height. */
+body.now-playing{overflow:hidden}
+.now-playing .visual-page{overflow:hidden;overscroll-behavior:none}
+.now-playing .visual-content{height:100%;min-height:0;max-height:100%;box-sizing:border-box;grid-template-rows:auto minmax(0,1fr) auto;align-content:stretch;gap:clamp(4px,1vh,12px);padding:clamp(6px,1.5vh,20px) clamp(8px,2.5vw,40px)}
+.now-playing .visual-stage{height:100%;width:auto;min-width:0;min-height:0;max-width:100%;max-height:640px;aspect-ratio:1;overflow:visible;justify-self:center}
+.now-playing .visual-details{min-height:0;max-height:100%;padding:0;gap:clamp(4px,.85vh,10px)}
+.now-playing .visual-details h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.15;max-height:2.3em}
+.now-playing .visual-details p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.now-playing .inline-lyrics{max-height:clamp(36px,10vh,88px);overflow:hidden;padding:2px 4px;gap:3px}
+.now-playing #inlineLyric{max-height:2.5em;overflow:hidden}
+.now-playing .visual-primary-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(min-width:700px) and (min-aspect-ratio:6/5){.now-playing .visual-content{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.now-playing .visual-stage{grid-row:2;grid-column:1}.now-playing .visual-details{grid-row:2;grid-column:2}}
+@media(max-height:650px){.now-playing .visual-details{gap:4px}.now-playing .visual-details h2{-webkit-line-clamp:1;max-height:1.2em}.now-playing .visual-primary-actions button{min-height:26px;padding:3px}.now-playing .visual-controls button{min-height:28px}.now-playing .visual-controls #visualPlay{min-height:36px;min-width:36px}}
+@media(max-height:440px){.now-playing .visual-content{gap:3px;padding:4px 8px}.now-playing .visual-details{gap:2px}.now-playing .visual-top button{min-height:24px}.now-playing .visual-primary-actions button{font-size:10px;min-height:24px}.now-playing .visual-details p{font-size:11px}.now-playing .visual-controls button{min-height:24px}.now-playing .visual-controls #visualPlay{min-height:30px;min-width:30px}}
+@media(max-width:699px) and (max-height:440px){.now-playing .visual-stage{display:none}.now-playing .visual-content{grid-template-rows:auto minmax(0,1fr)}.now-playing .visual-details{grid-row:2}}
+
+/* The slot measures the actual free grid track. The oversized halo may spill across it. */
+.now-playing .visual-page{overflow:clip}
+.now-playing .visual-stage-slot{grid-column:1;grid-row:2;align-self:stretch;justify-self:stretch;min-width:0;min-height:0;display:grid;place-items:center;container-type:size;overflow:visible;position:relative}
+.now-playing .visual-stage-slot .visual-stage{grid-area:1/1;width:min(100cqw,100cqh,640px);height:min(100cqw,100cqh,640px);max-width:none;max-height:none;aspect-ratio:1;align-self:center;justify-self:center}
+@media(max-width:699px) and (max-height:440px){.now-playing .visual-stage-slot{display:none}}
+
+/* Low-memory scene: the theme lighting canvas supplies the soft bloom; no full-screen image blur. */
+.now-playing .visual-backdrop,.relay-light .now-playing .visual-backdrop{filter:none!important;transform:none!important;opacity:.24!important}
