@@ -1,4 +1,4 @@
-# Relay Music 5.13.8 — Section-Adaptive Spectrum
+# Relay Music 5.13.10 — Broad Bass Fold and Native Window Controls
 
 - Variable-width mirrored spectral ribbon, with a thinner defined core and a longer, low-opacity outer fade.
 - Good beats pulse the ribbon and cover; whole-stage motion requires an unusually strong bass transient.
@@ -283,3 +283,6 @@ This same-version refresh preserves the 5.13.8 bass fold, filtering and layout. 
 
 ### 5.13.9 — Layout and bass fold correction
 Explicit artwork and control grid placement prevents wide-screen overlap. A stronger inward bass fold responds to heavy sustained bass and strong beat accents, with raised shoulders. Retains the 5.13.8 low-memory rendering changes.
+
+### 5.13.10
+Broad bass contraction replaces artificial raised shoulders, native Windows window controls replace custom caption, and speculative hover extraction and startup recommendation fetching are disabled. Explicit search, playback, downloads and recommendation refresh still work. Memory reduction requires a Windows measurement; Deno remains available for real YouTube requests.

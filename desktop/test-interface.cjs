@@ -14,3 +14,5 @@ assert.equal(key(' '),true);assert.equal(calls.pop(),'play');key('ArrowLeft');as
 function dialog(id){return {id,tagName:'DIALOG',open:true,getBoundingClientRect:()=>({left:10,right:50,top:10,bottom:50}),close(){this.open=false}}}
 modal=dialog('releaseDialog');assert.equal(key(' '),false);function pointer(type,x,y){events[type]({target:modal,button:0,clientX:x,clientY:y})}pointer('pointerdown',20,20);pointer('click',2,2);assert.equal(modal.open,true);pointer('pointerdown',2,2);pointer('click',2,2);assert.equal(calls.pop(),'later');assert.equal(modal.open,false);modal=dialog('settings');pointer('pointerdown',2,2);pointer('click',2,2);assert.equal(modal.open,false);
 console.log('Release formatting, safe text, keyboard and modal dismissal assertions passed.');
+
+assert.deepEqual(noteRows("v5.13.10\n**Full Changelog**: https://example.com").map(r=>r.kind),["version","paragraph"]);

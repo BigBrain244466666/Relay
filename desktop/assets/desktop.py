@@ -21,7 +21,7 @@ webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
 webview.settings['OPEN_DEVTOOLS_IN_DEBUG'] = False
 class Bridge:
     def custom_chrome(self):
-        return os.name == 'nt'
+        return False  # Native Windows caption handles resize, maximize and minimize.
     def window_action(self, action):
         if os.name != 'nt': return False
         from System import Action
@@ -131,7 +131,7 @@ try:migrate_previous_backup()
 except Exception as e:print('Backup migration:',e,flush=True)
 
 APP_VERSION = json.loads(pathlib.Path(__file__).with_name('release.json').read_text(encoding='utf-8'))['version']
-window = webview.create_window('Relay Music', 'http://localhost:8765/?relay='+APP_VERSION, width=1180, height=800, min_size=(720,520), text_select=True, background_color='#11151d', frameless=os.name=='nt', easy_drag=False, js_api=Bridge())
+window = webview.create_window('Relay Music', 'http://localhost:8765/?relay='+APP_VERSION, width=1180, height=800, min_size=(720,520), text_select=True, background_color='#11151d', frameless=False, easy_drag=False, js_api=Bridge())
 
 # A separate native always-on-top window controls the existing player, not a second audio engine.
 class MiniBridge:

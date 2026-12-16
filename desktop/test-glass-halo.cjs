@@ -11,11 +11,11 @@ console.log('Asymmetry, dynamic range at maximum signal, frequency response, sil
 
 assert.equal(run('haloStrokeScale(0)'),1.8);assert.ok(run('haloStrokeScale(1)>haloStrokeScale(0)'));assert.ok(run('haloStrokeScale(5)===haloStrokeScale(1)'));assert.ok(run('.695+.28*1.5/2<1'));console.log('Thicker bass-reactive ribbon stays within canvas');
 
-assert.ok(run('Math.max(...angles.map(a=>haloRadius(new Uint8Array(512),a,true,1,1.35)))-Math.min(...angles.map(a=>haloRadius(new Uint8Array(512),a,true,1,1.35)))>.06'));assert.ok(run('Math.max(...angles.map(a=>haloRadius(bins,a,true,1,1.35)))-Math.max(...angles.map(a=>haloRadius(bins,a,true,.1,1.35)))>.035'));console.log('Bass drop radial tension and contrast passed');
+assert.ok(run('haloRadius(bins,-Math.PI/2,true,1,1.35)<.265 && haloRadius(bins,0,true,1,1.35)>haloRadius(bins,0,true,.1,1.35)'));console.log('Bass top contracts while side response remains active');
 assert.ok(run('angles.every(a=>Math.abs(haloRadius(bins,a,true,.8,1.35,2,.5)-haloRadius(bins,Math.PI-a,true,.8,1.35,2,.5))<1e-9)'));
 assert.ok(run('angles.some(a=>Math.abs(haloRadius(bins,a,true,.9,1.35,0,0)-haloRadius(bins,a,true,.9,1.35,1,.7))>.02)'));console.log('Left/right symmetry and independent traveling beat accents passed');
 
-assert.ok(run("var quiet=angles.map(a=>haloRadius(bins,a,true,.1,1.35,0,0));var impact=angles.map(a=>haloRadius(bins,a,true,.75,1.35,0,1));Math.max(...impact)-Math.max(...quiet)>.07 && Math.max(...impact)-Math.min(...impact)>.09"));console.log("Dramatic peak/valley contrast on individual beat");
+assert.ok(run("var quiet=angles.map(a=>haloRadius(bins,a,true,.1,1.35,0,0));var impact=angles.map(a=>haloRadius(bins,a,true,.75,1.35,0,1));Math.max(...impact.map((v,i)=>v-quiet[i]))>.07 && Math.max(...impact)-Math.min(...impact)>.09"));console.log("Dramatic peak/valley contrast on individual beat");
 
 for(const b of [0,.5,1]){assert.ok(run(`haloCoreWidth(${b})<.009*haloStrokeScale(${b})`));assert.ok(run(`haloGlowWidth(${b},0)>=.235`));assert.ok(run(`haloGlowOpacity(${b},0,16)<.0001`));assert.ok(run(`Array.from({length:16},(_,i)=>haloGlowOpacity(${b},i,16)).every((v,i,a)=>i===0||v>a[i-1])`));assert.ok(run(`Math.abs(haloGlowWidth(${b},1)-haloCoreWidth(${b}))<1e-9`));}
 assert.ok(run('var widths=angles.map(a=>haloWidthFactor(bins,a,true,.8,1,.6));Math.max(...widths)>2*Math.min(...widths)'));
@@ -26,9 +26,9 @@ assert.ok(run('haloWidthFactor(bins,Math.PI/2,true,.8,0,1)>haloWidthFactor(bins,
 console.log('Organic width, mirrored taper, feather and heavy upward crest passed');
 
 assert.ok(run('var lowNotes=new Uint8Array(512);lowNotes.fill(240,2,8);var highNotes=new Uint8Array(512);highNotes.fill(240,85,431);haloSharpness(lowNotes)===0&&haloSharpness(highNotes)>.8'));
-assert.ok(run('var top=-Math.PI/2+Math.PI*.19,bot=Math.PI/2-Math.PI*.19;haloRadius(bins,top,true,.9,1.35,0,.8,1)>haloRadius(bins,bot,true,.9,1.35,0,.8,1)+.035'));
+assert.ok(run('var top=-Math.PI/2+Math.PI*.19;haloRadius(bins,top,true,.9,1.35,0,.8,1)<haloRadius(bins,top,true,.2,1.35,0,0,0)-.04'));
 assert.ok(run('var aList=Array.from({length:256},(_,i)=>i*Math.PI/128);var curvature=(freq)=>{let r=aList.map(a=>haloRadius(freq,a,true,0,1.35));return r.reduce((s,x,i)=>s+Math.abs(r[(i+1)%256]+r[(i+255)%256]-2*x),0)};curvature(highNotes)>curvature(lowNotes)*1.5'));
-console.log('Treble-dependent sharpness and upward crest bias passed');
+console.log('Treble-dependent sharpness and strong upper contraction passed');
 
 assert.ok(run('haloPitchBin(0,512)===2 && haloPitchBin(1,512)===430 && haloPitchBin(.25,512)<haloPitchBin(.5,512) && haloPitchBin(.5,512)<haloPitchBin(.75,512)'));
 assert.ok(run('angles.every(a=>haloRadius(bins,a,true,.8,1.35,0,0)===haloRadius(bins,a,true,.8,1.35,1,0))'));
@@ -44,7 +44,7 @@ assert.ok(run(`var silent=new Uint8Array(512);var upperNotes=new Uint8Array(512)
 assert.ok(run(`angles.every(a=>haloRadius(maxBins,a,true,1,2,1,1,1)+haloGlowWidth(1,0)*1.25*haloWidthFactor(maxBins,a,true,1,1,1)/2<1)`));
 console.log('Local section recovery, low pitch variability, stronger mids and highs, inward valleys and padded-canvas headroom passed');
 
-assert.ok(run('haloFold(0,.9,1,1)>.15 && haloFold(.2,.9,1,1)<0 && haloFold(0,.2,0,0)===0'));
+assert.ok(run('haloFold(0,.9,1,1)>.9 && haloFold(.2,.9,1,1)>.6 && haloFold(.4,.9,1,1)<.05 && haloFold(0,.2,0,0)===0'));
 assert.ok(run('var noisy=new Float32Array(512).fill(20), clean=new Float32Array(512);noisy.fill(220,180,200);haloDominant(noisy,clean);clean[10]===20&&clean[190]>180&&clean[300]<5'));
 assert.ok(run('haloPoints(bins,0,0,1,true,.8)===haloPoints(bins,0,0,1,true,.8)'));
 console.log('Bass fold, dominant-frequency filter and reused contour buffer passed');
@@ -52,7 +52,7 @@ console.log('Bass fold, dominant-frequency filter and reused contour buffer pass
 assert.ok(run("noisy[350]=255;haloDominant(noisy,clean);clean[350]>175 && clean[340]<20"));
 
 // Actual sustained-bass geometry, not just a nonzero fold coefficient.
-assert.ok(run(`var sustained=new Uint8Array(512).fill(230);haloRadius(sustained,-Math.PI/2+Math.PI*.215,true,.9,1.35,0,0,.6)-haloRadius(sustained,-Math.PI/2,true,.9,1.35,0,0,.6)>.18`));
-assert.ok(run(`haloRadius(sustained,-Math.PI/2+Math.PI*.215,true,.9,1.35,0,0,0)-haloRadius(sustained,-Math.PI/2,true,.9,1.35,0,0,0)>.15`));
+assert.ok(run(`var sustained=new Uint8Array(512).fill(230);haloRadius(sustained,-Math.PI/2,true,.9,1.35,0,0,.6)<.265 && haloRadius(sustained,-Math.PI/2+Math.PI*.15,true,.9,1.35,0,0,.6)<haloRadius(sustained,-Math.PI/2+Math.PI*.15,true,.2,1.35,0,0,.6)-.12`));
+assert.ok(run(`haloRadius(sustained,-Math.PI/2,true,.9,1.35,0,0,0)<.265 && haloRadius(sustained,-Math.PI/2+Math.PI*.35,true,.9,1.35,0,0,0)-haloRadius(sustained,-Math.PI/2,true,.9,1.35,0,0,0)>.15`));
 assert.ok(run(`haloFold(0,.2,0,0)===0`));
 console.log('Pronounced sustained bass fold, including section-gate fallback, passed');

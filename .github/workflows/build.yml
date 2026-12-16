@@ -298,9 +298,9 @@ jobs:
           VERSION_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          notes=()
+          notes=(--generate-notes)
           [ ! -f "docs/releases/${VERSION_TAG#v}.md" ] || notes=(--notes-file "docs/releases/${VERSION_TAG#v}.md")
-          gh release create "$VERSION_TAG" release/* --verify-tag --generate-notes "${notes[@]}" --title "Relay Music $VERSION_TAG" --latest
+          gh release create "$VERSION_TAG" release/* --verify-tag "${notes[@]}" --title "Relay Music $VERSION_TAG" --latest
 
   web-prepare:
     name: Prepare web edition (opt-in)
