@@ -3,10 +3,10 @@ import ctypes as c
 import os
 import re
 import sys
-import uuid
 import time
 import threading
 import math
+from core_audio_abi import GUID, Key, Variant, ole32, method, check, finish
 
 
 def headphone_name(name):
@@ -132,32 +132,12 @@ _guard_lock = threading.Lock()
 
 
 def windows_route(protect_volume=False):
-    class GUID(c.Structure):
-        _fields_ = [('raw', c.c_ubyte * 16)]
-        @classmethod
-        def parse(cls, v): return cls.from_buffer_copy(uuid.UUID(v).bytes_le)
-    class Key(c.Structure):
-        _fields_ = [('fmtid', GUID), ('pid', c.c_uint32)]
-    class Variant(c.Structure):
-        _fields_ = [('vt', c.c_ushort), ('reserved', c.c_ushort * 3), ('value', c.c_void_p * 2)]
-    # WinDLL avoids implicit HRESULT exceptions, allowing RPC_E_CHANGED_MODE.
-    raw = c.WinDLL('ole32')
-    raw.CoInitializeEx.argtypes = [c.c_void_p, c.c_uint32]
-    raw.CoInitializeEx.restype = c.c_long
+    raw = ole32()
     hr = raw.CoInitializeEx(None, 0)
     if hr < 0 and hr & 0xffffffff != 0x80010106: return None
-    def method(obj, slot, result, *args):
-        vt = c.cast(obj, c.POINTER(c.POINTER(c.c_void_p))).contents
-        return c.WINFUNCTYPE(result, c.c_void_p, *args)(vt[slot])
-    def release(obj):
-        if obj.value: method(obj, 2, c.c_ulong)(obj)
-    def check(hr):
-        if hr < 0: raise OSError(f'Core Audio HRESULT {hr:#x}')
     enumerator, device, store, endpoint_volume = c.c_void_p(), c.c_void_p(), c.c_void_p(), c.c_void_p()
     try:
         clsid=GUID.parse('bcde0395-e52f-467c-8e3d-c4579291692e'); iid=GUID.parse('a95664d2-9614-4f35-a746-de8db63617e6')
-        raw.CoCreateInstance.argtypes=[c.POINTER(GUID),c.c_void_p,c.c_uint32,c.POINTER(GUID),c.POINTER(c.c_void_p)]
-        raw.CoCreateInstance.restype=c.c_long
         check(raw.CoCreateInstance(c.byref(clsid),None,1,c.byref(iid),c.byref(enumerator)))
         hr_device = method(enumerator,4,c.c_long,c.c_int,c.c_int,c.POINTER(c.c_void_p))(enumerator,0,1,c.byref(device))
         if hr_device & 0xffffffff == 0x80070490:  # no default endpoint
@@ -187,8 +167,6 @@ def windows_route(protect_volume=False):
             key = c.wstring_at(endpoint_id.value) if endpoint_id.value else None
         finally:
             if endpoint_id.value:
-                raw.CoTaskMemFree.argtypes = [c.c_void_p]
-                raw.CoTaskMemFree.restype = None
                 raw.CoTaskMemFree(endpoint_id)
         if not key: return headphones
         now = time.monotonic()
@@ -210,8 +188,7 @@ def windows_route(protect_volume=False):
             return headphones if _guard.ready(now) and not _guard.wake_pending else False
     except (OSError,ValueError): return None
     finally:
-        release(endpoint_volume);release(store);release(device);release(enumerator)
-        if hr>=0: raw.CoUninitialize()
+        finish(raw, hr, (endpoint_volume, store, device, enumerator))
 
 
 def mac_route():

@@ -1,9 +1,9 @@
 """Windows playback activity only; no recording, process titles or media content."""
 import ctypes as c
 import os
-import uuid
 import time
 import threading
+from core_audio_abi import GUID, ProcessEntry, ole32, kernel32, method, check, finish
 
 
 def descendants(parents, root):
@@ -16,23 +16,12 @@ def descendants(parents, root):
 
 
 def windows_processes():
-    from ctypes import wintypes as w
-    class Entry(c.Structure):
-        _fields_ = [('size', w.DWORD), ('usage', w.DWORD), ('pid', w.DWORD),
-                    ('heap', c.c_size_t), ('module', w.DWORD), ('threads', w.DWORD),
-                    ('parent', w.DWORD), ('priority', w.LONG), ('flags', w.DWORD),
-                    ('name', w.WCHAR * 260)]
-    k = c.WinDLL('kernel32', use_last_error=True)
-    k.CreateToolhelp32Snapshot.argtypes = [w.DWORD, w.DWORD]
-    k.CreateToolhelp32Snapshot.restype = w.HANDLE
-    k.CloseHandle.argtypes = [w.HANDLE]
-    for name in ('Process32FirstW', 'Process32NextW'):
-        fn = getattr(k, name); fn.argtypes = [w.HANDLE, c.POINTER(Entry)]; fn.restype = w.BOOL
+    k = kernel32()
     snap = k.CreateToolhelp32Snapshot(2, 0)
     if snap == c.c_void_p(-1).value or not snap:
         raise OSError('Process snapshot unavailable')
     try:
-        entry = Entry(); entry.size = c.sizeof(entry); parents = {}
+        entry = ProcessEntry(); entry.size = c.sizeof(entry); parents = {}
         ok = k.Process32FirstW(snap, c.byref(entry))
         if not ok: raise OSError('Process list unavailable')
         while ok:
@@ -63,30 +52,18 @@ def own_processes():
 
 def windows_audio():
     own = own_processes()
-    class GUID(c.Structure):
-        _fields_ = [('raw', c.c_ubyte * 16)]
-        @classmethod
-        def parse(cls, v): return cls.from_buffer_copy(uuid.UUID(v).bytes_le)
-    raw = c.WinDLL('ole32')
-    raw.CoInitializeEx.argtypes = [c.c_void_p, c.c_uint32]; raw.CoInitializeEx.restype = c.c_long
+    raw = ole32()
     hr = raw.CoInitializeEx(None, 0)
     if hr < 0 and hr & 0xffffffff != 0x80010106: return None
     refs = []
     def ptr():
         p = c.c_void_p(); refs.append(p); return p
-    def method(obj, slot, result, *args):
-        vt = c.cast(obj, c.POINTER(c.POINTER(c.c_void_p))).contents
-        return c.WINFUNCTYPE(result, c.c_void_p, *args)(vt[slot])
-    def check(hr):
-        if hr < 0: raise OSError(f'Core Audio HRESULT {hr:#x}')
     def query(obj, guid):
         p = ptr(); g = GUID.parse(guid)
         check(method(obj,0,c.c_long,c.POINTER(GUID),c.POINTER(c.c_void_p))(obj,c.byref(g),c.byref(p)))
         return p
     try:
         enumerator = ptr(); clsid = GUID.parse('bcde0395-e52f-467c-8e3d-c4579291692e'); iid = GUID.parse('a95664d2-9614-4f35-a746-de8db63617e6')
-        raw.CoCreateInstance.argtypes = [c.POINTER(GUID),c.c_void_p,c.c_uint32,c.POINTER(GUID),c.POINTER(c.c_void_p)]
-        raw.CoCreateInstance.restype = c.c_long
         check(raw.CoCreateInstance(c.byref(clsid),None,1,c.byref(iid),c.byref(enumerator)))
         collection = ptr()
         check(method(enumerator,3,c.c_long,c.c_int,c.c_uint32,c.POINTER(c.c_void_p))(enumerator,0,1,c.byref(collection)))
@@ -119,6 +96,4 @@ def windows_audio():
                 except OSError: unknown=True
         return "unknown" if external else "notification" if notification else None if unknown else False
     finally:
-        for obj in reversed(refs):
-            if obj.value: method(obj,2,c.c_ulong)(obj)
-        if hr>=0: raw.CoUninitialize()
+        finish(raw, hr, reversed(refs))

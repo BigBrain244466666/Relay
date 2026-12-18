@@ -8,7 +8,7 @@ _started = None
 # Only disclose these known module names, not arbitrary paths or filenames.
 _known = {'desktop.py', 'server.py', 'audio_route.py', 'audio_activity.py', 'media_proxy.py',
           'streaming.py', 'devices.py', 'disk_library.py', 'providers.py', 'track_level.py',
-          'transfers.py', 'local_music.py', 'release_update.py', 'heap_probe.py'}
+          'transfers.py', 'local_music.py', 'release_update.py', 'heap_probe.py', 'core_audio_abi.py'}
 
 def probe(action):
     global _started
@@ -40,7 +40,8 @@ def probe(action):
             return {'active': False, 'elapsed_seconds': round(time.monotonic() - _started, 1),
                     'new_live_python_mib': mib(current), 'peak_new_python_mib': mib(peak),
                     'tracer_overhead_mib': mib(overhead),
-                    'groups_mib': {k:mib(v) for k,v in sorted(groups.items(), key=lambda x:-x[1])}}
+                    'groups_mib': {k:mib(v) for k,v in sorted(groups.items(), key=lambda x:-x[1])},
+                    'audio_abi_cache': __import__('core_audio_abi').cache_counts()}
         finally:
             tracemalloc.stop()
             _started = None

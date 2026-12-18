@@ -20,7 +20,7 @@ class EmbeddedServerTests(unittest.TestCase):
                 thread=threading.Thread(target=listener.serve_forever,daemon=True);thread.start()
                 try:
                     with closing(http.client.HTTPConnection('127.0.0.1',port,timeout=3)) as c:
-                        c.request('GET','/api/health');r=c.getresponse();self.assertEqual(r.status,200);self.assertEqual(json.loads(r.read())['version'],'5.14.3')
+                        c.request('GET','/api/health');r=c.getresponse();self.assertEqual(r.status,200);self.assertEqual(json.loads(r.read())['version'],'5.14.4')
                         c.request('GET','/');r=c.getresponse();self.assertEqual(r.status,200);self.assertIn(b'Relay',r.read())
                         c.request('GET','/api/health',headers={'Host':'untrusted.example'});r=c.getresponse();self.assertEqual(r.status,403);r.read()
                 finally:

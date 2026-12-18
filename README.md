@@ -1,4 +1,4 @@
-# Relay Music 5.14.3 — Hybrid rendering
+# Relay Music 5.14.4 — Backend allocation optimization
 
 Experimental WebGL2 halo renderer uses persistent contour texture and fixed shader programs, with Canvas fallback and Classic mode retained. Fixed-radius artwork and background glow layers animate opacity instead of shadow radius. Ctrl+Shift+F9 compares hybrid, software and browser Canvas paths; reports requested and actual stage backend. The original frequency geometry, audio processing, library and Android rendering are retained. The diagnostic panel also offers an opt-in Python heap probe and remembers a chosen backend only on explicit request. Windows device memory and visual parity remain to be measured.
 
@@ -300,3 +300,6 @@ The desktop/web renderer requests software-backed Canvas 2D surfaces to avoid ge
 
 ### 5.14.3 diagnostic hotfix
 Correct the render timing counter to use the measured frame interval, and isolate diagnostic sampling failures from the animation loop. No waveform, audio, or normal renderer changes.
+
+### 5.14.4 — Backend allocation optimization
+Windows audio monitoring reuses fixed ctypes ABI definitions, bounded GUID/signature caches and DLL bindings. COM interface pointers are still acquired and released within each poll; no endpoint or session is cached across device changes. Existing poll intervals, headphone safety and interruption decisions are unchanged. The optional heap probe includes cache counts. The hybrid renderer and frontend are unchanged except for version identifiers. Native Go/event-driven audio monitoring is deferred pending Windows measurements; the change is tested with simulated COM calls, not Windows hardware.
