@@ -1,3 +1,7 @@
+# Relay Music 5.16.0
+
+[Full lyrics, library layout, Android scrolling and Liquid Halo timing](docs/releases/5.16.0.md)
+
 # Relay Music 5.15.0
 
 [Playback devices, headset recovery, Android changes and optional Whisper setup](docs/releases/5.15.0.md)

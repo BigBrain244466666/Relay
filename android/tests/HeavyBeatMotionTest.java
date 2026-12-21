@@ -9,5 +9,16 @@ public class HeavyBeatMotionTest {
    if(m.pulseAge==0)hits++;
  }
  check(hits==10);
+ for(int fps:new int[]{30,60,90}){
+   m.reset();float dt=1f/fps;
+   for(int i=0;i<fps;i++)m.step(.06f,0,dt,true);
+   m.step(.60f,1,dt,true);check(m.pulse>.99f);
+   for(int i=1;i<=fps;i++){
+     m.step(i%2==0?.60f:.53f,1,dt,true);
+     check(m.pulseAge>0);
+     if(i*dt<=.04f)check(m.pulse>.99f);
+     if(i*dt>=.15f)check(m.pulse<.15f);
+   }
+ }
  System.out.println("Android absolute bass gate, FFT amplitude and mixed-song pulse timing passed");}
 }

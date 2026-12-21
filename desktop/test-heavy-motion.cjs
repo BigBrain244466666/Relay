@@ -18,3 +18,16 @@ run('resetHeavyMotion(heavyMotion);for(let i=0;i<60;i++)heavyMotionStep(heavyMot
 assert.equal(run('let fastHits=0;for(let i=0;i<90;i++){heavyMotionStep(heavyMotion,i%9===0?.54:.10,1,1/60,true,.25);if(heavyMotion.pulseAge===0)fastHits++}fastHits'),10);
 assert.equal(run('let sustained=0;for(let i=0;i<90;i++){heavyMotionStep(heavyMotion,.55,1,1/60,true,.2);if(heavyMotion.pulseAge===0)sustained++}sustained'),1);
 console.log("Ten 150 ms bass onsets and sustained-note rejection passed");
+for(const fps of [30,60,90]){
+ run('resetHeavyMotion(heavyMotion)');
+ const tick=raw=>run('heavyMotionStep(heavyMotion,'+raw+',1,1/'+fps+',true,.1)');
+ for(let i=0;i<fps;i++)tick(.06);
+ assert.ok(tick(.6).pulse>.99);
+ for(let i=1;i<=fps;i++){
+  const m=tick(i%2?.53:.60);
+  assert.ok(m.pulseAge>0);
+  if(i/fps<=.04)assert.ok(m.pulse>.99);
+  if(i/fps>=.15)assert.ok(m.pulse<.15);
+ }
+}
+console.log('Immediate attack, short hold, plateau rejection and kick separation passed');

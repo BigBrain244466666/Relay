@@ -2,11 +2,11 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.relaymusic.player'
     compileSdk 35
-    defaultConfig { applicationId 'com.relaymusic.player'; minSdk 26; targetSdk 35; versionCode 656; versionName '5.15.0' }
+    defaultConfig { applicationId 'com.relaymusic.player'; minSdk 26; targetSdk 35; versionCode 657; versionName '5.16.0' }
     // Side-by-side test packages keep the regular installation and its data intact.
     def preview = project.hasProperty('relayPreview')
     if (preview) {
-        buildTypes { debug { applicationIdSuffix '.preview' } }
+        buildTypes { debug { applicationIdSuffix '.preview5160' } }
     }
     def relayKey = System.getenv('RELAY_KEYSTORE')
     if (relayKey) {
@@ -24,8 +24,8 @@ android {
     packaging { jniLibs { useLegacyPackaging = true } }
     flavorDimensions 'edition'
     productFlavors {
-        lite { dimension 'edition'; versionNameSuffix '-lite'; buildConfigField 'boolean', 'FULL', 'false'; manifestPlaceholders = [appLabel:(preview ? 'Relay Lite Preview' : 'Relay Music Lite')] }
-        full { dimension 'edition'; applicationIdSuffix '.full'; versionNameSuffix '-full'; buildConfigField 'boolean', 'FULL', 'true'; manifestPlaceholders = [appLabel:(preview ? 'Relay Full Preview' : 'Relay Music Full')] }
+        lite { dimension 'edition'; versionNameSuffix '-lite'; buildConfigField 'boolean', 'FULL', 'false'; manifestPlaceholders = [appLabel:(preview ? 'Relay Lite Preview 5.16' : 'Relay Music Lite')] }
+        full { dimension 'edition'; applicationIdSuffix '.full'; versionNameSuffix '-full'; buildConfigField 'boolean', 'FULL', 'true'; manifestPlaceholders = [appLabel:(preview ? 'Relay Full Preview 5.16' : 'Relay Music Full')] }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

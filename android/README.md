@@ -1,3 +1,7 @@
+# Relay Music 5.16.0 — Library scrolling and full lyrics
+
+Version code 657. Full and Lite keep the standard release identities. Use -PrelayPreview for separate test packages. On Full, tap the current lyric to open synced lyrics or choose Full lyrics in the player menu. Tap Visualizer to return.
+
 # Relay Music 5.15.0 — Playback devices and refreshed player
 
 See CAPTIONS.md in the Android build ZIP or docs/releases/5.15.0.md in the source tree for the optional paired-PC transcription setup. Both Android editions retain their existing playback and update identities; versionCode 656.
