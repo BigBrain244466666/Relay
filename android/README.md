@@ -1,3 +1,7 @@
+# Relay Music 5.14.5 — Faster caption retrieval
+
+See CAPTIONS.md in the Android build ZIP or docs/releases/5.14.5.md in the source tree for the optional paired-PC transcription setup. Both Android editions retain their existing playback and update identities; versionCode 655.
+
 # Relay Music 5.13.8 — Beat-Locked Wave Mapping
 
 - Triple the nominal glow spread compared with 5.13.2; increase the solid core by 30%.

@@ -1,4 +1,6 @@
-# Relay Music 5.14.4 — Backend allocation optimization
+# Relay Music 5.14.5 — Faster captions and rendering resource reuse
+
+[5.14.5 release notes, optional local AI caption setup, and build instructions](docs/releases/5.14.5.md).
 
 Experimental WebGL2 halo renderer uses persistent contour texture and fixed shader programs, with Canvas fallback and Classic mode retained. Fixed-radius artwork and background glow layers animate opacity instead of shadow radius. Ctrl+Shift+F9 compares hybrid, software and browser Canvas paths; reports requested and actual stage backend. The original frequency geometry, audio processing, library and Android rendering are retained. The diagnostic panel also offers an opt-in Python heap probe and remembers a chosen backend only on explicit request. Windows device memory and visual parity remain to be measured.
 

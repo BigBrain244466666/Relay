@@ -1,0 +1,14 @@
+const fs=require('fs'), vm=require('vm'), assert=require('node:assert/strict');
+const s=fs.readFileSync(__dirname+'/assets/app.js','utf8');
+const ctx=vm.createContext({});
+vm.runInContext(s.slice(s.indexOf('function visualBackingDimension'),s.indexOf('function drawRaveLights')),ctx);
+assert.equal(vm.runInContext('visualBackingDimension(1)',ctx),1);
+assert.equal(vm.runInContext('visualBackingDimension(401)',ctx),400);
+assert.equal(vm.runInContext('visualBackingDimension(415)',ctx),400);
+assert.equal(vm.runInContext('visualBackingDimension(416)',ctx),416);
+assert.match(s,/if\(hybrid\)raveHybridDispose\(c\)/);
+assert.match(s,/captionPending\.has\(t\.id\)/);
+assert.match(s,/if\(\(lyricBook\[t\.id\]\|\|t\.lyrics\|\|''\)!==previous\)return false/);
+assert.match(s,/data\.code==='no_captions'/);
+assert.match(s,/localCaptionAuto&&captionSaved\(t\)/);
+console.log('Caption guards, optional AI fallback, backing-size buckets and WebGL disposal passed');

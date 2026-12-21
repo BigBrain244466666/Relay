@@ -9,6 +9,8 @@ import transfers
 import nearby
 import local_music
 import disk_library
+import caption_cache
+import local_captions
 import track_level
 import effect_export
 import pc_transfer
@@ -41,7 +43,7 @@ SEARCH = threading.BoundedSemaphore(2)
 METADATA = threading.BoundedSemaphore(1)
 METADATA_CACHE = {}
 METADATA_LOCK = threading.Lock()
-CAPTIONS = threading.BoundedSemaphore(1)
+CAPTION_CACHE = caption_cache.CaptionCache(ROOT.parent/'caption-cache.sqlite')
 LEVEL = threading.BoundedSemaphore(1)
 STREAM = threading.BoundedSemaphore(2)
 WARM = threading.BoundedSemaphore(1)
@@ -158,7 +160,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.14.4','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.14.5','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -372,9 +374,18 @@ def run(args, timeout, authenticated=False):
 def fetch_captions(video):
     if not VIDEO_ID.fullmatch(video): raise ValueError('Invalid video ID')
     with tempfile.TemporaryDirectory(prefix='relay-captions-') as folder:
-        run(['--no-playlist','--skip-download','--write-subs','--write-auto-subs','--sub-langs','en','--sub-format','vtt','--output',str(Path(folder)/'caption.%(ext)s'),'https://www.youtube.com/watch?v='+video],45)
+        args=['--no-playlist','--skip-download','--ignore-no-formats-error','--retries','1','--extractor-retries','1','--socket-timeout','10','--write-subs','--write-auto-subs','--sub-langs','en','--sub-format','vtt','--output',str(Path(folder)/'caption.%(ext)s'),'https://www.youtube.com/watch?v='+video]
+        # Skip A/V manifest retrieval in the common case, not caption tracks or access checks.
+        try:
+            run(['--extractor-args','youtube:skip=hls,dash']+args,20)
+        except RuntimeError:
+            for incomplete in Path(folder).glob('*.vtt'):incomplete.unlink(missing_ok=True)
         files=sorted(Path(folder).glob('*.vtt'))
-        if not files: raise ValueError('No English captions available for this video. Import an LRC or TXT file instead.')
+        if not files:
+            # Preserve the original manifest path for videos whose captions require it.
+            run(args,35)
+            files=sorted(Path(folder).glob('*.vtt'))
+        if not files: raise caption_cache.CaptionMissing('No English captions available for this video. Generate locally or import an LRC/TXT file.')
         if files[0].stat().st_size>1_000_000: raise ValueError('Caption file too large')
         return files[0].read_text(encoding='utf-8-sig',errors='replace')
 
@@ -632,7 +643,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.14.4','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.14.5','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream-status':
             query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
@@ -763,12 +774,13 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == '/api/captions':
             video=parse_qs(u.query).get('video',[''])[0]
             if not VIDEO_ID.fullmatch(video): return self.send_json(400,{'error':'Invalid video ID'})
-            if not CAPTIONS.acquire(False): return self.send_json(429,{'error':'Caption lookup busy. Try again shortly.'})
-            try: self.send_json(200,{'vtt':fetch_captions(video),'source':'video captions'})
-            except ValueError as e: self.send_json(404,{'error':str(e)})
-            except (RuntimeError,OSError) as e: self.send_json(502,{'error':'Caption retrieval failed: '+str(e)[:300]})
-            finally: CAPTIONS.release()
+            try: self.send_json(200,{'vtt':CAPTION_CACHE.get('yt:'+video,lambda:fetch_captions(video)),'source':'video captions'})
+            except caption_cache.CaptionMissing as e: self.send_json(404,{'error':str(e),'code':'no_captions'})
+            except (caption_cache.CaptionBusy,TimeoutError) as e: self.send_json(429,{'error':str(e) or 'Caption lookup busy. Try again shortly.'})
+            except (ValueError,RuntimeError,OSError) as e: self.send_json(502,{'error':'Caption retrieval failed: '+str(e)[:300]})
             return
+        if u.path == '/api/caption-engine':
+            return self.send_json(200,{'ready':local_captions.ready(ROOT.parent),'remoteEnabled':(ROOT.parent/'speech'/'allow-paired.txt').is_file()})
         if u.path in ('/api/playlist-search','/api/playlist-tracks'):
             if not self.same_origin(): return self.send_json(403,{'error':'Cross-origin request denied'})
             if not SEARCH.acquire(False): return self.send_json(429,{'error':'Search busy. Try again shortly.'})
@@ -829,6 +841,21 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store'); self.send_header('Set-Cookie','relay_device='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000'+'; Secure'); self.end_headers(); self.wfile.write(b'{"paired":true}'); return
         if self.remote() and not getattr(self.server,'secure',False): return self.send_json(403,{'error':'Encrypted pairing required'})
         if not self.device_auth(): return self.send_json(401,{'error':'Pair this device first.'})
+        if self.path=='/api/generate-captions':
+            if self.headers.get('X-Relay-Library')!='1':return self.send_json(403,{'error':'Explicit Relay request required'})
+            if self.remote() and not (ROOT.parent/'speech'/'allow-paired.txt').is_file():return self.send_json(403,{'error':'Enable paired transcription on your PC first (see README).'})
+            try:
+                data=self.json_body(16384); ident=data.get('id')
+                if not isinstance(ident,str) or not 0<len(ident)<=8192:raise ValueError('Invalid track.')
+                if self.remote() and not re.fullmatch(r'yt-[A-Za-z0-9_-]{11}',ident):raise ValueError('Paired transcription requires a matching downloaded YouTube track on the PC.')
+                catalog=local_music.CATALOG if data.get('local') is True and not self.remote() else disk_library.LIBRARY
+                try: source,_,_=catalog.open(ident)
+                except (OSError,ValueError):return self.send_json(404,{'error':'Download or sync this track to the PC first.'})
+                with source:
+                    value=local_captions.transcribe(ROOT.parent,source,providers.tool('ffmpeg'),CAPTION_CACHE)
+                return self.send_json(200,{'vtt':value,'source':'local AI transcription'})
+            except BlockingIOError as e:return self.send_json(429,{'error':str(e)})
+            except (ValueError,RuntimeError,OSError) as e:return self.send_json(400,{'error':str(e)[:300]})
         if self.path in ('/api/pc-connect','/api/pc-receive'):
             if self.remote() or self.headers.get('X-Relay-Library')!='1':return self.send_json(403,{'error':'Host only'})
             try:
@@ -1082,7 +1109,7 @@ def create_local_server(host='127.0.0.1', port=8765, youtube_browser=None):
         if DEVICE_STORE.data.get('enabled') and not AUTH_BROWSER:
             try: enable_devices(); CONNECT.start(); print(f'Paired device access enabled on private network port {DEVICE_PORT}.',flush=True)
             except OSError as e: print(f'Device listener unavailable: {e}',flush=True)
-        print(f'Relay Music 5.14.4: http://{host}:{listener.server_port}',flush=True)
+        print(f'Relay Music 5.14.5: http://{host}:{listener.server_port}',flush=True)
         return listener
     except BaseException:
         listener.server_close()

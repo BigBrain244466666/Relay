@@ -65,11 +65,22 @@ final class Standalone {
    return new JSONObject().put("file",files[0].getAbsolutePath()).put("duration",meta.optDouble("duration",0)).put("codec",meta.optString("acodec")).put("kbps",meta.optDouble("abr",0));
   }finally{ENGINE.readLock().unlock();}}finally{ACTIVE_MEDIA.decrementAndGet();}
  }
+ private static YoutubeDLRequest captionRequest(Context c,String id,java.io.File folder,boolean fast){
+  YoutubeDLRequest r=request(c,"https://www.youtube.com/watch?v="+id).addOption("--no-playlist").addOption("--skip-download").addOption("--ignore-no-formats-error").addOption("--write-subs").addOption("--write-auto-subs").addOption("--sub-langs","en").addOption("--sub-format","vtt").addOption("-o",new java.io.File(folder,"caption.%(ext)s").getAbsolutePath());
+  if(fast)r.addOption("--extractor-args","youtube:skip=hls,dash");
+  return r;
+ }
  static String captions(Context c,String id)throws Exception{
   if(!id.matches("[A-Za-z0-9_-]{11}"))throw new IOException("Invalid video ID");
   java.io.File folder=new java.io.File(c.getCacheDir(),"captions-"+UUID.randomUUID());if(!folder.mkdir())throw new IOException("Cannot create caption cache");
-  ENGINE.readLock().lockInterruptibly();try{YoutubeDL engine=YoutubeDL.getInstance();initialize(engine,c);engine.execute(request(c,"https://www.youtube.com/watch?v="+id).addOption("--no-playlist").addOption("--skip-download").addOption("--write-subs").addOption("--write-auto-subs").addOption("--sub-langs","en").addOption("--sub-format","vtt").addOption("-o",new java.io.File(folder,"caption.%(ext)s").getAbsolutePath()),UUID.randomUUID().toString());java.io.File[] files=folder.listFiles((dir,name)->name.endsWith(".vtt"));if(files==null||files.length==0)throw new IOException("No English captions available. Paste your own lyrics instead.");if(files[0].length()>1000000)throw new IOException("Caption file too large");String raw=new String(java.nio.file.Files.readAllBytes(files[0].toPath()),java.nio.charset.StandardCharsets.UTF_8);return CaptionText.toLrc(raw);
-  }finally{ENGINE.readLock().unlock();java.io.File[] files=folder.listFiles();if(files!=null)for(java.io.File f:files)f.delete();folder.delete();}
+  boolean locked=false;try{
+   ENGINE.readLock().lockInterruptibly();locked=true;YoutubeDL engine=YoutubeDL.getInstance();initialize(engine,c);
+   try{engine.execute(captionRequest(c,id,folder,true),UUID.randomUUID().toString());}catch(Exception e){if(e instanceof InterruptedException)throw e;java.io.File[] incomplete=folder.listFiles((dir,name)->name.endsWith(".vtt"));if(incomplete!=null)for(java.io.File f:incomplete)f.delete();}
+   java.io.File[] files=folder.listFiles((dir,name)->name.endsWith(".vtt"));
+   if(files==null||files.length==0){engine.execute(captionRequest(c,id,folder,false),UUID.randomUUID().toString());files=folder.listFiles((dir,name)->name.endsWith(".vtt"));}
+   if(files==null||files.length==0)throw new OfflineCaptions.Missing("No English captions available. Generate on your PC or import lyrics.");
+   if(files[0].length()>1000000)throw new IOException("Caption file too large");String raw=new String(java.nio.file.Files.readAllBytes(files[0].toPath()),java.nio.charset.StandardCharsets.UTF_8);return CaptionText.toLrc(raw);
+  }finally{if(locked)ENGINE.readLock().unlock();java.io.File[] files=folder.listFiles();if(files!=null)for(java.io.File f:files)f.delete();folder.delete();}
  }
  static String update(Context c)throws Exception{ENGINE.writeLock().lockInterruptibly();try{YoutubeDL e=YoutubeDL.getInstance();initialize(e,c);synchronized(CACHE){CACHE.clear();}e.updateYoutubeDL(c.getApplicationContext(),YoutubeDL.UpdateChannel._STABLE);return "Media engine updated • "+e.versionName(c);}finally{ENGINE.writeLock().unlock();}}
 }
