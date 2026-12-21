@@ -1,3 +1,7 @@
+# Relay Music 5.15.0
+
+[Playback devices, headset recovery, Android changes and optional Whisper setup](docs/releases/5.15.0.md)
+
 # Relay Music 5.14.5 — Faster captions and rendering resource reuse
 
 [5.14.5 release notes, optional local AI caption setup, and build instructions](docs/releases/5.14.5.md).
@@ -188,7 +192,7 @@ Relay can transfer saved music from a computer to an Android device using authen
 
 Start with **Send to phone** on desktop and the connection or receiving options on Android. Transfers support verification and duplicate detection; network transfers can resume when interrupted. This is not a fully bidirectional cloud library. Do not expose the local admin interface or publicly forward Relay's ports.
 
-On Windows, **Protect headphone volume** remembers the current session’s last observed level for each headset. If a known headset reconnects at maximum volume, Relay can lower it back to that level before automatic playback resumes. It never raises the system volume or changes mute. The short reconnect safeguard can be disabled in Settings; new or unrecognized audio endpoints are left untouched.
+On Windows, **Protect headphone volume** restores the previous level if the same default headset returns at full volume shortly after wake. Relay never raises the level or unmutes the device. Check Windows volume and press Play to resume.
 
 See [transfer instructions](docs/UNIVERSAL-SYNC.md), [remote connectivity](docs/REMOTE-SYNC.md) and [self-hosted Relay Connect](docs/RELAY-CONNECT.md).
 

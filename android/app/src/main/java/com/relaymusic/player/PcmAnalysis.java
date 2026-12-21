@@ -39,7 +39,11 @@ final class PcmAnalysis {
             int strongest=0;for(int i=0;i<channels;i++){int s=b.getShort();if(Math.abs(s)>Math.abs(strongest))strongest=s;}
             total++;if(skip>0){skip--;continue;}
             samples[count++]=strongest/32768.0;
-            if(count==N){long center=anchor<0?-1:anchor+(total-N/2L)*1_000_000L/hz;publish(plan.analyze(samples,hz,center));count=0;skip=Math.max(0,hz/30-N);}
+            if(count==N){long center=anchor<0?-1:anchor+(total-N/2L)*1_000_000L/hz;publish(plan.analyze(samples,hz,center));// Half-overlap at 44.1/48 kHz catches transients at Hann window edges.
+                int hop=Math.max(N/2,hz/50);
+                count=Math.max(0,N-hop);
+                if(count>0)System.arraycopy(samples,hop,samples,0,count);
+                skip=Math.max(0,hop-N);}
         }
     }
     static Frame analyze(double[] input,int hz){return new Plan(input.length).analyze(input,hz,-1);}

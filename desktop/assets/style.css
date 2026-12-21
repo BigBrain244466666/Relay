@@ -466,3 +466,15 @@ body.now-playing{overflow:hidden}
 .relay-light .now-playing .visual-content::before{background:radial-gradient(ellipse at 50% 35%,rgba(var(--art-rgb),.307),transparent 72%)}
 .relay-render-test-static .visual-content::before,.relay-render-test-static .relay-cover-glow::after{opacity:0!important}
 .relay-render-test-static .relay-cover-glow{transform:translate(-50%,-50%)!important}.relay-render-test-static .relay-cover-glow::before{opacity:1!important}
+
+.setting.relay-stack:not([hidden]){display:flex;align-items:stretch;flex-direction:column;gap:9px}
+.relay-stack select,.relay-stack progress,.relay-stack input[type=range]{width:100%;min-width:0;max-width:100%}
+.relay-stack small{line-height:1.45}
+#settings .setting.relay-stack{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px}
+#settings .relay-stack>div,#settings .relay-stack>small,#settings .relay-stack>label,#settings .relay-stack>progress{grid-column:1/-1}
+#settings .relay-stack>div{display:flex;gap:6px;flex-wrap:wrap}
+#settings .relay-stack>.glass-select,#settings .relay-stack>button{max-width:100%;justify-self:end}
+#settings .relay-stack>input{min-width:0}
+#settings #speechControls>button{grid-area:1/2}
+#settings #speechControls>small:empty{display:none}
+@media(max-width:520px){#settings .setting.relay-stack{display:flex;align-items:stretch}#settings .relay-stack>.glass-select{width:100%}}

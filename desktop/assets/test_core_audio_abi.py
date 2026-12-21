@@ -1,4 +1,4 @@
-"""Cross-platform ABI reuse and read-only COM lifecycle simulation."""
+"""Cross-platform ABI reuse and COM lifecycle simulation."""
 import ctypes as c
 import unittest
 from unittest.mock import patch, Mock
@@ -76,6 +76,11 @@ class CoreAudioTests(unittest.TestCase):
                 if key==(22,5):return set_value(out,c.addressof(name))
                 if key==(22,3):return set_value(out,44)
                 if key==(44,9):return set_value(out,level[0])
+                if key==(44,7):
+                    self.assertIsNone(args[2])
+                    self.assertLess(args[1],level[0])
+                    level[0]=args[1]
+                    return 0
                 raise AssertionError(key)
             return invoke
         guard=route.ReconnectVolumeGuard()
@@ -85,10 +90,16 @@ class CoreAudioTests(unittest.TestCase):
             level[0]=1.0
             self.assertFalse(route.windows_route(True))
             self.assertTrue(guard.blocked)
-        self.assertEqual(seen,[44,33,22,11]*2)
-        self.assertEqual(raw.CoTaskMemFree.call_count,2)
-        self.assertEqual(raw.PropVariantClear.call_count,4)
-        self.assertEqual(raw.CoUninitialize.call_count,2)
+            self.assertEqual(level[0],1.0)
+            guard.power_event(True,route.time.monotonic())
+            guard.power_event(False,route.time.monotonic())
+            self.assertFalse(route.windows_route(True))
+            self.assertAlmostEqual(level[0],.32)
+            self.assertFalse(guard.wake_blocked)
+        self.assertEqual(seen,[44,33,22,11]*3)
+        self.assertEqual(raw.CoTaskMemFree.call_count,3)
+        self.assertEqual(raw.PropVariantClear.call_count,6)
+        self.assertEqual(raw.CoUninitialize.call_count,3)
 
     def test_audio_activity_classification(self):
         raw=Mock();raw.CoInitializeEx.return_value=0

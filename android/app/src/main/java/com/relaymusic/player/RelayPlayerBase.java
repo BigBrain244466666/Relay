@@ -11,6 +11,7 @@ abstract class RelayPlayerBase {
     void setOnCompletionListener(Event e){completed=e;}
     void setOnSeekCompleteListener(Event e){seeked=e;}
     void setOnErrorListener(Failure e){failure=e;}
+    abstract boolean output(android.media.AudioDeviceInfo device);
     abstract void setAudioAttributes(AudioAttributes a);
     abstract void setWakeMode(Context c,int mode);
     abstract void setDataSource(String path)throws Exception;

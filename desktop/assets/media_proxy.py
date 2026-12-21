@@ -40,7 +40,7 @@ def _resolve(vid, fmt, scope, extract):
         if key in CACHE:return CACHE[key][0]
     # Resolve outside the global cache lock so unrelated tracks can start concurrently.
     selector='bestaudio[ext=webm][acodec=opus][protocol=https]' if fmt=='webm' else 'bestaudio[ext=m4a][protocol=https]'
-    try: info=json.loads(extract(['--no-playlist','--skip-download','--dump-single-json','-f',selector,'--','https://www.youtube.com/watch?v='+vid]))
+    try: info=json.loads(extract(['--no-playlist','--skip-download','--extractor-args','youtube:skip=hls,dash','--dump-single-json','-f',selector,'--','https://www.youtube.com/watch?v='+vid]))
     except ValueError:raise Unsupported('Invalid native audio metadata') from None
     if not isinstance(info,dict):raise Unsupported('Invalid native audio metadata')
     u=urlsplit(info.get('url') or '')

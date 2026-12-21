@@ -29,6 +29,12 @@ webview.settings['ALLOW_DOWNLOADS'] = True
 webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
 webview.settings['OPEN_DEVTOOLS_IN_DEBUG'] = False
 class Bridge:
+    def speech_setup(self, action):
+        import speech_setup
+        return speech_setup.manage(root,action)
+    def sound_settings(self):
+        if os.name=='nt':
+            os.startfile('ms-settings:sound')
     def custom_chrome(self):
         return False  # Native Windows caption handles resize, maximize and minimize.
     def window_action(self, action):

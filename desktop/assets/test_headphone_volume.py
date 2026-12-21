@@ -37,6 +37,26 @@ class ReconnectGuardTests(unittest.TestCase):
     def test_stale_epoch_and_missing_read(self):
         g=ReconnectVolumeGuard();g.observe('headset',True,.4,0);g.power_event(True,1);epoch=g.power_event(False,50);g.observe('headset',True,.4,51);g.observe('headset',True,.4,52)
         self.assertFalse(g.confirm_wake(epoch-1,52));g.wake_observed=False;self.assertFalse(g.confirm_wake(epoch,52))
-    def test_no_system_write(self):
-        s=Path(__file__).with_name('audio_route.py').read_text();self.assertNotIn('method(endpoint_volume,7',s);self.assertNotIn('method(endpoint_volume,6',s)
+    def test_same_headset_verified_and_bounded(self):
+        g=self.g
+        g.observe('headset', True, .32, 2)
+        g.power_event(True,4)
+        g.power_event(False,100)
+        writes=[]
+        levels=iter([1,1,.32])
+        self.assertEqual(g.recover('headset',101,lambda:next(levels),writes.append),.32)
+        self.assertEqual(writes,[.32])
+        self.assertEqual(g.recover('other',102,lambda:1,writes.append),1)
+        self.assertEqual(g.recover('headset',102,lambda:.15,writes.append),.15)
+        self.assertEqual(g.recover('headset',131,lambda:1,writes.append),1)
+        self.assertEqual(len(writes),1)
+        for i in range(103,120):
+            g.observe('headset',True,g.recover('headset',i,lambda:1,writes.append),i)
+        self.assertEqual(len(writes),3)
+        self.assertFalse(g.ready(120))
+    def test_no_write_on_speaker_or_ordinary_reconnect(self):
+        self.assertEqual(self.g.recover('headset',1,lambda:1,self.fail),1)
+        self.g.power_event(True,2)
+        self.g.power_event(False,102)
+        self.assertEqual(self.g.recover('headset',103,lambda:1,self.fail),1)
 if __name__=='__main__':unittest.main()

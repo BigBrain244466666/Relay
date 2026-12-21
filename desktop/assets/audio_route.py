@@ -14,7 +14,7 @@ def headphone_name(name):
 
 
 class ReconnectVolumeGuard:
-    """Read-only reconnect gate. Never changes the OS endpoint volume."""
+    """Guard playback and recover a full-scale reset on the exact pre-sleep output."""
     def __init__(self):
         self.levels = {}
         self.active = None
@@ -23,6 +23,9 @@ class ReconnectVolumeGuard:
         self.settle_until = 0.0
         self.blocked = False
         self.power_epoch = 0
+        self.restore_key = None
+        self.restore_until = 0
+        self.attempts = self.retry_at = 0
         self.suspended = False
         self.wake_pending = False
         self.wake_blocked = False
@@ -42,9 +45,15 @@ class ReconnectVolumeGuard:
         else:
             if not self.suspended and self.wake_pending: return self.power_epoch
             if not self.suspended:
+                self.restore_key = None
                 self.wake_expected = self.levels.get(self.active)
                 self.wake_headphones = bool(self.active and self.active[1])
             self.suspended = False
+        if suspended or not self.restore_key:
+            self.restore_key = self.active if self.wake_headphones else None
+        self.restore_until = 0 if suspended else now + 30
+        self.attempts = 0
+        self.retry_at = 0
         self.power_epoch += 1
         self.wake_pending = True
         self.wake_blocked = True
@@ -59,6 +68,29 @@ class ReconnectVolumeGuard:
             self.power_event(False, now)
         self.last_poll = now
         self.last_wall = wall
+
+    def recover(self, key, now, read, write):
+        level = read()
+        target = self.wake_expected
+        if (self.suspended or (key, True) != self.restore_key or now > self.restore_until
+                or target is None or not 0 <= target < .995 or self.attempts >= 3
+                or now < self.retry_at or not .995 <= level <= 1):
+            return level
+        # Re-check immediately before writing. Respect a concurrent manual reduction.
+        level = read()
+        if not .995 <= level <= 1:
+            return level
+        self.attempts += 1
+        self.retry_at = now + 1
+        try:
+            write(target)
+            level = read()
+        except (ValueError, OSError):
+            return 1.0
+        if not 0 <= level <= target + .015:
+            return 1.0
+        self.settle_until = now + .75
+        return level
 
     def observe(self, endpoint, headphones, level, now):
         key = (endpoint, headphones)
@@ -78,7 +110,7 @@ class ReconnectVolumeGuard:
                 self.wake_blocked = True
                 return
             expected = self.levels.get(key, self.wake_expected)
-            if level >= .995 and (expected is None or expected < .98):
+            if level >= .995 and (expected is None or expected < .995):
                 self.wake_blocked = True
                 return
             if self.wake_blocked or key != self.active:
@@ -99,7 +131,7 @@ class ReconnectVolumeGuard:
             return
         if level is None or not math.isfinite(level) or not 0 <= level <= 1:
             return
-        if self.expected is not None and self.expected < .98:
+        if self.expected is not None and self.expected < .995:
             if level >= .995 and (now <= self.deadline or self.blocked):
                 self.blocked = True
                 return
@@ -123,7 +155,7 @@ class ReconnectVolumeGuard:
             self.wake_pending = False
             if self.active and self.active[1] and self.expected is not None:
                 self.levels[self.active] = self.expected
-                self.deadline = now + 15.0
+                self.deadline = max(self.restore_until, now + 15.0)
         return True
 
 
@@ -174,14 +206,16 @@ def windows_route(protect_volume=False):
             _guard.observe(key, False, None, now)
             return False
         try:
-            # IAudioEndpointVolume: read only. Never modify system volume.
+            # IAudioEndpointVolume scalar methods. Mute is independent and untouched.
             iid = GUID.parse('5cdf2c82-841e-4546-9722-0cf74078229a')
             check(method(device,3,c.c_long,c.POINTER(GUID),c.c_uint32,c.c_void_p,c.POINTER(c.c_void_p))(device,c.byref(iid),23,None,c.byref(endpoint_volume)))
             def read_level():
                 value = c.c_float()
                 check(method(endpoint_volume,9,c.c_long,c.POINTER(c.c_float))(endpoint_volume,c.byref(value)))
                 return float(value.value)
-            level = read_level()
+            def lower_level(target):
+                check(method(endpoint_volume,7,c.c_long,c.c_float,c.c_void_p)(endpoint_volume,target,None))
+            level = _guard.recover(key, now, read_level, lower_level)
             _guard.observe(key, True, level, now)
             return _guard.ready(now)
         except (OSError,ValueError):
@@ -220,15 +254,41 @@ def mac_route():
     return False if name or source is not None else None
 
 
+_protection = False
+
+def _watch_wake(epoch):
+    for _ in range(60):
+        with _guard_lock:
+            if not _protection or epoch != _guard.power_epoch or _guard.suspended:
+                return
+            try: windows_route(True)
+            except Exception: pass
+        time.sleep(.5)
+
 def power_event(suspended):
     with _guard_lock:
-        return _guard.power_event(suspended, time.monotonic())
+        if suspended and _protection and not _guard.suspended:
+            # Some drivers drop their endpoint as Suspend is delivered.
+            # Preserve the last valid snapshot when the fresh read has no device.
+            before = _guard.active
+            try: windows_route(True)
+            except Exception: pass
+            if _guard.active is None:
+                _guard.active = before
+        epoch = _guard.power_event(suspended, time.monotonic())
+    if not suspended and _protection:
+        threading.Thread(target=_watch_wake,args=(epoch,),daemon=True).start()
+    return epoch
 
 
 def route_status(protect_volume=True, confirm_epoch=None):
     if os.name != 'nt':
         return {'connected': personal_output(protect_volume), 'epoch': 0, 'blocked': False}
+    global _protection, _guard
     with _guard_lock:
+        if _protection and not protect_volume:
+            _guard = ReconnectVolumeGuard()
+        _protection = protect_volume
         if protect_volume:
             _guard.poll(time.monotonic(), time.time())
             _guard.wake_observed = False

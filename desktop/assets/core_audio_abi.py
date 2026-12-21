@@ -1,4 +1,4 @@
-"""Stable ctypes ABI definitions for read-only Windows audio monitoring.
+"""Stable ctypes ABI definitions for Windows audio monitoring and guarded volume recovery.
 
 Only type descriptions, GUID values and DLL entry points are cached. COM
 interface pointers are never cached across requests, threads or device changes.

@@ -27,7 +27,44 @@ def tailscale_addresses():
         except (OSError,subprocess.SubprocessError): continue
     return set()
 
+_address_lock = threading.Condition()
+_address_snapshot = None
+_address_busy = False
+
+def _refresh_addresses():
+    global _address_snapshot, _address_busy
+    try:
+        found = _scan_addresses()
+        with _address_lock:
+            _address_snapshot = (time.monotonic(), found)
+        return list(found)
+    finally:
+        with _address_lock:
+            _address_busy = False
+            _address_lock.notify_all()
+
 def addresses():
+    # Reuse one interface scan across QR generation, health checks and sync.
+    # Keep returning recent addresses during background refresh on Windows.
+    global _address_busy
+    if os.name != 'nt':
+        return _scan_addresses()
+    with _address_lock:
+        snapshot = _address_snapshot
+        if snapshot and time.monotonic()-snapshot[0] < 8:
+            return list(snapshot[1])
+        if _address_busy:
+            if snapshot:
+                return list(snapshot[1])
+            _address_lock.wait_for(lambda: not _address_busy, timeout=6)
+            return list(_address_snapshot[1]) if _address_snapshot else []
+        _address_busy = True
+        if snapshot and time.monotonic()-snapshot[0] < 45:
+            threading.Thread(target=_refresh_addresses,daemon=True).start()
+            return list(snapshot[1])
+    return _refresh_addresses()
+
+def _scan_addresses():
     found=tailscale_addresses()
     if os.name=='nt':
         # Include newly joined Wi-Fi Direct / USB tethering interface addresses.

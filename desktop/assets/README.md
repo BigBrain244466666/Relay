@@ -1,3 +1,7 @@
+# Relay Music 5.15.0
+
+On Windows x64, open Settings → Playback to choose headphones, adjust visualizer timing and install or remove optional local Whisper captions. Paired phone transcription needs the same track saved on the PC. After sleep, check Windows volume and press Play to resume.
+
 > Relay 5.10.19: Cobalt has been retired. The historical notes below describe older versions, not current setup instructions.
 
 # Relay Desktop 5.1

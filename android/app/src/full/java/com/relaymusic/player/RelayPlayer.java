@@ -34,6 +34,7 @@ import java.util.Collections;
     private Uri uri;private Map<String,String> headers=Collections.emptyMap();
     private boolean didPrepare=false,released=false,awaitSeek=false;
     private int effectId;private float wet;
+    @Override boolean output(android.media.AudioDeviceInfo device){p.setPreferredAudioDevice(device);return true;}
     RelayPlayer(Context c){
         context=c.getApplicationContext();pcm.requested(false);
         TeeAudioProcessor tap=new TeeAudioProcessor(new TeeAudioProcessor.AudioBufferSink(){
@@ -82,7 +83,7 @@ import java.util.Collections;
     void setAuxEffectSendLevel(float level){wet=level;p.setAuxEffectInfo(new AuxEffectInfo(effectId,wet));}
     void setTrackEffects(float wet,float gain){effects.settings(wet,gain);}
     void spectrumActive(boolean active){pcm.requested(active);}
-    PcmAnalysis.Frame frame(){return p.isPlaying()?pcm.at(Math.max(0,p.getCurrentPosition()-Math.round(visualDelayMs*p.getPlaybackParameters().speed))*1000L):null;}
+    PcmAnalysis.Frame frame(){return p.isPlaying()?pcm.at(Math.max(0,p.getCurrentPosition()-Math.round((visualDelayMs-16)*p.getPlaybackParameters().speed))*1000L):null;}
     private int visualDelayMs;
     void spectrumDelay(int ms){visualDelayMs=Math.max(-200,Math.min(500,ms));}
 }
