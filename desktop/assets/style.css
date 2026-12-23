@@ -587,9 +587,32 @@ body .hero .chips .subtle:hover,body #organizePanel .subtle:hover{background:rgb
 #verseList::before,#verseList::after{display:block;content:'';height:14%}
 #verseList.timed::before,#verseList.timed::after{height:50%}
 #verseList :is(button,p){display:block;width:100%;padding:clamp(8px,1.65vh,19px) 0;font:730 clamp(24px,min(4.1vw,6.8vh),58px)/1.18 system-ui,sans-serif;letter-spacing:-.04em;white-space:normal;text-align:left;overflow-wrap:anywhere;background:none;box-shadow:none;border:none;color:inherit;opacity:.91;margin:0;transition:opacity .2s,color .2s}
-#verseList button{opacity:.45}
-#verseList button:is(:hover,:focus-visible){opacity:.8}
-#verseList button[aria-current=true]{opacity:1;color:var(--accent)}
+/* Keep the hit area and the line breaks stable as focus moves. */
+#verseList.timed button{
+ position:relative;padding-inline-start:clamp(26px,3.4vw,48px);opacity:.49;
+ font-weight:900;letter-spacing:-.031em;line-height:1.16;
+ transition:opacity .15s ease-out,color .15s ease-out;
+}
+#verseList.timed button span{
+ display:block;transform:scale(.84);transform-origin:left center;
+ transition:transform .17s cubic-bezier(.2,.75,.2,1);
+}
+#verseList.timed button:dir(rtl) span{transform-origin:right center}
+#verseList.timed button:is(:hover,:focus-visible){opacity:.76}
+#verseList.timed button[aria-current=true]{
+ opacity:1;color:var(--accent);color:color-mix(in srgb,var(--accent) 38%,white);
+ text-shadow:0 0 .45em rgba(var(--song-rgb),.18);
+}
+.relay-light #verseList.timed button[aria-current=true]{
+ color:var(--accent);color:color-mix(in srgb,var(--accent) 52%,#091924);text-shadow:none;
+}
+#verseList.timed button[aria-current=true] span{transform:none;-webkit-text-stroke:.025em currentColor}
+#verseList.timed button[aria-current=true]::before{
+ content:"";position:absolute;inset-inline-start:clamp(8px,1.1vw,16px);top:50%;
+ width:clamp(3px,.34vw,5px);height:.58em;transform:translateY(-50%);
+ border-radius:4px;background:var(--accent);
+ box-shadow:-.17em 0 0 -.028em var(--accent),.17em 0 0 -.02em var(--accent);
+}
 #verseList .reader-empty{font-size:clamp(19px,2.45vw,32px);max-width:600px;margin:8vh auto;text-align:center}
 @media(max-width:540px){.reader-head{grid-template-columns:auto 1fr auto}.reader-head button{padding:8px 9px;font-size:12px}#readerTrack{font-size:13px}.now-playing .visual-controls{gap:4px}}
 body :is(.now-cover,.track .cover):not(:has(img)){font-size:0;background:radial-gradient(circle,#1c1f27 4%,#ffffffcf 5% 6%,transparent 7% 18%,#151622de 19% 23%,#222337ec 24% 27%,#191b2bea 28% 32%,#262836ef 33% 34%,#141622ed 35% 49%,transparent 50%),linear-gradient(135deg,hsl(var(--cover-hue,169) 75% 79%),hsl(calc(var(--cover-hue,169) + 35) 56% 40%))}
@@ -730,3 +753,14 @@ body:not(.now-playing)::after{content:"";position:fixed;z-index:2;pointer-events
  .relay-light .glass-lit::after{--light:var(--accent-rgb)}
  .relay-solid .glass-lit::after,.relay-reduced-motion .glass-lit::after{content:none}
 }
+
+
+/* Current lyrics over the visualizer and in the caption editor. */
+.now-playing #inlineLyric,#lyricsCurrent{
+ font-weight:900;letter-spacing:-.018em;-webkit-text-stroke:.022em currentColor;
+}
+.now-playing #inlineLyric{color:#fff;line-height:1.19;text-shadow:0 2px 6px #0007,0 0 14px rgba(var(--art-rgb),.28)}
+.relay-light .now-playing #inlineLyric{color:#102534;text-shadow:none}
+.now-playing #inlineLyricPrev,.now-playing #inlineLyricNext{font-weight:500;opacity:.55}
+#lyricsCurrent{font-size:clamp(20px,2.2vw,30px);line-height:1.22;overflow-wrap:anywhere}
+.relay-reduced-motion .now-playing #inlineLyric{scale:1!important}

@@ -1,3 +1,7 @@
+# Relay Music 5.17.2
+
+Synced lyrics show the whole current line in bold immediately. A small accent marker tracks the line in the full reader.
+
 # Relay Music 5.17.1
 
 In Settings → Appearance, turn off Pointer lighting to keep the tinted glass without the mouse reflection. Reduce motion and Reduce transparency also disable pointer lighting.

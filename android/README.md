@@ -1,3 +1,7 @@
+# Relay Music 5.17.2
+
+Version code 660. Full highlights the current lyric in heavy type with a coloured marker in the reader. The .preview5172 editions install separately with empty libraries.
+
 # Relay Music 5.17.0 · Android
 
 Version code 658. Choose where new songs go in Settings → Library → Offline storage on Full, or Storage on Lite. Removable storage uses Relay’s app directory. Back up your music before uninstalling. The .preview5170 editions install separately with empty libraries.

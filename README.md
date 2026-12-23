@@ -1,3 +1,7 @@
+# Relay Music 5.17.2
+
+[Clearer synced lyrics](docs/releases/5.17.2.md)
+
 # Relay Music 5.17.1
 
 [Desktop glass and pointer lighting](docs/releases/5.17.1.md)
