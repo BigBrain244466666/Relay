@@ -1,3 +1,7 @@
+# Relay Music 5.17.1
+
+In Settings → Appearance, turn off Pointer lighting to keep the tinted glass without the mouse reflection. Reduce motion and Reduce transparency also disable pointer lighting.
+
 # Relay Music 5.17.0
 
 In Windows Settings → Downloads & storage, choose a folder for new songs. Existing files stay in place. Local Whisper captions now accept tracks up to six hours and 2 GiB, processed in ten-minute sections. The visualizer keeps artwork when leaving Lyrics.

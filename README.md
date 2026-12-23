@@ -1,3 +1,7 @@
+# Relay Music 5.17.1
+
+[Desktop glass and pointer lighting](docs/releases/5.17.1.md)
+
 # Relay Music 5.17.0
 
 [Android library performance, download locations, daylight glass, bass response and long AI lyrics](docs/releases/5.17.0.md)

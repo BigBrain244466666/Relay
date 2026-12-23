@@ -22,19 +22,19 @@ set "GO111MODULE=off"
 set "GOOS=windows"
 set "GOARCH=amd64"
 set "CGO_ENABLED=0"
-go build -trimpath -ldflags="-s -w -H=windowsgui" -o "%~dp0..\RelayDesktop5170.exe" .
+go build -trimpath -ldflags="-s -w -H=windowsgui" -o "%~dp0..\RelayDesktop5171.exe" .
 if errorlevel 1 goto failed
 if "%PY%"=="py -3" (
-  py -3 patch_icon.py "%~dp0..\RelayDesktop5170.exe"
+  py -3 patch_icon.py "%~dp0..\RelayDesktop5171.exe"
 ) else (
-  "%PY%" patch_icon.py "%~dp0..\RelayDesktop5170.exe"
+  "%PY%" patch_icon.py "%~dp0..\RelayDesktop5171.exe"
 )
 if errorlevel 1 goto failed
-echo Built: "%~dp0..\RelayDesktop5170.exe"
+echo Built: "%~dp0..\RelayDesktop5171.exe"
 pause
 exit /b 0
 :failed
 echo Build or icon/version metadata patch failed. Do not use the unfinished executable.
-if exist "%~dp0..\RelayDesktop5170.exe" del "%~dp0..\RelayDesktop5170.exe"
+if exist "%~dp0..\RelayDesktop5171.exe" del "%~dp0..\RelayDesktop5171.exe"
 pause
 exit /b 1

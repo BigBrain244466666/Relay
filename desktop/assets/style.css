@@ -661,3 +661,72 @@ body:not(.now-playing)::after{content:"";position:fixed;z-index:2;pointer-events
 .relay-light .storage .eyebrow,.relay-light .eyebrow{color:#3e5a68;opacity:1}.relay-light .storage{padding-inline:14px}
 .relay-light .speed-control input[type=range]{background:linear-gradient(90deg,#90a6ed,var(--accent) 33.33%,#e8a97c)!important;height:6px;border:0}
 .relay-light .speed-control input::-webkit-slider-thumb{background:white;border:2px solid var(--accent);box-shadow:0 1px 4px #153f522b}
+
+/* Desktop Relay Glass. Static reflections stay inexpensive while audio is playing. */
+@media (min-width:850px) and (hover:hover) and (pointer:fine) and (forced-colors:none) and (prefers-reduced-transparency:no-preference){
+ :root:not(.relay-solid){
+  --pane:rgba(19,28,40,.94);--sheen:rgba(209,234,255,.085);--edge:rgba(218,244,255,.16);--glint:rgba(235,251,255,.23);
+  --depth:0 10px 28px #03081138,inset 0 1px var(--glint),inset 0 -1px #0001;
+  --glass-face:linear-gradient(118deg,var(--sheen),transparent 36%,transparent 70%,rgba(147,164,255,.07)),
+   radial-gradient(ellipse at 12% -35%,rgba(var(--song-rgb),.15),transparent 64%),var(--pane);
+ }
+ :root.relay-light:not(.relay-solid){
+  --pane:rgba(249,253,255,.95);--sheen:#ffffffdf;--edge:rgba(77,119,143,.21);--glint:white;
+  --depth:0 9px 27px #19394c12,inset 0 1px white,inset 0 -1px #ffffffa6;
+ }
+ :root:not(.relay-light,.relay-solid) body:not(.now-playing){
+  background:radial-gradient(ellipse at 13% 1%,rgba(var(--song-rgb),.145),transparent 57%),
+   radial-gradient(ellipse at 94% 63%,rgba(113,124,231,.12),transparent 57%),#0d131d!important;
+ }
+ :root:not(.relay-solid) body:not(.now-playing)>header{
+  background:var(--glass-face);border-bottom:1px solid var(--edge);box-shadow:0 4px 20px #071c3012;
+ }
+ :root:not(.relay-solid) body:not(.now-playing)>nav{
+  background:var(--glass-face);border:1px solid var(--edge);box-shadow:var(--depth);
+  border-radius:22px;padding:12px 9px;scrollbar-color:rgba(var(--accent-rgb),.33) transparent;scrollbar-width:thin;
+ }
+ :root:not(.relay-solid) body>nav .nav-label{padding-left:13px}
+ :root:not(.relay-solid) body>nav .tab.selected{
+  background:linear-gradient(110deg,rgba(var(--accent-rgb),.19),rgba(var(--accent-rgb),.055))!important;
+  box-shadow:inset 3px 0 var(--accent),inset 0 1px var(--edge);
+ }
+ :root:not(.relay-solid) body>.player{
+  background:radial-gradient(ellipse at 50% -35%,rgba(var(--song-rgb),.16),transparent 61%),var(--glass-face);
+  border:1px solid var(--edge);box-shadow:var(--depth),0 -8px 28px #06152510;
+ }
+ :root:not(.relay-solid) body>.player #play{
+  box-shadow:0 0 20px rgba(var(--accent-rgb),.20),inset 0 1px 1px #ffffffa8,inset 0 -2px 3px #12284024;
+ }
+ :root:not(.relay-solid) body main .hero #searchForm{
+  background:linear-gradient(120deg,var(--sheen),transparent 67%),var(--pane);
+  border-color:var(--edge);box-shadow:inset 0 1px var(--glint),0 4px 15px #0615250d;
+ }
+ :root:not(.relay-solid) body main .hero #searchForm:focus-within{border-color:var(--accent)}
+ :root:not(.relay-solid) body main .storage{
+  padding:10px 14px;min-height:41px;border:1px solid var(--edge);border-radius:14px;
+  background:linear-gradient(110deg,rgba(var(--accent-rgb),.085),var(--soft));box-shadow:inset 0 1px var(--sheen)
+ }
+ :root:not(.relay-solid) body #results .track.active{
+  background:linear-gradient(110deg,rgba(var(--accent-rgb),.15),rgba(var(--accent-rgb),.045) 72%,var(--soft));
+  box-shadow:inset 3px 0 var(--accent),inset 0 1px var(--edge);border-color:rgba(var(--accent-rgb),.19);
+ }
+ :root:not(.relay-solid) body #results .track:not(.active):hover{
+  background:linear-gradient(104deg,var(--soft),var(--sheen));border-color:var(--edge);
+ }
+ :root:not(.relay-solid) body :is(.settings-card,.recommend-card){background:linear-gradient(122deg,var(--sheen),var(--soft));border-color:var(--edge);box-shadow:inset 0 1px var(--edge)}
+}
+/* One local, non-interactive highlight. No full-screen canvas, polling, or backdrop blur. */
+@media (hover:hover) and (pointer:fine){
+ .glass-lit:not(header,.player){position:relative}
+ .glass-lit::after{
+  --reflect:255,255,255;--light:var(--song-rgb);
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:
+   radial-gradient(ellipse 118px 1px at var(--shine-x) 0,rgba(var(--reflect),.72),transparent),
+   radial-gradient(ellipse 105px 1px at var(--shine-x) 100%,rgba(var(--light),.64),transparent),
+   radial-gradient(ellipse 70px 58px at var(--shine-x) var(--shine-y),rgba(var(--reflect),.085),transparent),
+   radial-gradient(ellipse 215px 138px at var(--shine-x) var(--shine-y),rgba(var(--light),.15),transparent);
+ }
+ .relay-light .glass-lit::after{--light:var(--accent-rgb)}
+ .relay-solid .glass-lit::after,.relay-reduced-motion .glass-lit::after{content:none}
+}
