@@ -29,6 +29,17 @@ webview.settings['ALLOW_DOWNLOADS'] = True
 webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
 webview.settings['OPEN_DEVTOOLS_IN_DEBUG'] = False
 class Bridge:
+    def music_folder(self,action='status'):
+        # A web caller can request a native picker, never supply a filesystem path.
+        from disk_library import LIBRARY
+        try:
+            if action=='pick':
+                selected=window.create_file_dialog(webview.FOLDER_DIALOG,allow_multiple=False)
+                if selected:LIBRARY.choose_folder(selected if isinstance(selected,str) else selected[0])
+            elif action=='reset':LIBRARY.choose_folder()
+            return LIBRARY.folder()
+        except Exception:
+            return {'error':'Could not use this location. Check drive access and free space.'}
     def speech_setup(self, action):
         import speech_setup
         return speech_setup.manage(root,action)

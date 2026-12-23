@@ -1,3 +1,7 @@
+# Relay Music 5.17.0
+
+[Android library performance, download locations, daylight glass, bass response and long AI lyrics](docs/releases/5.17.0.md)
+
 # Relay Music 5.16.0
 
 [Full lyrics, library layout, Android scrolling and Liquid Halo timing](docs/releases/5.16.0.md)

@@ -23,7 +23,12 @@ class PlaybackRoutes(unittest.TestCase):
         self.assertIn('showFullLibrary("local")',scan)
         self.assertIn('if(visible&&localTab())render()',scan)
         self.assertNotIn('tab="local"',scan)
-        self.assertIn('for(JSONObject row:DeviceMusic.list())',SOURCE)
+        player=ROOT/'app/src/main/java/com/relaymusic/player'
+        self.assertIn('DeviceMusic.list()', (player/'Library.java').read_text())
+        self.assertIn('view.local.add(row)', (player/'BrowseIndex.java').read_text())
+        self.assertIn('tracks.addAll(browse.local)',SOURCE)
+        self.assertIn('BrowseIndex next=lib.browse()',SOURCE)
+        self.assertNotIn('lib.saved()',SOURCE.split('void render(){')[-1].split('class TrackAdapter')[0])
     def test_preserve_identity(self):
         gradle=(ROOT/'app/build.gradle').read_text()
         self.assertIn("applicationId 'com.relaymusic.player'",gradle)

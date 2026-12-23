@@ -22,10 +22,36 @@ class DiskLibrary:
         db=sqlite3.connect(self.root/'library.sqlite',timeout=30)
         db.execute('PRAGMA synchronous=FULL')
         db.execute('CREATE TABLE IF NOT EXISTS tracks (id TEXT PRIMARY KEY, filename TEXT NOT NULL, sha TEXT NOT NULL, size INTEGER NOT NULL, mime TEXT NOT NULL, metadata TEXT NOT NULL, used REAL NOT NULL)')
+        db.execute('CREATE TABLE IF NOT EXISTS locations (filename TEXT PRIMARY KEY, folder TEXT NOT NULL)')
+        db.execute('CREATE TABLE IF NOT EXISTS destination (slot INTEGER PRIMARY KEY, folder TEXT NOT NULL)')
         db.commit(); return db
-    def _path(self,name):
+    def _destination(self,db):
+        row=db.execute('SELECT folder FROM destination WHERE slot=1').fetchone()
+        return Path(row[0]) if row else self.root/'Songs'
+    def folder(self):
+        with self.lock,closing(self.connect()) as db:
+            target=self._destination(db)
+            return dict(folder=str(target),available=target.is_dir() and not target.is_symlink(),default=target==self.root/'Songs')
+    def choose_folder(self,parent=None):
+        with self.lock,closing(self.connect()) as db,db:
+            if parent is None:
+                db.execute('DELETE FROM destination')
+                return
+            parent=Path(parent).resolve(strict=True)
+            target=parent/'Relay Songs'
+            if target.is_symlink():raise OSError('Choose a different folder.')
+            target.mkdir(exist_ok=True)
+            with tempfile.TemporaryFile(dir=target):pass
+            db.execute('INSERT OR REPLACE INTO destination VALUES (1,?)',(str(target),))
+    def _path(self,name,db=None,folder=None):
         if not re.fullmatch(r'[0-9a-f]{64}-[0-9a-f]{64}\.[a-z0-9]+',name):raise ValueError('Invalid saved file')
-        p=self.root/'Songs'/name
+        if folder is None:
+            if db is None:
+                with self.lock,closing(self.connect()) as conn:return self._path(name,conn)
+            row=db.execute('SELECT folder FROM locations WHERE filename=?',(name,)).fetchone()
+            folder=Path(row[0]) if row else self.root/'Songs'
+        if folder.is_symlink():raise OSError('Saved directory is a symbolic link')
+        p=folder/name
         if p.is_symlink():raise OSError('Saved file is a symbolic link')
         return p
     @staticmethod
@@ -37,7 +63,7 @@ class DiskLibrary:
             out=[];missing=[]
             for r in db.execute('SELECT * FROM tracks ORDER BY used DESC'):
                 try:
-                    if self._path(r[1]).stat().st_size!=r[3]:raise OSError('size mismatch')
+                    if self._path(r[1],db).stat().st_size!=r[3]:raise OSError('size mismatch')
                     out.append(self.row(r))
                 except (OSError,ValueError):missing.append(r[0])
             return {'storage':'relay-disk-1','root':str(self.root),'tracks':out,'missing':missing}
@@ -49,12 +75,14 @@ class DiskLibrary:
         with self.lock, closing(self.connect()) as db:
             old=db.execute('SELECT * FROM tracks WHERE id=?',(id,)).fetchone()
             if not length:
-                if not old or self._path(old[1]).stat().st_size!=old[3]:raise OSError('Saved audio missing')
+                if not old or self._path(old[1],db).stat().st_size!=old[3]:raise OSError('Saved audio missing')
                 with db:db.execute('UPDATE tracks SET metadata=?, used=? WHERE id=?',(data,used,id))
             else:
                 if not mime or mime not in MIMES:mime='application/octet-stream'
                 ext=MIMES.get(mime,'.audio')
-                fd,tmp=tempfile.mkstemp(prefix='.incoming-',dir=self.root/'Songs'); tmp=Path(tmp)
+                folder=self._path(old[1],db).parent if old else self._destination(db)
+                if not folder.is_dir() or folder.is_symlink():raise OSError('Music drive unavailable. Reconnect it or change the download folder.')
+                fd,tmp=tempfile.mkstemp(prefix='.incoming-',dir=folder); tmp=Path(tmp)
                 try:
                     h=hashlib.sha256(); remaining=length
                     with os.fdopen(fd,'wb') as f:
@@ -77,32 +105,39 @@ class DiskLibrary:
                         elif len(head)>1 and head[0]==255 and head[1]&0xe0==0xe0:mime='audio/mpeg'
                         ext=MIMES.get(mime,'.audio')
                     name=hashlib.sha256(id.encode()).hexdigest()+'-'+sha+ext
-                    dest=self._path(name)
+                    dest=self._path(name,db,folder)
                     # Content-addressed versions are kept until explicit cleanup, not silently overwritten.
                     if dest.exists():
                         if dest.stat().st_size!=length or digest(dest)!=sha:raise OSError('Existing audio differs; refusing to overwrite')
                     else:os.replace(tmp,dest)
-                    with db:db.execute('INSERT OR REPLACE INTO tracks VALUES (?,?,?,?,?,?,?)',(id,name,sha,length,mime,data,used))
+                    with db:
+                        db.execute('INSERT OR REPLACE INTO locations VALUES (?,?)',(name,str(folder)))
+                        db.execute('INSERT OR REPLACE INTO tracks VALUES (?,?,?,?,?,?,?)',(id,name,sha,length,mime,data,used))
                 finally:tmp.unlink(missing_ok=True)
             return self.row(db.execute('SELECT * FROM tracks WHERE id=?',(id,)).fetchone())
     def open(self,id):
         with self.lock,closing(self.connect()) as db:
             r=db.execute('SELECT * FROM tracks WHERE id=?',(id,)).fetchone()
             if not r:raise FileNotFoundError()
-            p=self._path(r[1]); f=p.open('rb'); size=os.fstat(f.fileno()).st_size
+            p=self._path(r[1],db); f=p.open('rb'); size=os.fstat(f.fileno()).st_size
             if size!=r[3]:f.close();raise OSError('Saved file size changed')
             return f,size,r[4]
     def remove(self,ids):
         if not isinstance(ids,list) or any(not isinstance(i,str) or len(i)>8192 for i in ids):raise ValueError('Invalid track IDs')
         with self.lock, closing(self.connect()) as db:
             # Unindex first. Move audio to a recoverable folder, never permanently erase it.
-            trash=self.root/'Removed';trash.mkdir(exist_ok=True)
             for id in ids:
                 r=db.execute('SELECT * FROM tracks WHERE id=?',(id,)).fetchone()
                 if not r:continue
-                with db:db.execute('DELETE FROM tracks WHERE id=?',(id,))
+                p=self._path(r[1],db)
+                with db:
+                    db.execute('DELETE FROM tracks WHERE id=?',(id,))
+                    db.execute('DELETE FROM locations WHERE filename=?',(r[1],))
                 try:
-                    p=self._path(r[1]); target=trash/r[1]
+                    trash=(self.root if p.parent==self.root/'Songs' else p.parent)/'Removed'
+                    if trash.is_symlink():continue
+                    trash.mkdir(exist_ok=True)
+                    target=trash/r[1]
                     if not target.exists():os.replace(p,target)
                 except OSError:pass # Unindexed file remains on disk for manual recovery.
     

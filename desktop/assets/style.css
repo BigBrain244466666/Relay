@@ -630,3 +630,34 @@ body:not(.now-playing)::after{content:"";position:fixed;z-index:2;pointer-events
 @media(max-width:849px){
  body:not(.now-playing)>header,.relay-light body:not(.now-playing)>header{background:var(--bg);border-radius:0;border-bottom:1px solid var(--rule)}
 }
+
+/* Daylight glass uses the artwork hue on both chrome and controls. */
+:root.relay-light{--text:#142934;--muted:#425665;--line:rgba(27,61,78,.19);--glass-edge:rgba(35,78,97,.19);--bg:#f1f7fa}
+.relay-light body{
+ background:radial-gradient(ellipse at 4% 5%,rgba(var(--song-rgb),.34),transparent 60%),
+ radial-gradient(ellipse at 96% 84%,#d9dffe99,transparent 56%),linear-gradient(140deg,#f7fffd,#f1f5fc)!important
+}
+.relay-light body>header,.relay-light body>.player{
+ background:linear-gradient(115deg,#ffffffef,rgba(251,254,255,.94)),rgba(var(--song-rgb),.32);
+ border-color:#ffffffef;box-shadow:0 6px 26px #153f5217,inset 0 -1px 0 var(--line)
+}
+.relay-light body>nav .tab,.relay-light body>nav .tab svg{color:#344f5f;opacity:1}
+.relay-light body>nav .tab.selected,.relay-light body>nav .tab.selected svg{color:var(--accent);font-weight:700}
+.relay-light body>nav .tab.selected{background:linear-gradient(110deg,rgba(var(--accent-rgb),.12),#ffffffab);box-shadow:inset 3px 0 var(--accent)}
+.relay-light body>nav .nav-label,.relay-light .storage strong,.relay-light .storage small,.relay-light #organizePanel label,.relay-light .storage label,.relay-light .storage .muted,.relay-light .chips label{color:#415665;opacity:1}
+.relay-light .storage{background:linear-gradient(110deg,#ffffffdb,rgba(var(--song-rgb),.12));border:1px solid #ffffffd9;border-radius:16px}
+.relay-light .track.active,.relay-light .track.active:hover{background:linear-gradient(110deg,rgba(var(--song-rgb),.22),#ffffffce);border-color:rgba(var(--accent-rgb),.32);box-shadow:inset 3px 0 var(--accent)}
+.relay-light .track.active .title,.relay-light .track.active .title strong{color:var(--accent)}
+.relay-light .track .muted,.relay-light .player .muted,.relay-light .track small{color:#3b5362}
+.relay-light input::placeholder{color:#536879;opacity:1}
+.relay-light .track .play,.relay-light .transport .play,.relay-light form button[type=submit]{background:var(--accent);color:white}
+.relay-light body>header .online,.relay-light .online{color:var(--accent);background-color:rgba(var(--accent-rgb),.09)}
+.relay-light body>nav,.relay-light body,.relay-light dialog,.relay-light{scrollbar-color:rgba(var(--accent-rgb),.36) transparent;scrollbar-width:thin}
+.relay-light body>nav::-webkit-scrollbar{width:5px}
+.relay-light body>nav::-webkit-scrollbar-thumb{border-radius:20px;background:rgba(var(--accent-rgb),.36)}
+#musicFolderPanel{margin:12px 0;padding:14px;border-radius:16px;border:1px solid var(--line);background:rgba(var(--accent-rgb),.06)}
+#musicFolderPanel small,#musicFolderLabel{display:block;overflow-wrap:anywhere;color:var(--muted);margin:8px 0}
+#musicFolderPanel button{padding:10px 14px;border-radius:12px}
+.relay-light .storage .eyebrow,.relay-light .eyebrow{color:#3e5a68;opacity:1}.relay-light .storage{padding-inline:14px}
+.relay-light .speed-control input[type=range]{background:linear-gradient(90deg,#90a6ed,var(--accent) 33.33%,#e8a97c)!important;height:6px;border:0}
+.relay-light .speed-control input::-webkit-slider-thumb{background:white;border:2px solid var(--accent);box-shadow:0 1px 4px #153f522b}

@@ -1,3 +1,7 @@
+# Relay Music 5.17.0
+
+In Windows Settings → Downloads & storage, choose a folder for new songs. Existing files stay in place. Local Whisper captions now accept tracks up to six hours and 2 GiB, processed in ten-minute sections. The visualizer keeps artwork when leaving Lyrics.
+
 # Relay Music 5.16.0
 
 In Now Playing, choose Lyrics to follow a synced lyric sheet. Click a timed line to seek. Press Escape or select Visualizer to return. Edit lyrics opens the caption tools.

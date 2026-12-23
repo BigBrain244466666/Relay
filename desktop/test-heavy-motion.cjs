@@ -31,3 +31,6 @@ for(const fps of [30,60,90]){
  }
 }
 console.log('Immediate attack, short hold, plateau rejection and kick separation passed');
+assert.equal(run('bassDrive(.10,1,.1)'),0);
+assert.ok(run('bassDrive(.15,1,.7)')<.05);
+assert.ok(run('bassDrive(.67,1,.5)')>.85);

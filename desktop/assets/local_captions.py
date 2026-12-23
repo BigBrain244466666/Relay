@@ -7,9 +7,12 @@ import subprocess
 import tempfile
 import threading
 import wave
+import re
 
-MAX_SECONDS=3600
-MAX_BYTES=512*1024*1024
+MAX_SECONDS=6*3600
+CHUNK_SECONDS=600
+MAX_BYTES=2*1024**3
+MAX_VTT=2_000_000
 SLOT=threading.BoundedSemaphore(1)
 
 def engine(root):
@@ -26,17 +29,41 @@ def ready(root):
     exe,model=engine(root)
     return bool(exe and model.is_file())
 
+def _stamp(ms):
+    seconds,ms=divmod(ms,1000)
+    minutes,seconds=divmod(seconds,60)
+    hours,minutes=divmod(minutes,60)
+    return f'{hours:02}:{minutes:02}:{seconds:02}.{ms:03}'
+
+def _millis(value):
+    fields=value.replace(',','.').split(':')
+    if len(fields) not in (2,3):raise ValueError('Invalid caption time')
+    return int(fields[-2])*60000+round(float(fields[-1])*1000)+(int(fields[0])*3600000 if len(fields)==3 else 0)
+
+def shifted(text,offset,duration):
+    for block in re.split(r'\n\s*\n',text.replace('\r','')):
+        lines=block.splitlines()
+        for i,line in enumerate(lines):
+            if '-->' not in line:continue
+            start,end=line.split('-->',1)
+            start=max(0,_millis(start.strip()))
+            end=min(duration,_millis(end.strip().split()[0]))
+            words=' '.join(lines[i+1:]).strip()
+            if words and start<end:
+                yield f'{_stamp(offset*1000+start)} --> {_stamp(offset*1000+end)}\n{words}'
+            break
+
 def transcribe(root,source,ffmpeg,cache):
     exe,model=engine(root)
     if not exe or not model.is_file():
         raise RuntimeError('Local transcription is not set up. Install whisper.cpp and ggml-base.bin in Relay’s speech folder (see README).')
     if not ffmpeg:raise RuntimeError('FFmpeg is required for local transcription.')
     info=os.fstat(source.fileno())
-    if not 0<info.st_size<=MAX_BYTES:raise ValueError('Audio must be under 512 MiB.')
+    if not 0<info.st_size<=MAX_BYTES:raise ValueError('Audio must be at most 2 GiB.')
     # The saved file name is content-addressed; local imports also invalidate on size/mtime.
     key='speech:'+hashlib.sha256(repr((str(source.name),info.st_size,info.st_mtime_ns,model.stat().st_mtime_ns)).encode()).hexdigest()
     saved=Path(root)/'generated-captions'/((hashlib.sha256(repr((str(source.name),info.st_size,info.st_mtime_ns)).encode()).hexdigest())+'.vtt')
-    if saved.is_file() and saved.stat().st_size<=1_000_000:
+    if saved.is_file() and saved.stat().st_size<=MAX_VTT:
         return saved.read_text(encoding='utf-8')
     found,value=cache.read(key)
     if found and value:return value
@@ -48,14 +75,33 @@ def transcribe(root,source,ffmpeg,cache):
             # Read only the already-open local audio; never fetch a remote URL or send audio elsewhere.
             with (Path(temp)/'input.audio').open('wb') as f:
                 shutil.copyfileobj(source,f,1024*1024)
-            subprocess.run([ffmpeg,'-nostdin','-hide_banner','-loglevel','error','-y','-protocol_whitelist','file,pipe','-i',str(Path(temp)/'input.audio'),'-vn','-ac','1','-ar','16000','-c:a','pcm_s16le','-t',str(MAX_SECONDS+1),str(wav)],creationflags=flags,check=True,timeout=120,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-            with wave.open(str(wav),'rb') as w:
-                if w.getnframes()>MAX_SECONDS*w.getframerate():raise ValueError('Local transcription supports tracks up to one hour.')
-            subprocess.run([exe,'-m',str(model),'-f',str(wav),'-l','auto','-t',str(min(2,os.cpu_count() or 1)),'-ng','-ovtt','-of',str(output)],creationflags=flags,check=True,timeout=1200,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            blocks=['WEBVTT']
+            length=0
             vtt=output.with_suffix('.vtt')
-            if not vtt.exists() or vtt.stat().st_size>1_000_000:raise ValueError('No usable generated captions.')
-            value=vtt.read_text(encoding='utf-8-sig',errors='replace')
-            if '-->' not in value:raise ValueError('No vocals or speech could be recognized.')
+            for offset in range(0,MAX_SECONDS,CHUNK_SECONDS):
+                # One second of lookahead distinguishes an exact boundary from EOF.
+                # Reuse the same bounded WAV and discard overlapping cue tails.
+                subprocess.run([ffmpeg,'-nostdin','-hide_banner','-loglevel','error','-y',
+                    '-protocol_whitelist','file,pipe','-ss',str(offset),'-i',str(Path(temp)/'input.audio'),
+                    '-vn','-ac','1','-ar','16000','-c:a','pcm_s16le','-t',str(CHUNK_SECONDS+1),str(wav)],
+                    creationflags=flags,check=True,timeout=180,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                with wave.open(str(wav),'rb') as w:
+                    frames=w.getnframes()
+                    rate=w.getframerate()
+                if not frames:break
+                more=frames>rate*CHUNK_SECONDS
+                if more and offset+CHUNK_SECONDS>=MAX_SECONDS:
+                    raise ValueError('Local transcription supports tracks up to six hours.')
+                vtt.unlink(missing_ok=True)
+                subprocess.run([exe,'-m',str(model),'-f',str(wav),'-l','auto','-t',str(min(2,os.cpu_count() or 1)),'-ng','-ovtt','-of',str(output)],creationflags=flags,check=True,timeout=1200,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                if not vtt.exists() or vtt.stat().st_size>MAX_VTT:raise ValueError('No usable generated captions.')
+                for block in shifted(vtt.read_text(encoding='utf-8-sig',errors='replace'),offset,min(CHUNK_SECONDS*1000,frames*1000//rate)):
+                    length+=len(block.encode('utf8'))+2
+                    if length>MAX_VTT-16:raise ValueError('Generated caption file exceeds 2 MB.')
+                    blocks.append(block)
+                if not more:break
+            if len(blocks)==1:raise ValueError('No vocals or speech could be recognized.')
+            value='\n\n'.join(blocks)+'\n'
             saved.parent.mkdir(exist_ok=True)
             temp_file=saved.with_suffix('.tmp')
             temp_file.write_text(value,encoding='utf-8')

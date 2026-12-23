@@ -45,11 +45,11 @@ final class OfflineCaptions {
         String host=RelayRoute.resolve(lib.prefs,false);
         HttpsURLConnection c=PinnedConnection.open(host,path,lib.prefs.getString("pin",""));
         try{
-            c.setRequestProperty("Cookie",cookie);c.setReadTimeout(speech?1250000:65000);
+            c.setRequestProperty("Cookie",cookie);c.setReadTimeout(speech?21600000:65000);
             if(body!=null){c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("X-Relay-Library","1");byte[] bytes=body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);c.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=c.getOutputStream()){out.write(bytes);}}
             int status=c.getResponseCode();InputStream raw=status==200?c.getInputStream():c.getErrorStream();
             if(raw==null)throw new IOException("PC caption request failed ("+status+")");
-            String json;try(InputStream in=raw;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];for(int n;(n=in.read(b))!=-1;){if(out.size()+n>2200000)throw new IOException("Caption response too large");out.write(b,0,n);}json=out.toString("UTF-8");}
+            String json;try(InputStream in=raw;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];for(int n;(n=in.read(b))!=-1;){if(out.size()+n>(speech?6000000:2200000))throw new IOException("Caption response too large");out.write(b,0,n);}json=out.toString("UTF-8");}
             JSONObject data=new JSONObject(json);
             if(status!=200){if("no_captions".equals(data.optString("code")))throw new Missing(data.optString("error"));throw new IOException(data.optString("error","PC caption request failed"));}
             return CaptionText.toLrc(data.getString("vtt"));

@@ -15,4 +15,4 @@ function dialog(id){return {id,tagName:'DIALOG',open:true,getBoundingClientRect:
 modal=dialog('releaseDialog');assert.equal(key(' '),false);function pointer(type,x,y){events[type]({target:modal,button:0,clientX:x,clientY:y})}pointer('pointerdown',20,20);pointer('click',2,2);assert.equal(modal.open,true);pointer('pointerdown',2,2);pointer('click',2,2);assert.equal(calls.pop(),'later');assert.equal(modal.open,false);modal=dialog('settings');pointer('pointerdown',2,2);pointer('click',2,2);assert.equal(modal.open,false);
 console.log('Release formatting, safe text, keyboard and modal dismissal assertions passed.');
 
-assert.deepEqual(noteRows("v5.16.0\n**Full Changelog**: https://example.com").map(r=>r.kind),["version","paragraph"]);
+assert.deepEqual(noteRows("v5.17.0\n**Full Changelog**: https://example.com").map(r=>r.kind),["version","paragraph"]);

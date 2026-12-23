@@ -11,7 +11,7 @@ import java.util.zip.*;
 /** Portable, user-selected backup. Never stores authentication or pairing secrets. */
 final class LibraryBackup {
     static String fingerprint(Library lib) throws Exception {
-        synchronized(Library.LOCK){File[] files=lib.folder.listFiles();if(files==null)throw new IOException("Cannot read audio folder");Arrays.sort(files,Comparator.comparing(File::getName));StringBuilder out=new StringBuilder();for(File f:files)if(f.isFile()&&f.getName().matches("[a-f0-9]{64}\\.audio")&&f.length()>0)out.append(f.getName()).append(':').append(f.length()).append(':').append(f.lastModified()).append('\n');return Library.key(out.toString());}
+        synchronized(Library.LOCK){File[] files=lib.files();if(files==null)throw new IOException("Cannot read audio folder");Arrays.sort(files,Comparator.comparing(File::getName));StringBuilder out=new StringBuilder();for(File f:files)if(f.isFile()&&f.getName().matches("[a-f0-9]{64}\\.audio")&&f.length()>0)out.append(f.getName()).append(':').append(f.length()).append(':').append(f.lastModified()).append('\n');return Library.key(out.toString());}
     }
     static boolean ready(Library lib){synchronized(Library.LOCK){try{if(lib.physicalCount()==0)return true;if(!fingerprint(lib).equals(lib.prefs.getString("backupFingerprint","")))return false;String uri=lib.prefs.getString("backupUri","");if(uri.isEmpty())return false;try(InputStream in=lib.context.getContentResolver().openInputStream(Uri.parse(uri))){return in!=null&&in.read()=='P'&&in.read()=='K';}}catch(Exception e){return false;}}}
     static void verify(Context c,Library lib,Uri target)throws Exception {

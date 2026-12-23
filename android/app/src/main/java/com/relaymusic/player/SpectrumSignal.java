@@ -29,6 +29,13 @@ final class SpectrumSignal {
         if(fft==null||hz<=0)return 0;int lo=Math.max(1,(int)Math.ceil(low*fft.length/hz)),hi=Math.min(fft.length/2-1,(int)Math.floor(high*fft.length/hz));float peak=0;
         for(int i=lo;i<=hi;i++)peak=Math.max(peak,AMPLITUDE[power(fft,i)]);return peak;
     }
+    // A local peak alone can be a quiet overtone. Require real low-end energy too.
+    static float bassDrive(float raw,float relative,float other){
+        float g=clamp((raw-.12f)/.22f);
+        float focus=.58f+.42f*clamp((raw-.21f*other)/.15f);
+        float r=clamp((relative-.16f)/.84f);
+        return clamp(g*g*(3-2*g)*focus*(.65f*r*r+.35f*clamp(raw)));
+    }
     static float clamp(float v){return Math.max(0,Math.min(1,v));}
     static float haloStrokeScale(float bass){return 1.8f+.55f*clamp(bass);}
     static float haloCoreWidth(float bass){return .0068f*haloStrokeScale(bass);}
@@ -60,7 +67,7 @@ final class SpectrumSignal {
         if(!live||levels.length<4)return .265f;
         double u=Math.acos(Math.max(-1,Math.min(1,-Math.sin(angle))))/Math.PI,b=clamp(bass),h=clamp(hit),q=clamp(sharpness);
         double v=haloPitchSample(levels,u),top=Math.exp(-Math.pow(u/.32,2));
-        double detail=(.295-.095*u)*(Math.pow(v,1+.38*u*q)-.22*u),body=Math.pow(b,1.15)*(.014+.105*top*(.35+.65*v)),impact=h*(.024+.075*top)+.092*haloTravel(u,phase,hit),surge=haloCrest(bass,hit,section)*(.012+.043*top);
+        double detail=(.295-.095*u)*((.08+.92*Math.min(1,u*u/.1225+Math.max(0,(v-.38)*1.45)))*Math.pow(v,1+.38*u*q)-.22*u),body=Math.pow(b,1.15)*(.014+.105*top*(.35+.65*v)),impact=h*(.024+.075*top)+.092*haloTravel(u,phase,hit),surge=haloCrest(bass,hit,section)*(.012+.043*top);
         double I=Math.max(0,Math.min(2,intensity)),outer=.265+.28*Math.tanh(I*(detail+body)/.42)+.15*Math.tanh(I*(impact+surge)/.18),fold=haloFold(u,bass,hit,section)*Math.min(1,I/1.35),tucked=.245+.10*Math.pow(Math.min(1,u/.44),2);return (float)Math.max(.17,outer+(tucked-outer)*fold);
     }
     static float band(byte[] fft,int sampleRate,float low,float high){

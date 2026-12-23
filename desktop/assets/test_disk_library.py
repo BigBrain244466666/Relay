@@ -6,6 +6,25 @@ class DiskLibraryTest(unittest.TestCase):
         self.t=tempfile.TemporaryDirectory(); self.addCleanup(self.t.cleanup); self.root=Path(self.t.name)/'Music';self.lib=DiskLibrary(self.root)
     def meta(self,id='test',title='Track'):
         return {'id':id,'track':{'id':id,'title':title,'playlists':['Mix']},'mime':'audio/mpeg','used':1}
+    def test_removable_storage(self):
+        drive=self.root.parent/'Card'
+        drive.mkdir()
+        self.lib.save(self.meta(),io.BytesIO(b'old'),3)
+        self.lib.choose_folder(drive)
+        lib=DiskLibrary(self.root)
+        lib.save(self.meta('other'),io.BytesIO(b'new'),3)
+        self.assertEqual(len(list((drive/'Relay Songs').glob('*.mp3'))),1)
+        drive.rename(self.root.parent/'Detached')
+        self.assertFalse(lib.folder()['available'])
+        self.assertEqual(len(lib.list()['missing']),1)
+        with self.assertRaises(OSError):lib.save(self.meta('third'),io.BytesIO(b'123'),3)
+        self.assertFalse(drive.exists())
+        lib.choose_folder()
+        (self.root.parent/'Detached').rename(drive)
+        for key,data in [('test',b'old'),('other',b'new')]:
+            with lib.open(key)[0] as stream:self.assertEqual(stream.read(),data)
+        lib.remove(['other'])
+        self.assertEqual(len(list((drive/'Relay Songs'/'Removed').glob('*.mp3'))),1)
     def test_copy_and_restart(self):
         audio=b'test audio bytes';e=self.lib.save(self.meta(),io.BytesIO(audio),len(audio));self.assertTrue(e['native']);self.assertEqual(e['sha256'],hashlib.sha256(audio).hexdigest());self.assertEqual(e['size'],len(audio));self.assertEqual(self.lib.list()['tracks'][0]['track']['playlists'],['Mix']);again=DiskLibrary(self.root);f,n,mime=again.open('test');self.assertEqual(mime,'audio/mpeg');self.assertEqual(n,len(audio));
         with f:self.assertEqual(f.read(),audio)
