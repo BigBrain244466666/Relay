@@ -56,7 +56,7 @@ import java.util.Collections;
             }
         };
         renderers.setEnableDecoderFallback(true);
-        p=new ExoPlayer.Builder(context,renderers).setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(15000,50000,500,2000).build()).build();
+        p=new ExoPlayer.Builder(context,renderers).setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(8000,24000,200,1400).build()).build();
         p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,true).build());
         p.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),false);
         p.setWakeMode(C.WAKE_MODE_LOCAL);

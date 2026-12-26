@@ -93,7 +93,7 @@ func splashProc(h, m, w, l uintptr) uintptr {
 		textAt := func(s string, x1, y1, x2, y2, size, weight int, c uintptr) {
 			label(mem, s, rr(x1, y1, x2, y2), int(float64(size)*scale+.5), weight, c)
 		}
-		// Quiet navy-to-teal gradient, drawn natively before the web runtime starts.
+		// Native glass surfaces with a cool edge light and inset reflections.
 		for i := 0; i < 80; i++ {
 			fill(mem, rect{int32(i) * r.R / 80, 0, int32(i+1) * r.R / 80, r.B}, rgb(uintptr(15+i*10/79), uintptr(20+i*19/79), uintptr(34+i*18/79)))
 		}
@@ -107,6 +107,15 @@ func splashProc(h, m, w, l uintptr) uintptr {
 			gc("DeleteObject", b)
 		}
 		// Accent artwork: a compact equalizer motif, not a fake playback meter.
+		rounded(22, 21, 938, 518, 54, rgb(79, 110, 126))
+		rounded(24, 23, 936, 516, 51, rgb(25, 37, 54))
+		rounded(52, 23, 608, 25, 2, rgb(161, 205, 213))
+		rounded(675, 206, 912, 472, 194, rgb(27, 59, 69))
+		rounded(50, 144, 380, 386, 174, rgb(39, 47, 77))
+		if month := time.Now().Month(); month == time.December || month == time.January {
+			textAt("❄", 644, 81, 706, 154, 39, 400, rgb(127, 178, 198))
+			textAt("❄", 595, 47, 630, 96, 19, 400, rgb(103, 134, 160))
+		}
 		for i, h := range []int{28, 52, 83, 60, 102, 68, 37} {
 			x := 738 + i*20
 			rounded(x, 129-h/2, x+10, 129+h/2, 10, rgb(uintptr(44+i*4), uintptr(83+i*8), uintptr(78+i*6)))
@@ -131,9 +140,9 @@ func splashProc(h, m, w, l uintptr) uintptr {
 		}
 		// Startup panel: current operation is the most prominent element.
 		rounded(46, 198, 914, 446, 32, rgb(15, 24, 34))
-		rounded(48, 200, 912, 444, 28, rgb(65, 84, 99))
-		rounded(49, 201, 911, 443, 27, rgb(33, 46, 60))
-		rounded(62, 211, 898, 215, 4, rgb(76, 96, 110))
+		rounded(48, 200, 912, 444, 28, rgb(99, 138, 151))
+		rounded(49, 201, 911, 443, 27, rgb(32, 49, 67))
+		rounded(62, 211, 898, 215, 4, rgb(96, 134, 151))
 		textAt(fmt.Sprintf("GETTING READY    %02d / 07", stage), 80, 228, 880, 257, 18, 700, rgb(156, 239, 206))
 		textAt(text, 80, 273, 880, 328, 33, 650, rgb(241, 246, 250))
 		// Completed stages stay filled. The active stage is animated, not a fabricated ETA.

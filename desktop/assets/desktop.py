@@ -46,6 +46,27 @@ class Bridge:
     def sound_settings(self):
         if os.name=='nt':
             os.startfile('ms-settings:sound')
+    def tint_frame(self, rgb, light):
+        """Use native DWM colours so snapping, caption controls and resizing stay native."""
+        if os.name != 'nt' or not isinstance(rgb,list) or len(rgb)!=3 or type(light)!=bool:
+            return False
+        try:
+            hwnd=wintypes.HWND(int(window.native.Handle.ToInt64()))
+            setter=ctypes.WinDLL('dwmapi').DwmSetWindowAttribute
+            setter.argtypes=[wintypes.HWND,wintypes.DWORD,ctypes.c_void_p,wintypes.DWORD]
+            setter.restype=ctypes.c_long
+            def attr(n,value):
+                data=wintypes.DWORD(value)
+                return setter(hwnd,n,ctypes.byref(data),ctypes.sizeof(data))==0
+            def blend(base,weight):
+                return sum(round(v*(1-weight)+max(0,min(255,int(rgb[i])))*weight)<<(i*8) for i,v in enumerate(base))
+            base=(248,250,253) if light else (16,22,34)
+            attr(20,int(not light))
+            attr(34,blend(base,.56))
+            attr(36,0x312619 if light else 0xFAF8F6)
+            return attr(35,blend(base,.14))
+        except (AttributeError,TypeError,ValueError,OverflowError,OSError):
+            return False
     def custom_chrome(self):
         return False  # Native Windows caption handles resize, maximize and minimize.
     def window_action(self, action):

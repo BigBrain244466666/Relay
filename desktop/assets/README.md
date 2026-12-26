@@ -1,3 +1,7 @@
+# Relay Music 5.18.0
+
+Choose Your profile for Winter glass, Forgotten favourites and Quick start. Now playing → More includes five spectrum styles. The Windows 11 frame follows the artwork on compatible installations.
+
 # Relay Music 5.17.2
 
 Synced lyrics show the whole current line in bold immediately. A small accent marker tracks the line in the full reader.

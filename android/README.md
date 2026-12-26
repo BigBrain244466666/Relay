@@ -1,3 +1,7 @@
+# Relay Music 5.18.0
+
+Build 661. Tap the profile badge for your local name, Winter glass and Forgotten favourites. On Full, choose More → Edit lyrics → AI lyrics on this phone for a saved track. Whisper Tiny English downloads about 104 MB after confirmation. See the release notes for the pinned runtime and offline build setting.
+
 # Relay Music 5.17.2
 
 Version code 660. Full highlights the current lyric in heavy type with a coloured marker in the reader. The .preview5172 editions install separately with empty libraries.

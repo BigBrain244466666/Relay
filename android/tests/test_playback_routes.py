@@ -14,7 +14,10 @@ class PlaybackRoutes(unittest.TestCase):
         self.assertIn('h.online.setOnClickListener(v->playOnline(r,shared))', SOURCE)
         self.assertIn('if(BuildConfig.FULL&&!shared){startStandalone(r);return;}', SOURCE)
     def test_audio_default_and_preference(self):
-        self.assertEqual(SOURCE.count('getBoolean("quickVideo",false)'), 3)
+        self.assertEqual(SOURCE.count('getBoolean("quickVideo",false)'), 4)
+        warm=SOURCE.split("void warmFirst(JSONArray hits)",1)[1].split("void startStandalone",1)[0]
+        for token in ['getBoolean("quickVideo",false)','getBoolean("onlineConsent",false)','isActiveNetworkMetered()', 'getBoolean("quickStart",true)']:
+            self.assertIn(token,warm)
         self.assertIn('putBoolean("quickVideo",i==0)', SOURCE)
     def test_scan_navigation(self):
         self.assertIn('fullTab("library","Library",()->showFullLibrary(lastLibraryTab.equals("saved")?"all":lastLibraryTab))', SOURCE)

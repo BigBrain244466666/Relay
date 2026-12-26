@@ -2,11 +2,11 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.relaymusic.player'
     compileSdk 35
-    defaultConfig { applicationId 'com.relaymusic.player'; minSdk 26; targetSdk 35; versionCode 660; versionName '5.17.2' }
+    defaultConfig { applicationId 'com.relaymusic.player'; minSdk 26; targetSdk 35; versionCode 661; versionName '5.18.0' }
     // Side-by-side test packages keep the regular installation and its data intact.
     def preview = project.hasProperty('relayPreview')
     if (preview) {
-        buildTypes { debug { applicationIdSuffix '.preview5172' } }
+        buildTypes { debug { applicationIdSuffix '.preview5180' } }
     }
     def relayKey = System.getenv('RELAY_KEYSTORE')
     if (relayKey) {
@@ -24,8 +24,8 @@ android {
     packaging { jniLibs { useLegacyPackaging = true } }
     flavorDimensions 'edition'
     productFlavors {
-        lite { dimension 'edition'; versionNameSuffix '-lite'; buildConfigField 'boolean', 'FULL', 'false'; manifestPlaceholders = [appLabel:(preview ? 'Relay Lite Preview 5.17.2' : 'Relay Music Lite')] }
-        full { dimension 'edition'; applicationIdSuffix '.full'; versionNameSuffix '-full'; buildConfigField 'boolean', 'FULL', 'true'; manifestPlaceholders = [appLabel:(preview ? 'Relay Full Preview 5.17.2' : 'Relay Music Full')] }
+        lite { dimension 'edition'; versionNameSuffix '-lite'; buildConfigField 'boolean', 'FULL', 'false'; manifestPlaceholders = [appLabel:(preview ? 'Relay Lite Preview 5.18.0' : 'Relay Music Lite')] }
+        full { dimension 'edition'; applicationIdSuffix '.full'; versionNameSuffix '-full'; buildConfigField 'boolean', 'FULL', 'true'; manifestPlaceholders = [appLabel:(preview ? 'Relay Full Preview 5.18.0' : 'Relay Music Full')] }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
@@ -36,3 +36,23 @@ dependencies {
     fullImplementation "androidx.media3:media3-exoplayer:1.5.1"
     fullImplementation "io.github.junkfood02.youtubedl-android:library:0.18.1"
 }
+
+// Only Full needs the offline speech runtime. Verify the pinned artifact before use.
+def speechAar = layout.buildDirectory.file('speech/sherpa-onnx-1.12.23.aar')
+def getSpeechRuntime = tasks.register("getSpeechRuntime") {
+    outputs.file(speechAar)
+    doLast {
+        def target = speechAar.get().asFile
+        def temp = new File(target.parentFile, target.name + '.part')
+        def local = System.getenv('RELAY_SHERPA_AAR')
+        def origin = local ? new File(local).toURI().toURL() : new URL('https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.23/sherpa-onnx-1.12.23.aar')
+        try {
+            origin.withInputStream { input -> temp.withOutputStream { stream -> stream << input } }
+            def hash = java.security.MessageDigest.getInstance("SHA-256").digest(temp.bytes).encodeHex().toString()
+            if(hash != '67aa920e08c6fb6d784009ae8c58f8a151c59041bdf77fd90bbbe56eb9522975') throw new GradleException('Speech runtime verification failed')
+            java.nio.file.Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } finally { temp.delete() }
+    }
+}
+dependencies { fullImplementation files(speechAar).builtBy(getSpeechRuntime) }
+android.packaging.jniLibs.excludes += ['**/libsherpa-onnx-c-api.so','**/libsherpa-onnx-cxx-api.so']

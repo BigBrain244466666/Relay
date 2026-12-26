@@ -23,3 +23,9 @@ This is not a comprehensive legal clearance. Review all dependencies, attributio
 ## Android Full 5.9.3 playback engine
 
 - AndroidX Media3 ExoPlayer 1.5.1 (Apache-2.0), including its PCM audio processor chain and Sonic time stretching. Source: https://github.com/androidx/media/tree/1.5.1 . Preserve upstream notices and license, including third-party notices for transitive dependencies.
+
+## Android Full local speech
+
+- [sherpa-onnx 1.12.23](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.12.23) under Apache 2.0, with ONNX Runtime under MIT. The Full package includes the JNI and runtime libraries. The upstream C and C++ API wrapper libraries are omitted.
+- Optional [Whisper Tiny English model](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny.en) based on [OpenAI Whisper](https://github.com/openai/whisper) under MIT. The app checks file digests before running the downloaded model.
+- License and notice text ships inside the Full APK in assets/notices and in the source under app/src/full/assets/notices in the Android project.

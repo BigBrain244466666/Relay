@@ -11,4 +11,4 @@ const code=src.slice(src.indexOf('async function choose(t)'),src.indexOf('async 
  console.log('Auto-cache starts after actual playback, not before; stale and manual routes passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
-assert.match(src,/function bindAudioWarm\(b,t\)\{\}/);assert.ok(!src.includes("window.addEventListener('load',()=>{if(prefs.recommendations&&navigator.onLine)fetchRecommendations()})"));
+assert.match(src,/function bindAudioWarm/);assert.ok(src.includes("sessionStorage.getItem('relay-online-consent')"));assert.ok(!src.includes("window.addEventListener('load',()=>{if(prefs.recommendations&&navigator.onLine)fetchRecommendations()})"));

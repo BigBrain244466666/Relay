@@ -764,3 +764,78 @@ body:not(.now-playing)::after{content:"";position:fixed;z-index:2;pointer-events
 .now-playing #inlineLyricPrev,.now-playing #inlineLyricNext{font-weight:500;opacity:.55}
 #lyricsCurrent{font-size:clamp(20px,2.2vw,30px);line-height:1.22;overflow-wrap:anywhere}
 .relay-reduced-motion .now-playing #inlineLyric{scale:1!important}
+
+/* Winter glass. Static facet lighting and small, isolated motion. */
+:root{--ice-edge:rgba(var(--accent-rgb),.28);--ice-wash:rgba(var(--accent-rgb),.11);--ice-lip:#ffffff26}
+.relay-light{--ice-lip:#ffffffdf}
+:root:not(.relay-solid) body:not(.now-playing)>header{
+ background:linear-gradient(112deg,rgba(var(--song-rgb),.15),transparent 45%,#899eff11),var(--bg);
+ box-shadow:inset 0 -1px var(--ice-edge);backdrop-filter:none
+}
+:root:not(.relay-solid) body:not(.now-playing)>nav,
+:root:not(.relay-solid) body>.player{
+ box-shadow:inset 0 1px var(--ice-lip),inset 1px 0 rgba(var(--accent-rgb),.12),0 12px 28px #03071622;
+ border-color:var(--ice-edge)
+}
+:root:not(.relay-solid) body:not(.now-playing) main .storage{
+ border:1px solid var(--ice-edge);border-radius:18px;padding:13px 17px;
+ background:linear-gradient(114deg,rgba(var(--song-rgb),.16),transparent 60%,#8198ed17),var(--soft);
+ box-shadow:inset 0 1px var(--ice-lip)
+}
+:root:not(.relay-solid) #searchForm{border-color:var(--ice-edge);box-shadow:inset 0 1px var(--ice-lip),0 6px 16px #0813230e}
+:root:not(.relay-solid) body #results .track.active{border-radius:20px;box-shadow:inset 3px 0 var(--accent),inset 0 1px var(--ice-lip)}
+#results .track{content-visibility:auto;contain-intrinsic-height:auto 114px}
+#profileLabel,#forName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#profileLabel{text-align:left}
+.winter .brand::after{content:"❄";font-size:19px;line-height:1;color:var(--accent);margin:0 1px;opacity:.93}
+.winter:not(.relay-solid) body:not(.now-playing)>header{position:relative;isolation:isolate}
+.winter body:not(.now-playing)>header::before,.winter body:not(.now-playing)>nav::before{
+ content:"";pointer-events:none;position:absolute;inset:0;border-radius:inherit;
+ background-image:var(--frost);background-repeat:repeat-x;background-size:470px 112px;opacity:.56;
+ mask-image:linear-gradient(to right,transparent 13%,black 31%,black 62%,transparent 91%);z-index:-1
+}
+.winter body:not(.now-playing)>nav::before{background-repeat:repeat;mask-image:linear-gradient(100deg,transparent 48%,black 115%);opacity:.33;z-index:0}
+.winter.relay-light body>header::before,.winter.relay-light body>nav::before{filter:brightness(.45);opacity:.36}
+#profileDialog,#listeningStatsDialog{padding:clamp(16px,2.3vw,26px);max-height:89dvh;border-radius:26px;overflow:auto;border:1px solid var(--ice-edge);box-shadow:inset 0 1px var(--ice-lip),0 24px 80px #02061755;background:linear-gradient(150deg,var(--ice-wash),transparent 48%,#8297ef0b),var(--bg);color:var(--text)}
+#profileDialog{width:min(470px,93vw)}#listeningStatsDialog{width:min(710px,94vw)}
+#listeningStatsDialog>p.fine{font-size:12px;margin:4px 0 15px}
+.icePanel,.activity{border-radius:20px;border:1px solid var(--ice-edge);background:linear-gradient(120deg,var(--ice-wash),#859ef60e);box-shadow:inset 0 1px var(--ice-lip);padding:18px}
+.identity,.profileButtons,.iceToggle,.week,.activity,.statRankTabs{display:flex;align-items:center;gap:14px;justify-content:space-between}
+.identity{justify-content:flex-start;margin-top:14px}.identity>div{min-width:0}.identity strong{font-size:23px;overflow-wrap:anywhere}
+#monogram{flex:0 0 60px;display:grid;place-content:center;aspect-ratio:1;border-radius:50%;background:var(--accent);color:var(--bg);font-size:27px;font-weight:850;box-shadow:0 4px 18px var(--ice-wash)}
+#profileDialog small,.activity small,.weekSummary span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+.iceInput{display:grid;gap:7px;margin:18px 0}.iceInput input{min-width:0;padding:13px;border-radius:14px;background:var(--soft);color:var(--text);border:1px solid var(--ice-edge)}
+.iceToggle{margin:14px 0 20px}.iceToggle input{width:19px;height:19px;accent-color:var(--accent)}
+#forgotten{display:grid;gap:6px;font-size:13px;color:var(--muted)}#forgotten button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.week{gap:20px}.weekSummary{flex:2}.weekSummary small{font-weight:750;letter-spacing:.14em;color:var(--accent)}
+.weekSummary strong{display:block;font-size:clamp(26px,3vw,38px);letter-spacing:-.04em;line-height:1.12;margin:7px 0}
+.weekPlot{flex:3;height:130px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;align-items:end}
+.dayCol{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+.dayCol small{font-size:10px;font-variant-numeric:tabular-nums}.dayCol i{width:min(23px,80%);background:linear-gradient(var(--accent),rgba(var(--accent-rgb),.37));border-radius:7px 7px 4px 4px;transform-origin:bottom}
+.dayCol:last-child{color:var(--accent);font-weight:750}.dayCol:last-child i{background:var(--accent)}
+.listen-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0}.listen-stat-card{border-radius:15px;border-color:var(--ice-edge);padding:11px}.listen-stat-card strong{font-size:18px}
+.activity{padding:12px 16px}.activityLabel{font-size:16px}.iceGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;width:min(200px,48%)}
+#listeningStatsDialog .iceGrid button{display:block;background:rgba(var(--accent-rgb),var(--level));height:11px;min-height:0;min-width:0;border:0;border-radius:3px;padding:0}
+.iceGrid button:hover,.iceGrid button:focus{outline:1px solid var(--accent)}
+.statRankTabs{justify-content:start;gap:6px;margin:16px 0 4px;flex-wrap:wrap}.statRankTabs button{font-size:13px;padding:7px 12px}
+#listeningStatsDialog .statRankTabs button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
+.listen-rank{font-variant-numeric:tabular-nums}.listen-rank strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.listen-rank i{display:block;height:3px;background:var(--accent);border-radius:3px;margin-top:6px;transform-origin:left}
+.statRanks{margin-bottom:16px}.visual-picker{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.visual-picker select{padding:9px 12px;border-radius:14px;color:var(--text);background:var(--panel);border:1px solid var(--ice-edge)}
+@media(prefers-reduced-motion:no-preference){
+ :root:not(.relay-reduced-motion) :is(.dayCol i,.listen-rank i){animation:chartIn .32s cubic-bezier(.23,.8,.26,1) both}
+ :root:not(.relay-reduced-motion) :is(#profileDialog,#listeningStatsDialog)[open]{animation:iceIn .19s ease-out both}
+ .winter:not(.relay-reduced-motion) .brand::after{animation:flakeIn .76s ease-out both}
+}
+@keyframes chartIn{from{opacity:.25;transform:scale(.6)}}
+@keyframes iceIn{from{opacity:.26;transform:translateY(8px) scale(.985)}}
+@keyframes flakeIn{from{opacity:0;transform:translateY(-5px) rotate(-38deg)}}
+@media(max-width:610px){
+ .week{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:14px}
+ .listen-stat-grid{grid-template-columns:1fr 1fr}.activity{padding:12px}.weekPlot{gap:2px}
+ .activityLabel{flex:1}.statRankTabs button{padding:7px 8px;font-size:11px}
+ .winter .brand::after{display:none}#profileDialog .profileButtons{flex-wrap:wrap;gap:6px}
+ .visual-picker{flex-wrap:wrap}.listen-rank{gap:5px}
+}
+:root{--frost:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20470%20112%22%20fill%3D%22none%22%20stroke%3D%22%23b8f3ff%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%3E%3Cg%20transform%3D%22translate%2840%2025%29%20scale%280.72%29%22%3E%3Cpath%20transform%3D%22rotate%280%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%2860%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28120%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28180%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28240%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28300%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28142%2066%29%20scale%280.49%29%22%3E%3Cpath%20transform%3D%22rotate%280%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%2860%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28120%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28180%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28240%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28300%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28223%2014%29%20scale%280.4%29%22%3E%3Cpath%20transform%3D%22rotate%280%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%2860%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28120%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28180%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28240%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28300%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28325%2039%29%20scale%280.92%29%22%3E%3Cpath%20transform%3D%22rotate%280%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%2860%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28120%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28180%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28240%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28300%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28444%2082%29%20scale%280.57%29%22%3E%3Cpath%20transform%3D%22rotate%280%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%2860%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28120%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28180%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28240%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28300%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3C/g%3E%3Ccircle%20cx%3D%220%22%20cy%3D%220%22%20r%3D%220.38%22/%3E%3Ccircle%20cx%3D%2271%22%20cy%3D%2247%22%20r%3D%220.6699999999999999%22/%3E%3Ccircle%20cx%3D%22142%22%20cy%3D%2294%22%20r%3D%220.96%22/%3E%3Ccircle%20cx%3D%22213%22%20cy%3D%2234%22%20r%3D%220.38%22/%3E%3Ccircle%20cx%3D%22284%22%20cy%3D%2281%22%20r%3D%220.6699999999999999%22/%3E%3Ccircle%20cx%3D%22355%22%20cy%3D%2221%22%20r%3D%220.96%22/%3E%3Ccircle%20cx%3D%22426%22%20cy%3D%2268%22%20r%3D%220.38%22/%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%228%22%20r%3D%220.6699999999999999%22/%3E%3Ccircle%20cx%3D%22101%22%20cy%3D%2255%22%20r%3D%220.96%22/%3E%3Ccircle%20cx%3D%22172%22%20cy%3D%22102%22%20r%3D%220.38%22/%3E%3Ccircle%20cx%3D%22243%22%20cy%3D%2242%22%20r%3D%220.6699999999999999%22/%3E%3Ccircle%20cx%3D%22314%22%20cy%3D%2289%22%20r%3D%220.96%22/%3E%3Ccircle%20cx%3D%22385%22%20cy%3D%2229%22%20r%3D%220.38%22/%3E%3C/svg%3E")}
