@@ -15,7 +15,15 @@ public class PcmAnalysisTest {
             p.configure(hz,2,true);check(p.latest()==null,"new track or seek clears stale frame");p.accept(tone(hz,4000,.01,true));f=p.latest();
             check(SpectrumSignal.band(f.fft,hz,2500,11000)>.025,"quiet right-channel treble");check(SpectrumSignal.band(f.fft,hz,35,180)<.04,"treble separation");
             p.configure(hz,2,true);p.accept(ByteBuffer.allocate(PcmAnalysis.N*4));f=p.latest();check(f!=null&&f.rms==0&&!SpectrumSignal.hasSignal(f.fft),"silence is valid PCM, not stalled capture");
-            p.configure(hz,2,false);p.accept(b);check(p.latest()==null,"unsupported encoding not misread");
+            p.configure(hz,2,true);p.requestBass();p.presentation(0);p.accept(b);
+            f=p.latest();
+            check(f.fft==null&&Math.abs(f.bass-.55)<.05,"library detects bass without full spectrum");
+            check(p.at(f.mediaUs-1)==null&&p.at(f.mediaUs)==f,"library follows playback clock");
+            p.configure(hz,2,true);p.accept(tone(hz,4000,.7,true));
+            check(p.latest().bass<.005,"treble cannot trigger library light");
+            p.requested(true);p.accept(b);check(p.latest().fft!=null,"full spectrum resumes");
+            p.requested(false);p.accept(b);check(p.latest()==null,"off releases frames");
+            p.configure(hz,2,false);p.requested(true);p.accept(b);check(p.latest()==null,"unsupported encoding not misread");
         }
         System.out.println("PCM analysis: "+checks+" assertions passed");
     }

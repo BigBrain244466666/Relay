@@ -281,17 +281,66 @@ public class MainActivity extends Activity {
         LinearLayout card=col();card.setBackground(fullShape(palette(0xff171c25,0xffeef2f7),16));inset(card,8);
         for(int i=0;i<labels.length;i++){final Runnable action=actions[i];Button b=fullButton(labels[i]+"  ›",()->{if(settingsDialog!=null)settingsDialog.dismiss();action.run();},false);b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);b.setTextSize(14);card.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));}body.addView(card);
     }
-    void settingsMenu(String title,String[] labels,Runnable[] actions,boolean main){ScrollView scroll=new ScrollView(this);LinearLayout body=col();inset(body,14);scroll.addView(body);settingsRows(body,labels,actions);AlertDialog.Builder builder=new RelayDialog(this).setTitle("Relay  ·  "+title).setView(scroll).setPositiveButton("Done",null);if(!main)builder.setNegativeButton("Back",(d,w)->settingsPanel());settingsDialog=builder.show();}
+    final class MenuGroup implements Runnable {
+        final String title; final String[] labels; final Runnable[] actions;
+        MenuGroup(String title,String[] labels,Runnable[] actions){this.title=title;this.labels=labels;this.actions=actions;}
+        public void run(){settingsMenu(title,labels,actions,false);}
+    }
+    static boolean settingMatches(String label,String query){
+        String key=label.toLowerCase(Locale.ROOT);
+        if(key.contains("profile"))key+=" name snow winter glass quick start";
+        if(key.contains("storage"))key+=" sd card location save folder";
+        if(key.contains("theme"))key+=" colour dark light";
+        if(key.contains("visualizer style"))key+=" visualiser halo orbit bass spectrum bars";
+        if(key.contains("pulse"))key+=" beat lights background colour color";
+        if(key.contains("ai lyrics"))key+=" whisper generate transcription";
+        if(key.contains("lyrics"))key+=" captions subtitles";
+        if(key.contains("audio output"))key+=" speaker headphones bluetooth";
+        for(String word:query.toLowerCase(Locale.ROOT).trim().split(" +"))if(!key.contains(word))return false;
+        return true;
+    }
+    void settingsMenu(String title,String[] labels,Runnable[] actions,boolean main){
+        ScrollView scroll=new ScrollView(this);LinearLayout body=col();inset(body,14);scroll.addView(body);
+        LinearLayout wrapper=col();
+        if(main){
+            EditText find=new EditText(this);find.setSingleLine();find.setHint("Search settings");find.setTextColor(TEXT);find.setHintTextColor(SLATE);
+            find.setPadding(dp(20),dp(12),dp(20),dp(12));wrapper.setFocusableInTouchMode(true);wrapper.addView(find);
+            find.addTextChangedListener(new android.text.TextWatcher(){
+                public void beforeTextChanged(CharSequence c,int start,int count,int after){}
+                public void onTextChanged(CharSequence c,int start,int before,int count){}
+                public void afterTextChanged(android.text.Editable e){
+                    String query=e.toString().trim();body.removeAllViews();scroll.scrollTo(0,0);
+                    if(query.isEmpty()){settingsRows(body,labels,actions);return;}
+                    ArrayList<String> hits=new ArrayList<>();ArrayList<Runnable> links=new ArrayList<>();
+                    for(int i=0;i<labels.length;i++){
+                        if(settingMatches(labels[i],query)){hits.add(labels[i]);links.add(actions[i]);}
+                        if(actions[i] instanceof MenuGroup){
+                            MenuGroup g=(MenuGroup)actions[i];
+                            for(int j=0;j<g.labels.length;j++)if(settingMatches(g.title+" "+g.labels[j],query)){
+                                hits.add(g.labels[j]);links.add(g.actions[j]);
+                            }
+                        }
+                    }
+                    if(hits.isEmpty())body.addView(text("No matching settings",15,SLATE));
+                    else settingsRows(body,hits.toArray(new String[0]),links.toArray(new Runnable[0]));
+                }
+            });
+        }
+        wrapper.addView(scroll,new LinearLayout.LayoutParams(-1,-2,1));settingsRows(body,labels,actions);
+        AlertDialog.Builder builder=new RelayDialog(this).setTitle("Relay  ·  "+title).setView(wrapper).setPositiveButton("Done",null);
+        if(!main)builder.setNegativeButton("Back",(d,w)->settingsPanel());settingsDialog=builder.show();
+    }
     void settingsPanel(){ArrayList<String> labels=new ArrayList<>();ArrayList<Runnable> actions=new ArrayList<>();
         labels.add("Your profile");actions.add(this::profilePage);labels.add("Audio output");actions.add(this::audioOutputDialog);
-        if(BuildConfig.FULL){labels.add("Playback");actions.add(()->settingsMenu("Playback",new String[]{"Online playback","Sound & reverb","Related music","Picture-in-picture","Track crossfade"},new Runnable[]{this::onlinePreference,this::effectsDialog,this::relatedMusicSetting,this::miniPlayer,this::crossfadeDialog},false));}
-        labels.add("Library");actions.add(()->settingsMenu("Library",new String[]{"Offline storage","Import audio files","Shared music folder","Listening stats","Monthly Relay Replay"},new Runnable[]{this::storageDialog,this::importFile,this::sharedMusicDialog,this::listeningStatsDialog,this::replayDialog},false));
-        labels.add("Downloads & import");actions.add(()->{if(BuildConfig.FULL)settingsMenu("Downloads & import",new String[]{"Download quality","Import folder","Import playlists","Open music catalog"},new Runnable[]{this::downloadPreference,this::chooseMusicFolder,this::playlistImportDialog,this::catalogDialog},false);else settingsMenu("Downloads & import",new String[]{"Open music catalog"},new Runnable[]{this::catalogDialog},false);});
-        labels.add("Sync & transfer");actions.add(()->settingsMenu("Sync & transfer",new String[]{"Connect to computer","Choose songs from computer","Sync all shared songs","USB / Bluetooth setup"},new Runnable[]{this::wifiDialog,this::selectSharedSongs,this::syncAudio,this::receiveDialog},false));
-        labels.add("Backup & updates");actions.add(()->settingsMenu("Backup & updates",new String[]{"Check for updates","Back up music","Restore music backup"},new Runnable[]{this::checkAppUpdates,this::chooseLibraryBackup,this::openBundle},false));
-        if(BuildConfig.FULL){labels.add("Appearance");actions.add(()->settingsMenu("Appearance",new String[]{"Color theme","Visualizer style","Visualizer intensity","Visualizer quality","Audio / visual sync","Reduce motion","Show / hide lyrics"},new Runnable[]{this::appearanceDialog,this::visualStyleDialog,this::visualIntensityDialog,this::visualQualityDialog,this::visualDelayDialog,this::reduceMotionDialog,this::toggleLyricsVisibility},false));}else{labels.add("Appearance");actions.add(this::appearanceDialog);}labels.add("Contributors");actions.add(this::contributorsDialog);if(BuildConfig.FULL){labels.add("Relay Studio");actions.add(()->StudioDialog.open(this,lib));}labels.add("Advanced");actions.add(this::advancedSettingsPanel);settingsMenu("Settings",labels.toArray(new String[0]),actions.toArray(new Runnable[0]),true);
+        if(BuildConfig.FULL){labels.add("Playback");actions.add(new MenuGroup("Playback",new String[]{"Online playback","Sound & reverb","Related music","Picture-in-picture","Track crossfade","Edit lyrics & AI lyrics"},new Runnable[]{this::onlinePreference,this::effectsDialog,this::relatedMusicSetting,this::miniPlayer,this::crossfadeDialog,this::lyricsDialog}));}
+        labels.add("Library");actions.add(new MenuGroup("Library",new String[]{"Offline storage","Import audio files","Shared music folder","Listening stats","Monthly Relay Replay"},new Runnable[]{this::storageDialog,this::importFile,this::sharedMusicDialog,this::listeningStatsDialog,this::replayDialog}));
+        labels.add("Downloads & import");actions.add(BuildConfig.FULL?new MenuGroup("Downloads & import",new String[]{"Download quality","Import folder","Import playlists","Open music catalog"},new Runnable[]{this::downloadPreference,this::chooseMusicFolder,this::playlistImportDialog,this::catalogDialog}):new MenuGroup("Downloads & import",new String[]{"Open music catalog"},new Runnable[]{this::catalogDialog}));
+        labels.add("Sync & transfer");actions.add(new MenuGroup("Sync & transfer",new String[]{"Connect to computer","Choose songs from computer","Sync all shared songs","USB / Bluetooth setup"},new Runnable[]{this::wifiDialog,this::selectSharedSongs,this::syncAudio,this::receiveDialog}));
+        labels.add("Backup & updates");actions.add(new MenuGroup("Backup & updates",new String[]{"Check for updates","Back up music","Restore music backup"},new Runnable[]{this::checkAppUpdates,this::chooseLibraryBackup,this::openBundle}));
+        if(BuildConfig.FULL){labels.add("Appearance");actions.add(new MenuGroup("Appearance",new String[]{"Color theme","Visualizer style","Visualizer intensity","Visualizer quality","Audio / visual sync","Reduce motion","Library beat pulse","Show / hide lyrics"},new Runnable[]{this::appearanceDialog,this::visualStyleDialog,this::visualIntensityDialog,this::visualQualityDialog,this::visualDelayDialog,this::reduceMotionDialog,this::pulsePreference,this::toggleLyricsVisibility}));}else{labels.add("Appearance");actions.add(this::appearanceDialog);}labels.add("Contributors");actions.add(this::contributorsDialog);if(BuildConfig.FULL){labels.add("Relay Studio");actions.add(()->StudioDialog.open(this,lib));}labels.add("Advanced");actions.add(advancedMenu());settingsMenu("Settings",labels.toArray(new String[0]),actions.toArray(new Runnable[0]),true);
     }
-    void advancedSettingsPanel(){ArrayList<String> labels=new ArrayList<>(Arrays.asList("Library diagnostics","Update diagnostics","Recover unindexed audio","Recovery help","Pause sync"));ArrayList<Runnable> actions=new ArrayList<>(Arrays.asList(this::libraryDiagnostics,this::updateDiagnostics,this::recoverLibrary,this::recoveryHelp,this::wifiDialog));if(BuildConfig.FULL){labels.add("Update media engine");actions.add(()->work(()->{note("Updating media engine…");note(Standalone.update(this));}));labels.add("YouTube video playback");actions.add(this::videoPreference);}new RelayDialog(this).setTitle("Advanced & diagnostics").setItems(labels.toArray(new String[0]),(d,i)->actions.get(i).run()).setNegativeButton("Close",null).show();}
+    MenuGroup advancedMenu(){ArrayList<String> labels=new ArrayList<>(Arrays.asList("Library diagnostics","Update diagnostics","Recover unindexed audio","Recovery help","Pause sync"));ArrayList<Runnable> actions=new ArrayList<>(Arrays.asList(this::libraryDiagnostics,this::updateDiagnostics,this::recoverLibrary,this::recoveryHelp,this::wifiDialog));if(BuildConfig.FULL){labels.add("Update media engine");actions.add(()->work(()->{note("Updating media engine…");note(Standalone.update(this));}));labels.add("YouTube video playback");actions.add(this::videoPreference);}return new MenuGroup("Advanced & diagnostics",labels.toArray(new String[0]),actions.toArray(new Runnable[0]));}
+    void advancedSettingsPanel(){advancedMenu().run();}
     void relatedMusicSetting(){boolean enabled=lib.prefs.getBoolean("relatedMusic",false);new RelayDialog(this).setTitle("Related music").setSingleChoiceItems(new String[]{"Off","On"},enabled?1:0,(d,i)->{lib.prefs.edit().putBoolean("relatedMusic",i==1).apply();d.dismiss();updateFullPage();if(i==1)recommendations();}).setNegativeButton("Cancel",null).show();}
     void recoveryHelp(){new RelayDialog(this).setTitle("Recovery").setMessage("Android blocks older APK versions. Keep Relay installed to preserve your music. A recovery release built from the last working source with a higher version code and the same signing key can install over this version. Check for updates when a recovery release is available.").setPositiveButton("Check for updates",(d,w)->checkAppUpdates()).setNegativeButton("Close",null).show();}
     void replayDialog(){PlaybackService.flushListening();String[] months=ListeningStats.replayMonths(this),labels=new String[months.length];for(int i=0;i<months.length;i++)labels[i]=ListeningStats.monthLabel(months[i])+(ReplayRules.unlocked(months[i],ListeningStats.currentMonth())?"":" · upcoming");new RelayDialog(this).setTitle("Monthly Relay Replay").setItems(labels,(d,i)->showReplayStory(months[i])).setNegativeButton("Cancel",null).show();}
@@ -348,7 +397,7 @@ public class MainActivity extends Activity {
     private static void setChanged(TextView view,String text){
         if(!android.text.TextUtils.equals(view.getText(),text))view.setText(text);
     }
-    private final Runnable tick=new Runnable(){public void run(){if(closed||!visible)return;if(SyncService.running||syncWasRunning||!SyncService.message.equals(lastSyncMessage)&&!SyncService.message.equals("Ready to sync")){if(!busy){String msg=SyncService.message;if(!msg.equals(lastSyncMessage)){status.setText(msg);lastSyncMessage=msg;}transferMeter.setVisibility(SyncService.running?View.VISIBLE:View.GONE);transferMeter.setIndeterminate(SyncService.percent<0);if(SyncService.percent>=0)transferMeter.setProgress(SyncService.percent*10);if(!SyncService.running||msg.startsWith("Sync complete"))render();}syncWasRunning=SyncService.running;}int pos=PlaybackService.displayPosition();if(BuildConfig.FULL&&!soundUiId.equals(PlaybackService.currentId)){soundUiId=PlaybackService.currentId;refreshSongSoundUi();}if(BuildConfig.FULL&&fullArt!=null&&(!fullArtId.equals(PlaybackService.currentId)||fullArtStamp!=CoverArt.savedStamp(lib,PlaybackService.currentId))){fullArtId=PlaybackService.currentId;fullArtStamp=CoverArt.savedStamp(lib,fullArtId);fullArt.setTag(null);covers.bind(fullArt,fullArtId);themeTrack(fullArtId);}if(BuildConfig.FULL&&PlaybackService.playing&&!PlaybackService.loading)maybePrefetchCaptions(PlaybackService.currentId);setChanged(now,PlaybackService.title.isEmpty()?"Nothing playing":PlaybackService.title+(PlaybackService.online?" • Online":""));if(largeNowTitle!=null)setChanged(largeNowTitle,PlaybackService.title.isEmpty()?"Nothing playing":PlaybackService.title);setChanged(clock,PlaybackService.loading?"Connecting / buffering…":fmt(pos/1000.0)+(PlaybackService.duration>0?" / "+fmt(PlaybackService.duration/1000.0):PlaybackService.online?" • Live stream":" / 0:00"));seek.setEnabled(!PlaybackService.loading&&PlaybackService.seekable);setChanged(play,BuildConfig.FULL?(PlaybackService.playing||PlaybackService.loading?"Ⅱ":"▶"):(PlaybackService.playing||PlaybackService.loading?"Pause":"Play"));if(miniPlay!=null){setChanged(miniPlay,PlaybackService.playing||PlaybackService.loading?"Ⅱ":"▶");miniPlay.setEnabled(!PlaybackService.currentId.isEmpty());}if(BuildConfig.FULL){play.setContentDescription(PlaybackService.playing||PlaybackService.loading?"Pause":"Play");if(fullArtist!=null&&!fullArtistId.equals(PlaybackService.currentId)){fullArtistId=PlaybackService.currentId;fullArtist.setText(lib.get(fullArtistId).optString("artist",""));}}play.setEnabled(!PlaybackService.currentId.isEmpty());if(!dragging)seek.setProgress(TimelineMath.progress(PlaybackService.duration,pos,seek.getMax()));if(!PlaybackService.error.isEmpty()){status.setText(PlaybackService.error);PlaybackService.error="";}ui.postDelayed(this,PlaybackService.playing?1000:2000);}};
+    private final Runnable tick=new Runnable(){public void run(){if(closed||!visible)return;syncBeat();if(SyncService.running||syncWasRunning||!SyncService.message.equals(lastSyncMessage)&&!SyncService.message.equals("Ready to sync")){if(!busy){String msg=SyncService.message;if(!msg.equals(lastSyncMessage)){status.setText(msg);lastSyncMessage=msg;}transferMeter.setVisibility(SyncService.running?View.VISIBLE:View.GONE);transferMeter.setIndeterminate(SyncService.percent<0);if(SyncService.percent>=0)transferMeter.setProgress(SyncService.percent*10);if(!SyncService.running||msg.startsWith("Sync complete"))render();}syncWasRunning=SyncService.running;}int pos=PlaybackService.displayPosition();if(BuildConfig.FULL&&!soundUiId.equals(PlaybackService.currentId)){soundUiId=PlaybackService.currentId;refreshSongSoundUi();}if(BuildConfig.FULL&&fullArt!=null&&(!fullArtId.equals(PlaybackService.currentId)||fullArtStamp!=CoverArt.savedStamp(lib,PlaybackService.currentId))){fullArtId=PlaybackService.currentId;fullArtStamp=CoverArt.savedStamp(lib,fullArtId);fullArt.setTag(null);covers.bind(fullArt,fullArtId);themeTrack(fullArtId);}if(BuildConfig.FULL&&PlaybackService.playing&&!PlaybackService.loading)maybePrefetchCaptions(PlaybackService.currentId);setChanged(now,PlaybackService.title.isEmpty()?"Nothing playing":PlaybackService.title+(PlaybackService.online?" • Online":""));if(largeNowTitle!=null)setChanged(largeNowTitle,PlaybackService.title.isEmpty()?"Nothing playing":PlaybackService.title);setChanged(clock,PlaybackService.loading?"Connecting / buffering…":fmt(pos/1000.0)+(PlaybackService.duration>0?" / "+fmt(PlaybackService.duration/1000.0):PlaybackService.online?" • Live stream":" / 0:00"));seek.setEnabled(!PlaybackService.loading&&PlaybackService.seekable);setChanged(play,BuildConfig.FULL?(PlaybackService.playing||PlaybackService.loading?"Ⅱ":"▶"):(PlaybackService.playing||PlaybackService.loading?"Pause":"Play"));if(miniPlay!=null){setChanged(miniPlay,PlaybackService.playing||PlaybackService.loading?"Ⅱ":"▶");miniPlay.setEnabled(!PlaybackService.currentId.isEmpty());}if(BuildConfig.FULL){play.setContentDescription(PlaybackService.playing||PlaybackService.loading?"Pause":"Play");if(fullArtist!=null&&!fullArtistId.equals(PlaybackService.currentId)){fullArtistId=PlaybackService.currentId;fullArtist.setText(lib.get(fullArtistId).optString("artist",""));}}play.setEnabled(!PlaybackService.currentId.isEmpty());if(!dragging)seek.setProgress(TimelineMath.progress(PlaybackService.duration,pos,seek.getMax()));if(!PlaybackService.error.isEmpty()){status.setText(PlaybackService.error);PlaybackService.error="";}ui.postDelayed(this,PlaybackService.playing?1000:2000);}};
     static String fmt(double sec){long s=Math.max(0,(long)sec);return s>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",s/3600,s%3600/60,s%60):String.format(Locale.ROOT,"%d:%02d",s/60,s%60);} static String mb(long n){return String.format(Locale.ROOT,"%.1f MB",n/1e6);}
     private final ExecutorService indexWorker=Executors.newSingleThreadExecutor();
     private BrowseIndex browse=new BrowseIndex(-1);
@@ -768,12 +817,54 @@ public class MainActivity extends Activity {
         public void setAlpha(int alpha){pen.setAlpha(alpha);}public void setColorFilter(android.graphics.ColorFilter f){pen.setColorFilter(f);}public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
     }
     String shownPage="";
+    private GradientDrawable beatSky;
+    private boolean samplingBeat;
+    private float beatFloor,beatLast,beatLight;
+    private long beatGeneration=-1;
+    void pulsePreference(){
+        new RelayDialog(this).setTitle("Library beat pulse").setSingleChoiceItems(new String[]{"Off","On"},lib.prefs.getBoolean("libraryPulse",true)?1:0,(d,i)->{
+            lib.prefs.edit().putBoolean("libraryPulse",i==1).apply();d.dismiss();syncBeat();
+        }).setNegativeButton("Cancel",null).show();
+    }
+    boolean canSampleBeat(){
+        return BuildConfig.FULL&&visible&&!closed&&!visualPage&&beatSky!=null&&PlaybackService.playing&&
+            lib.prefs.getBoolean("libraryPulse",true)&&!lib.prefs.getBoolean("reduceMotion",false)&&android.animation.ValueAnimator.areAnimatorsEnabled();
+    }
+    void syncBeat(){
+        if(canSampleBeat()){
+            if(!samplingBeat){samplingBeat=true;ui.post(beatFrame);}
+        }else if(samplingBeat){
+            samplingBeat=false;ui.removeCallbacks(beatFrame);
+            beatLight=beatFloor=beatLast=0;
+            if(beatSky!=null)beatSky.setAlpha(0);
+            if(!visualPage)PlaybackService.spectrumActive(false);
+        }
+    }
+    final Runnable beatFrame=new Runnable(){
+        public void run(){
+            if(!canSampleBeat()){syncBeat();return;}
+            if(beatGeneration!=PlaybackService.captureGeneration){beatGeneration=PlaybackService.captureGeneration;beatLight=beatFloor=beatLast=0;}
+            float low=PlaybackService.libraryBass();
+            float kick=SpectrumSignal.clamp((low-Math.max(.045f,beatFloor*1.08f)) * 3.6f + Math.max(0,low-beatLast)*1.25f);
+            beatLast=low;beatFloor+=(low-beatFloor)*.095f;
+            beatLight=Math.max(kick,beatLight*.76f);
+            int alpha=Math.round(beatLight*(lightAppearance?43:70));
+            if(beatSky.getAlpha()!=alpha)beatSky.setAlpha(alpha);
+            ui.postDelayed(this,40);
+        }
+    };
     void refreshPlayerBackground(){if(root==null)return;updateSystemBars();boolean active=visualPage;if(glowActive==active&&glowColor==themedAccent)return;glowActive=active;glowColor=themedAccent;if(!active){
             if(fullNav!=null)fullNav.setBackground(glassSurface(22));
             if(player!=null)player.setBackground(glassSurface(22));
             GradientDrawable sky=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{blend(INK,themedAccent,lightAppearance?.21f:.27f),INK,blend(INK,palette(0xff697cf5,0xff758bdf),.20f)});
-            root.setBackground(snow()?new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{sky,new Frost()}):sky);
+            android.graphics.drawable.Drawable skyLayer=sky;
+            if(BuildConfig.FULL){
+                beatSky=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{themedAccent,themedAccent&0xffffff,(themedAccent&0xffffff)|0x99000000});
+                beatSky.setAlpha(0);
+                skyLayer=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{sky,beatSky});
+            }
+            root.setBackground(snow()?new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{skyLayer,new Frost()}):skyLayer);
             return;
         }final int color=themedAccent;root.setBackground(new android.graphics.drawable.Drawable(){final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);final float[] hsv=new float[3];final android.graphics.RadialGradient[] gradients=new android.graphics.RadialGradient[3];int cachedW=-1,cachedH=-1;int glowIndex=0;int shift(float h){android.graphics.Color.colorToHSV(color,hsv);hsv[0]=(hsv[0]+h+360)%360;hsv[1]=Math.max(.45f,hsv[1]);hsv[2]=.9f;return android.graphics.Color.HSVToColor(hsv);}void glow(android.graphics.Canvas c,android.graphics.Rect b,float x,float y,float r,int col,float intensity){int index=glowIndex++;if(gradients[index]==null)gradients[index]=new android.graphics.RadialGradient(x,y,Math.max(1,r),new int[]{col|0xff000000,(col&0xffffff)|0x5a000000,col&0xffffff},new float[]{0,.42f,1},android.graphics.Shader.TileMode.CLAMP);paint.setShader(gradients[index]);paint.setColor(android.graphics.Color.WHITE);paint.setAlpha(Math.max(0,Math.min(255,(int)(intensity*255))));c.drawRect(b,paint);paint.setShader(null);paint.setAlpha(255);}public void draw(android.graphics.Canvas c){android.graphics.Rect b=getBounds();if(b.width()!=cachedW||b.height()!=cachedH){cachedW=b.width();cachedH=b.height();java.util.Arrays.fill(gradients,null);}glowIndex=0;float w=b.width(),h=b.height(),d=Math.max(w,h),bass=spectrum==null?0:spectrum.lightPulse(),mid=spectrum==null?0:spectrum.lightMid(),high=spectrum==null?0:spectrum.lightHigh(),t=spectrum==null?0:spectrum.lightPhase();paint.setShader(null);paint.setColor(INK);c.drawRect(b,paint);glow(c,b,b.left+w*.28f,b.top+h*.28f,d*.85f,color,.23f+bass*.40f);glow(c,b,b.left+w*.87f,b.top+h*.48f,d*.80f,shift(48),.13f+bass*.25f+mid*.08f);glow(c,b,b.left+w*.18f,b.top+h*.87f,d*.75f,shift(-45),.12f+bass*.24f);if(spectrum!=null&&!spectrum.calm()&&PlaybackService.playing){for(int i=0;i<26;i++){paint.setColor(shift((i%5-2)*22));paint.setAlpha((int)(255*(.035f+bass*(.05f+(i%4)*.023f))));c.drawCircle(b.left+w*((i*73%101)+.5f)/102,b.top+h*((i*43%97)+.5f)/98,Math.max(.65f,d*(.00065f+(i%3)*.00048f)),paint);}paint.setAlpha(255); }}public void setAlpha(int a){}public void setColorFilter(android.graphics.ColorFilter f){}public int getOpacity(){return android.graphics.PixelFormat.OPAQUE;}});}
 
@@ -797,12 +888,12 @@ public class MainActivity extends Activity {
         view.setVerticalFadingEdgeEnabled(false);
         return view;
     }
-    void updateVisual(){boolean changed=visualTransitionPage!=visualPage;visualTransitionPage=visualPage;refreshSavedSelection();if(resultControls!=null)resultControls.setVisibility(!visualPage&&(tab.equals("search")||tab.equals("discover"))&&remote.length()>0?View.VISIBLE:View.GONE);if(spectrum==null)return;root.setClipChildren(!visualPage);root.setClipToPadding(!visualPage);if(!visualPage)readingLyrics=false;if(BuildConfig.FULL)updateFullPage();list.setVisibility(visualPage?View.GONE:View.VISIBLE);spectrum.setVisibility(visualPage?View.VISIBLE:View.GONE);if(visualPage&&!readingLyrics&&visible&&!isInPictureInPictureMode())spectrum.start();else spectrum.stop();if(BuildConfig.FULL)updateFullPage();if(changed&&BuildConfig.FULL&&root!=null){root.animate().cancel();root.setAlpha(1);if(!lib.prefs.getBoolean("reduceMotion",false)&&android.animation.ValueAnimator.areAnimatorsEnabled()&&!isInPictureInPictureMode()){root.setAlpha(.55f);root.animate().alpha(1).setDuration(230).start();}}}
+    void updateVisual(){boolean changed=visualTransitionPage!=visualPage;visualTransitionPage=visualPage;refreshSavedSelection();if(resultControls!=null)resultControls.setVisibility(!visualPage&&(tab.equals("search")||tab.equals("discover"))&&remote.length()>0?View.VISIBLE:View.GONE);if(spectrum==null)return;root.setClipChildren(!visualPage);root.setClipToPadding(!visualPage);if(!visualPage)readingLyrics=false;if(BuildConfig.FULL)updateFullPage();list.setVisibility(visualPage?View.GONE:View.VISIBLE);spectrum.setVisibility(visualPage?View.VISIBLE:View.GONE);if(visualPage&&!readingLyrics&&visible&&!isInPictureInPictureMode())spectrum.start();else spectrum.stop();syncBeat();if(BuildConfig.FULL)updateFullPage();if(changed&&BuildConfig.FULL&&root!=null){root.animate().cancel();root.setAlpha(1);if(!lib.prefs.getBoolean("reduceMotion",false)&&android.animation.ValueAnimator.areAnimatorsEnabled()&&!isInPictureInPictureMode()){root.setAlpha(.55f);root.animate().alpha(1).setDuration(230).start();}}}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==57){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)bluetoothSetup();else note("Bluetooth permission denied");}if(request==56){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)directDialog();else note("Wi-Fi Direct permission denied");}if(request==53){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)scanDeviceMusic();else note("Music permission denied");}}
     void miniPlayer(){if(!BuildConfig.FULL)return;if(!getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)){note("This phone does not support picture-in-picture. Use the playback notification.");return;}if(PlaybackService.currentId.isEmpty()){note("Play a track first");return;}try{visualPage=true;updateVisual();enterPictureInPictureMode(new PictureInPictureParams.Builder().setAspectRatio(new android.util.Rational(16,9)).build());}catch(Exception e){error(e);}}
     @Override public void onPictureInPictureModeChanged(boolean pip,android.content.res.Configuration config){super.onPictureInPictureModeChanged(pip,config);if(spectrum==null)return;if(BuildConfig.FULL){visualPage=true;updateVisual();return;}for(int i=0;i<root.getChildCount();i++){View v=root.getChildAt(i);if(v!=spectrum)v.setVisibility(pip?View.GONE:View.VISIBLE);}if(!pip){transferMeter.setVisibility(SyncService.running?View.VISIBLE:View.GONE);visualPage=true;updateVisual();}else {spectrum.setVisibility(View.VISIBLE);spectrum.stop();}}
     @Override protected void onResume(){super.onResume();visible=true;if(releaseUpdates!=null)releaseUpdates.resume();fullArtId="";Library.invalidateStorage();render();updateVisual();ui.removeCallbacks(tick);ui.post(tick);ui.removeCallbacks(lyricTick);ui.post(lyricTick);if(BuildConfig.FULL){refreshDeviceMusic();}if(!busy&&!SyncService.running)scanInbox(false);watchInbox();startNearby();}
-    @Override protected void onPause(){StudioDialog.stopActive();visible=false;if(releaseUpdates!=null)releaseUpdates.pause();ui.removeCallbacks(inboxWatch);stopNearby();if(spectrum!=null)spectrum.stop();ui.removeCallbacks(tick);ui.removeCallbacks(lyricTick);hideInlineLyrics();super.onPause();}
+    @Override protected void onPause(){StudioDialog.stopActive();visible=false;syncBeat();if(releaseUpdates!=null)releaseUpdates.pause();ui.removeCallbacks(inboxWatch);stopNearby();if(spectrum!=null)spectrum.stop();ui.removeCallbacks(tick);ui.removeCallbacks(lyricTick);hideInlineLyrics();super.onPause();}
     @Override public void onTrimMemory(int level){super.onTrimMemory(level);if(level>=TRIM_MEMORY_RUNNING_CRITICAL&&!visible&&!tab.equals("saved")&&!BuildConfig.FULL){remote=new JSONArray();tab="saved";adapter.rows.clear();adapter.notifyDataSetChanged();}}
     @Override protected void onDestroy(){if(releaseUpdates!=null)releaseUpdates.close();stopNearby();if(directOwned)stopDirect();closed=true;indexWorker.shutdownNow();visible=false;if(spectrum!=null)spectrum.dispose();if(covers!=null)covers.close();waitingDownloads.clear();ui.removeCallbacksAndMessages(null);poll.shutdownNow();searchIO.shutdownNow();captionIO.shutdownNow();speechIO.shutdownNow();playbackIO.shutdownNow();super.onDestroy();}
 }

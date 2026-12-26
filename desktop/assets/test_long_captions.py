@@ -20,8 +20,9 @@ class LongCaptions(unittest.TestCase):
                         w.setnchannels(1);w.setsampwidth(2);w.setframerate(10)
                         w.writeframes(bytes(20*(601 if start<3600 else 178)))
                 else:
+                    self.assertEqual(args[args.index('-t')+1],'4')
                     Path(args[args.index('-of')+1]+'.vtt').write_text('WEBVTT\n\n00:00.120 --> 00:01.980\nLine '+str(offsets[-1])+'\n\n00:10:00.100 --> 00:10:00.800\noverlap')
-            with patch.object(speech.subprocess,'run',side_effect=run),song.open('rb') as f:
+            with patch.object(speech.os,"cpu_count",return_value=8),patch.object(speech.subprocess,'run',side_effect=run),song.open('rb') as f:
                 out=speech.transcribe(root,f,'ffmpeg',CaptionCache(root/'test.db'))
             self.assertEqual(offsets,list(range(0,3601,600)))
             self.assertIn('01:00:00.120 --> 01:00:01.980\nLine 3600',out)

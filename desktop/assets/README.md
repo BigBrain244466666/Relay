@@ -1,3 +1,7 @@
+# Relay Music 5.18.1
+
+Search Settings for Orbit or Library beat pulse. Your profile now uses a stacked layout. Desktop transcription can use up to four threads.
+
 # Relay Music 5.18.0
 
 Choose Your profile for Winter glass, Forgotten favourites and Quick start. Now playing → More includes five spectrum styles. The Windows 11 frame follows the artwork on compatible installations.

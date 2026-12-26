@@ -1,3 +1,7 @@
+# Relay Music 5.18.1
+
+Build 662. Search Settings for any category or option. Full adds Orbit, Library beat pulse and a private cache for completed AI drafts. See CHANGES.md in the Android package for details.
+
 # Relay Music 5.18.0
 
 Build 661. Tap the profile badge for your local name, Winter glass and Forgotten favourites. On Full, choose More → Edit lyrics → AI lyrics on this phone for a saved track. Whisper Tiny English downloads about 104 MB after confirmation. See the release notes for the pinned runtime and offline build setting.

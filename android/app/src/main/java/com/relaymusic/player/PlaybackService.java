@@ -49,7 +49,15 @@ public class PlaybackService extends Service {
     private void beginOverlap(){if(fadeOutgoing==null)return;final int epoch=++overlapEpoch;overlapStart=SystemClock.elapsedRealtime();overlapMs=crossfadeSeconds()*1000;overlapIn=0;applyVolume();handler.post(new Runnable(){public void run(){if(epoch!=overlapEpoch||fadeOutgoing==null)return;if(!playing||pausePending||overlapMs<=0){endOverlap();applyVolume();return;}float t=Math.min(1f,(SystemClock.elapsedRealtime()-overlapStart)/(float)overlapMs);overlapIn=(float)Math.sin(t*Math.PI/2);try{float v=Math.min(.7f,volumePercent/100f)*duckFactor*(float)Math.cos(t*Math.PI/2);fadeOutgoing.setVolume(v,v);}catch(RuntimeException ignored){}applyVolume();if(t<1)handler.postDelayed(this,25);else{endOverlap();applyVolume();}}});}
 private boolean seekMuting=false;private int seekEpoch=0;private static PlaybackService activeService;
     static volatile int captureSampleRate=44100;static volatile String captureStatus="Waiting for decoded audio";static volatile long captureGeneration=0;
-    static byte[] spectrumSample(){PlaybackService s=activeService;if(s==null||s.player==null||!playing||s.seekMuting)return null;s.player.spectrumActive(true);s.player.spectrumDelay(s.library.prefs.getInt("visualDelayMs",0));PcmAnalysis.Frame f=s.player.frame();if(f==null){captureStatus="Waiting for decoded audio";return null;}captureSampleRate=f.hz;captureStatus="";return f.fft;}
+    static float libraryBass(){
+        PlaybackService s=activeService;
+        if(s==null||s.player==null||!playing||s.seekMuting)return 0;
+        s.player.bassOnly();s.player.spectrumDelay(s.library.prefs.getInt("visualDelayMs",0));
+        PcmAnalysis.Frame f=s.player.frame();
+        if(f==null)return 0;
+        return f.fft==null?f.bass:SpectrumSignal.motionPeak(f.fft,f.hz,36,130);
+    }
+    static byte[] spectrumSample(){PlaybackService s=activeService;if(s==null||s.player==null||!playing||s.seekMuting)return null;s.player.spectrumActive(true);s.player.spectrumDelay(s.library.prefs.getInt("visualDelayMs",0));PcmAnalysis.Frame f=s.player.frame();if(f==null||f.fft==null){captureStatus="Waiting for decoded audio";return null;}captureSampleRate=f.hz;captureStatus="";return f.fft;}
     static void spectrumActive(boolean on){PlaybackService s=activeService;if(s!=null&&s.player!=null)s.player.spectrumActive(on);}
     static void retrySpectrum(){captureStatus="Waiting for decoded audio";spectrumActive(true);}
     private static final java.util.concurrent.ExecutorService historyWriter=java.util.concurrent.Executors.newSingleThreadExecutor();

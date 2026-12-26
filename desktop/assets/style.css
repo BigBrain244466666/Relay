@@ -839,3 +839,44 @@ body:not(.now-playing)::after{content:"";position:fixed;z-index:2;pointer-events
  .visual-picker{flex-wrap:wrap}.listen-rank{gap:5px}
 }
 :root{--frost:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20470%20112%22%20fill%3D%22none%22%20stroke%3D%22%23b8f3ff%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%3E%3Cg%20transform%3D%22translate%2840%2025%29%20scale%280.72%29%22%3E%3Cpath%20transform%3D%22rotate%280%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%2860%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28120%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28180%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28240%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28300%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28142%2066%29%20scale%280.49%29%22%3E%3Cpath%20transform%3D%22rotate%280%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%2860%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28120%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28180%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28240%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28300%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28223%2014%29%20scale%280.4%29%22%3E%3Cpath%20transform%3D%22rotate%280%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%2860%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28120%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28180%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28240%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28300%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28325%2039%29%20scale%280.92%29%22%3E%3Cpath%20transform%3D%22rotate%280%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%2860%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28120%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28180%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28240%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28300%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28444%2082%29%20scale%280.57%29%22%3E%3Cpath%20transform%3D%22rotate%280%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%2860%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28120%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28180%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28240%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3Cpath%20transform%3D%22rotate%28300%29%22%20d%3D%22M0%200V-10M-3%20-8L0%20-5L3%20-8%22/%3E%3C/g%3E%3Ccircle%20cx%3D%220%22%20cy%3D%220%22%20r%3D%220.38%22/%3E%3Ccircle%20cx%3D%2271%22%20cy%3D%2247%22%20r%3D%220.6699999999999999%22/%3E%3Ccircle%20cx%3D%22142%22%20cy%3D%2294%22%20r%3D%220.96%22/%3E%3Ccircle%20cx%3D%22213%22%20cy%3D%2234%22%20r%3D%220.38%22/%3E%3Ccircle%20cx%3D%22284%22%20cy%3D%2281%22%20r%3D%220.6699999999999999%22/%3E%3Ccircle%20cx%3D%22355%22%20cy%3D%2221%22%20r%3D%220.96%22/%3E%3Ccircle%20cx%3D%22426%22%20cy%3D%2268%22%20r%3D%220.38%22/%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%228%22%20r%3D%220.6699999999999999%22/%3E%3Ccircle%20cx%3D%22101%22%20cy%3D%2255%22%20r%3D%220.96%22/%3E%3Ccircle%20cx%3D%22172%22%20cy%3D%22102%22%20r%3D%220.38%22/%3E%3Ccircle%20cx%3D%22243%22%20cy%3D%2242%22%20r%3D%220.6699999999999999%22/%3E%3Ccircle%20cx%3D%22314%22%20cy%3D%2289%22%20r%3D%220.96%22/%3E%3Ccircle%20cx%3D%22385%22%20cy%3D%2229%22%20r%3D%220.38%22/%3E%3C/svg%3E")}
+
+/* Profile is a vertical sheet. Only the search bar should use a compact row. */
+#profileDialog #profileForm{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:stretch;
+ margin:12px 0 24px;width:100%;padding:0;min-width:0;border:0;background:none!important;
+ box-shadow:none;
+}
+#profileForm :is(.identity,.iceInput,.iceToggle,.profileButtons){margin:0;min-width:0}
+#profileForm .iceInput{display:grid;grid-template-columns:minmax(0,1fr);font-weight:600}
+#profileForm #profileName{width:100%;font-weight:400;min-height:46px;background:var(--soft)!important}
+#profileForm #profileName:focus-visible,#findSetting:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#profileForm .iceToggle{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#profileForm .iceToggle input{margin:0;flex:0 0 21px;width:21px;height:21px;padding:0}
+#profileForm .iceToggle[hidden]{display:none}
+#profileForm .profileButtons{flex-wrap:wrap;gap:10px}
+#profileForm .profileButtons button{flex:1 1 146px;white-space:normal;min-height:44px}
+#profileForm #profileStats{background:var(--soft);color:var(--text)}
+#profileForm #monogram{flex:0 0 54px;width:54px;height:54px}
+#profileDialog #forgotten,#profileDialog #forgotten button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#profileLabel{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#settings .find-settings{display:flex;align-items:center;gap:10px;padding:0 clamp(14px,3vw,24px) 12px;flex:none}
+#settings #findSetting{width:100%;min-width:0;flex:1;border:1px solid var(--ice-edge);padding:12px 14px;background:var(--soft);border-radius:14px;color:var(--text);font:inherit}
+#findSetting::placeholder{color:var(--muted)}
+#settings [data-filter-out],#settings [hidden]{display:none!important}
+#settings #settingsProfile{flex-wrap:wrap}
+#settings #settingsProfile button{margin-left:auto}
+#settings .settings-section:first-of-type{margin-top:6px}
+#settingsEmpty{color:var(--muted)}
+.winter body:not(.now-playing)>header::before{mask-image:linear-gradient(90deg,transparent 15%,#000 30%,#000 49%,transparent 63%)}
+body{isolation:isolate}
+#libraryLight{position:fixed;inset:0 0 auto;width:100%;height:78vh;pointer-events:none;z-index:-1;opacity:0;
+ background:radial-gradient(ellipse at 29% 12%,rgba(var(--song-rgb),.35),transparent 63%),radial-gradient(ellipse at 91% 35%,rgba(var(--accent-rgb),.23),transparent 60%)}
+body.now-playing #libraryLight,.relay-reduced-motion #libraryLight{display:none}
+@media(prefers-reduced-motion:reduce){#libraryLight{display:none}}
+#settings[open]{height:min(780px,86dvh)}
+#settings .find-settings{padding-top:14px}
+#settings #findSetting::-webkit-search-cancel-button{display:none}
+:root:not(.relay-light) body #results .track.active .track-info strong,
+:root:not(.relay-light) body nav button.active{
+ color:color-mix(in srgb,var(--accent) 66%,white)
+}

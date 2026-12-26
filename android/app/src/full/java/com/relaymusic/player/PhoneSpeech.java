@@ -56,18 +56,65 @@ final class PhoneSpeech {
             return file.getAbsolutePath();
         } finally{if(http!=null)http.disconnect();tmp.delete();}
     }
+    // Cache completed drafts separately from the user's edited lyrics. Never reuse
+    // one after a replacement or when the original can no longer be accessed.
+    static File draft(Library lib,String id){
+        try{
+            android.system.StructStat st;
+            if(DeviceMusic.isDevice(id)){
+                try(android.os.ParcelFileDescriptor fd=lib.context.getContentResolver().openFileDescriptor(DeviceMusic.uri(id),"r")){
+                    st=android.system.Os.fstat(fd.getFileDescriptor());
+                }
+            }else st=android.system.Os.stat(lib.audio(id).getAbsolutePath());
+            if(st.st_size<=0||st.st_mtime<=0)return null;
+            String key="en1:"+id+":"+st.st_dev+":"+st.st_ino+":"+st.st_size+":"+st.st_mtime+":"+(android.os.Build.VERSION.SDK_INT>=27?st.st_mtim.tv_nsec:0);
+            byte[] digest=MessageDigest.getInstance("SHA-256").digest(key.getBytes("UTF-8"));
+            String name=android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP|android.util.Base64.URL_SAFE);
+            return new File(new File(lib.context.getCacheDir(),"speech-drafts"),name);
+        }catch(Exception unavailable){return null;}
+    }
+    static void saveDraft(File target,String value){
+        if(target==null)return;
+        File tmp=null;
+        try{
+            File folder=target.getParentFile();folder.mkdirs();
+            tmp=File.createTempFile("draft",".tmp",folder);
+            java.nio.file.Files.write(tmp.toPath(),value.getBytes("UTF-8"));
+            if(!tmp.renameTo(target))return;
+            File[] files=folder.listFiles();
+            if(files==null)return;
+            Arrays.sort(files,Comparator.comparingLong(File::lastModified).reversed());
+            long size=0;
+            for(int i=0;i<files.length;i++){
+                size+=files[i].length();
+                if(i>=24||size>8388608)files[i].delete();
+            }
+        }catch(Exception ignored){}finally{if(tmp!=null)tmp.delete();}
+    }
     static synchronized String run(Library lib,String id,Consumer<String> status,AtomicBoolean stop)throws Exception {
         PhoneSpeech job=new PhoneSpeech(lib,status,stop);
+        job.check();
+        File draft=draft(lib,id);
+        if(draft!=null&&draft.length()>0&&draft.length()<6000000){
+            try{
+                String value=new String(java.nio.file.Files.readAllBytes(draft.toPath()),"UTF-8");
+                if(!value.isEmpty()&&value.length()<=1499000){job.check();return value;}
+            }catch(InterruptedIOException cancel){throw cancel;}catch(IOException ignored){}
+        }
         OfflineRecognizerConfig config=new OfflineRecognizerConfig();
         OfflineModelConfig model=config.getModelConfig();
         OfflineWhisperModelConfig w=model.getWhisper();
         w.setEncoder(job.asset("encoder.int8.onnx",12937772,"0ce578b827c94a961aacb8fa14b02f096504b337e5c94be37c36238cbe3e8bc6"));
         w.setDecoder(job.asset("decoder.int8.onnx",89853865,"06c0e6ff6348d427e51839219d1c886c18cfdf411e629e33f5e1679bff9c1527"));
         model.setTokens(job.asset("tokens.txt",835554,"306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930"));
-        w.setLanguage("en");w.setTask("transcribe");model.setNumThreads(2);model.setModelType("whisper");
+        w.setLanguage("en");w.setTask("transcribe");model.setNumThreads(Math.min(Runtime.getRuntime().availableProcessors(),Runtime.getRuntime().availableProcessors()>=6?3:2));model.setModelType("whisper");
         job.check();status.accept("Loading Whisper…");
         OfflineRecognizer engine=new OfflineRecognizer(null,config);
-        try{return job.decode(lib,id,engine);}finally{engine.release();}
+        String value;
+        try{value=job.decode(lib,id,engine);}finally{engine.release();}
+        job.check();
+        if(draft!=null&&draft.equals(draft(lib,id)))saveDraft(draft,value);
+        return value;
     }
     final float[] samples=new float[16000*9];
     int count,quiet;long frames;double energy;
@@ -78,7 +125,7 @@ final class PhoneSpeech {
             status.accept("Listening on this phone · "+(frames/16000)+"s processed");
             OfflineStream stream=engine.createStream();
             try{
-                stream.acceptWaveform(Arrays.copyOf(samples,count),16000);
+                stream.acceptWaveform(count==samples.length?samples:Arrays.copyOf(samples,count),16000);
                 engine.decode(stream);check();
                 String text=engine.getResult(stream).getText().replaceAll("\\s+"," ").trim();
                 if(!text.isEmpty())lyrics.append(String.format(Locale.ROOT,"[%02d:%05.2f]%s%n",start/960000,(start%960000)/16000.0,text));
@@ -105,23 +152,24 @@ final class PhoneSpeech {
             float mix=0;int group=0;
             while(true){
                 check();
+                boolean queued=false;
                 if(!eos){
-                    int i=codec.dequeueInputBuffer(5000);
+                    int i=codec.dequeueInputBuffer(0);
                     if(i>=0){
                         ByteBuffer in=codec.getInputBuffer(i);in.clear();
                         int n=extractor.readSampleData(in,0);eos=n<0;
                         codec.queueInputBuffer(i,0,Math.max(0,n),eos?0:extractor.getSampleTime(),eos?MediaCodec.BUFFER_FLAG_END_OF_STREAM:0);
-                        if(!eos)extractor.advance();
+                        queued=true;if(!eos)extractor.advance();
                     }
                 }
-                int index=codec.dequeueOutputBuffer(info,10000);
+                int index=codec.dequeueOutputBuffer(info,queued?0:10000);
                 if(index==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){
                     MediaFormat f=codec.getOutputFormat();rate=f.getInteger("sample-rate");channels=f.getInteger("channel-count");
                     int encoding=f.containsKey(MediaFormat.KEY_PCM_ENCODING)?f.getInteger(MediaFormat.KEY_PCM_ENCODING):AudioFormat.ENCODING_PCM_16BIT;
                     floating=encoding==AudioFormat.ENCODING_PCM_FLOAT;
                     if(!floating&&encoding!=AudioFormat.ENCODING_PCM_16BIT)throw new IOException("Unsupported PCM encoding");
                 }
-                if(index<0){if(++stalled>1000)throw new IOException("Audio decoder stalled");continue;}
+                if(index<0){if(!queued&&++stalled>1000)throw new IOException("Audio decoder stalled");continue;}
                 stalled=0;
                 try{
                     if(rate<1000||channels<1)throw new IOException("Bad audio format");

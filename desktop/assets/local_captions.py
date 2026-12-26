@@ -69,6 +69,9 @@ def transcribe(root,source,ffmpeg,cache):
     if found and value:return value
     if not SLOT.acquire(False):raise BlockingIOError('Another local transcription is running.')
     try:
+        # Leave room for playback. Keep the normal language and decoding settings.
+        cores=os.cpu_count() or 2
+        threads=min(cores,max(2,min(4,cores//2)))
         flags=(subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS) if os.name=='nt' else 0
         with tempfile.TemporaryDirectory(prefix='relay-speech-') as temp:
             wav=Path(temp)/'input.wav'; output=Path(temp)/'captions'
@@ -93,7 +96,7 @@ def transcribe(root,source,ffmpeg,cache):
                 if more and offset+CHUNK_SECONDS>=MAX_SECONDS:
                     raise ValueError('Local transcription supports tracks up to six hours.')
                 vtt.unlink(missing_ok=True)
-                subprocess.run([exe,'-m',str(model),'-f',str(wav),'-l','auto','-t',str(min(2,os.cpu_count() or 1)),'-ng','-ovtt','-of',str(output)],creationflags=flags,check=True,timeout=1200,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                subprocess.run([exe,'-m',str(model),'-f',str(wav),'-l','auto','-t',str(threads),'-ng','-ovtt','-of',str(output)],creationflags=flags,check=True,timeout=1200,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 if not vtt.exists() or vtt.stat().st_size>MAX_VTT:raise ValueError('No usable generated captions.')
                 for block in shifted(vtt.read_text(encoding='utf-8-sig',errors='replace'),offset,min(CHUNK_SECONDS*1000,frames*1000//rate)):
                     length+=len(block.encode('utf8'))+2

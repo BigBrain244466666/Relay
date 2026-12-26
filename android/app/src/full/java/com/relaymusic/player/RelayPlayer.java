@@ -83,6 +83,7 @@ import java.util.Collections;
     void setAuxEffectSendLevel(float level){wet=level;p.setAuxEffectInfo(new AuxEffectInfo(effectId,wet));}
     void setTrackEffects(float wet,float gain){effects.settings(wet,gain);}
     void spectrumActive(boolean active){pcm.requested(active);}
+    void bassOnly(){pcm.requestBass();}
     PcmAnalysis.Frame frame(){return p.isPlaying()?pcm.at(Math.max(0,p.getCurrentPosition()-Math.round((visualDelayMs-16)*p.getPlaybackParameters().speed))*1000L):null;}
     private int visualDelayMs;
     void spectrumDelay(int ms){visualDelayMs=Math.max(-200,Math.min(500,ms));}

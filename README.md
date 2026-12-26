@@ -1,3 +1,7 @@
+# Relay Music 5.18.1
+
+[Orbit, library pulse and settings search](docs/releases/5.18.1.md)
+
 # Relay Music 5.18.0
 
 [Winter Glass release notes, setup and controls](docs/releases/5.18.0.md)
