@@ -7,5 +7,8 @@ public class AudioInterruptionTest {
         eq(p.change(-3,true),4);p.cancel();eq(p.change(1,false),0);
         eq(p.change(-3,true),4);eq(p.change(-2,true),1);eq(p.change(-1,false),3);eq(p.change(1,false),0);
         eq(p.change(-1,true),3);eq(p.change(1,false),0);eq(p.change(-2,false),0);eq(p.change(-3,false),0);
+        eq(p.change(-3,true),4);eq(p.ducked()?1:0,1);eq(p.change(-2,true),1);eq(p.ducked()?1:0,0);
+        eq(p.change(-2,false),0);eq(p.change(1,false),2);eq(p.change(1,true),0);
+        eq(p.change(-2,true),1);p.cancel();eq(p.change(1,false),0);
         System.out.println(count+" audio interruption assertions passed");}
 }

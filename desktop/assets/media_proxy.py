@@ -103,7 +103,7 @@ def save_cached(vid, scope, folder, limit_bytes, supported, report):
             if not 0<total<=limit_bytes:raise Unsupported('Source needs normal storage-budget processing')
             path=Path(folder)/('source.'+fmt);start=time.monotonic();last=0;size=0
             report('connecting',total=total,downloaded=0)
-            with path.open('xb') as out:
+            with path.open('wb') as out:
                 while size<total:
                     block=r.read1(min(65536,total-size))
                     if not block:raise RuntimeError('Incomplete audio transfer.')

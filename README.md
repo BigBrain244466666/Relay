@@ -1,3 +1,7 @@
+# Relay Music 5.19.0
+
+[8D headphone sound, editable AI drafts, Android interruptions and network retries](docs/releases/5.19.0.md)
+
 # Relay Music 5.18.1
 
 [Orbit, library pulse and settings search](docs/releases/5.18.1.md)

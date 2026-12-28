@@ -58,7 +58,7 @@ final class PhoneSpeech {
     }
     // Cache completed drafts separately from the user's edited lyrics. Never reuse
     // one after a replacement or when the original can no longer be accessed.
-    static File draft(Library lib,String id){
+    static File draft(Library lib,String id,boolean filterBass){
         try{
             android.system.StructStat st;
             if(DeviceMusic.isDevice(id)){
@@ -67,7 +67,7 @@ final class PhoneSpeech {
                 }
             }else st=android.system.Os.stat(lib.audio(id).getAbsolutePath());
             if(st.st_size<=0||st.st_mtime<=0)return null;
-            String key="en1:"+id+":"+st.st_dev+":"+st.st_ino+":"+st.st_size+":"+st.st_mtime+":"+(android.os.Build.VERSION.SDK_INT>=27?st.st_mtim.tv_nsec:0);
+            String key="en2:"+filterBass+":"+id+":"+st.st_dev+":"+st.st_ino+":"+st.st_size+":"+st.st_mtime+":"+(android.os.Build.VERSION.SDK_INT>=27?st.st_mtim.tv_nsec:0);
             byte[] digest=MessageDigest.getInstance("SHA-256").digest(key.getBytes("UTF-8"));
             String name=android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP|android.util.Base64.URL_SAFE);
             return new File(new File(lib.context.getCacheDir(),"speech-drafts"),name);
@@ -91,11 +91,11 @@ final class PhoneSpeech {
             }
         }catch(Exception ignored){}finally{if(tmp!=null)tmp.delete();}
     }
-    static synchronized String run(Library lib,String id,Consumer<String> status,AtomicBoolean stop)throws Exception {
-        PhoneSpeech job=new PhoneSpeech(lib,status,stop);
+    static synchronized String run(Library lib,String id,Consumer<String> status,AtomicBoolean stop,boolean force,boolean filterBass)throws Exception {
+        PhoneSpeech job=new PhoneSpeech(lib,status,stop);job.filterBass=filterBass;
         job.check();
-        File draft=draft(lib,id);
-        if(draft!=null&&draft.length()>0&&draft.length()<6000000){
+        File draft=draft(lib,id,filterBass);
+        if(!force&&draft!=null&&draft.length()>0&&draft.length()<6000000){
             try{
                 String value=new String(java.nio.file.Files.readAllBytes(draft.toPath()),"UTF-8");
                 if(!value.isEmpty()&&value.length()<=1499000){job.check();return value;}
@@ -113,26 +113,60 @@ final class PhoneSpeech {
         String value;
         try{value=job.decode(lib,id,engine);}finally{engine.release();}
         job.check();
-        if(draft!=null&&draft.equals(draft(lib,id)))saveDraft(draft,value);
+        if(draft!=null&&draft.equals(draft(lib,id,filterBass)))saveDraft(draft,value);
         return value;
     }
     final float[] samples=new float[16000*9];
-    int count,quiet;long frames;double energy;
+    boolean filterBass;
+    int count,quiet;long frames;
     final StringBuilder lyrics=new StringBuilder();
+    // Find a quiet 40 ms seam near a desired phrase boundary.
+    int seam(int lo,int hi){
+        int best=lo;double min=Double.MAX_VALUE;
+        for(int i=lo;i<=hi&&i+320<=count;i+=160){
+            double e=0;
+            for(int k=i-320;k<i+320;k++)e+=samples[k]*samples[k];
+            if(e<min){min=e;best=i;}
+        }
+        return best;
+    }
     void emit(OfflineRecognizer engine)throws IOException {
         check();long start=frames-count;
-        if(count>=4000&&energy/count>0.00001){
-            status.accept("Listening on this phone · "+(frames/16000)+"s processed");
+        int n=count==samples.length?seam(16000*6,count-320):count;
+        double power=0;int onset=-1,last=0;
+        for(int i=0;i<n;i+=320){
+            double block=0;
+            for(int k=i;k<Math.min(n,i+320);k++)block+=samples[k]*samples[k];
+            power+=block;
+            if(block>.01){if(onset<0)onset=i;last=Math.min(n,i+320);}
+        }
+        if(n>=4000&&power/n>.00001&&onset>=0){
+            status.accept("Listening on this phone · "+((start+n)/16000)+"s processed");
             OfflineStream stream=engine.createStream();
             try{
-                stream.acceptWaveform(count==samples.length?samples:Arrays.copyOf(samples,count),16000);
+                stream.acceptWaveform(Arrays.copyOf(samples,n),16000);
                 engine.decode(stream);check();
                 String text=engine.getResult(stream).getText().replaceAll("\\s+"," ").trim();
-                if(!text.isEmpty())lyrics.append(String.format(Locale.ROOT,"[%02d:%05.2f]%s%n",start/960000,(start%960000)/16000.0,text));
+                if(!text.isEmpty()){
+                    String[] words=text.split(" ");
+                    // Tiny English has no guaranteed token times. For a long phrase
+                    // anchor the second line near a measured energy minimum.
+                    int mid=words.length/2;
+                    if(words.length>=9&&last-onset>64000){
+                        int center=(onset+last)/2;
+                        int split=seam(center-8000,center+8000);
+                        lyrics.append(CaptionText.mark((start+onset)/16000.0)).append(String.join(" ",Arrays.copyOfRange(words,0,mid))).append('\n');
+                        lyrics.append(CaptionText.mark((start+split)/16000.0)).append(String.join(" ",Arrays.copyOfRange(words,mid,words.length))).append('\n');
+                    }else lyrics.append(CaptionText.mark((start+onset)/16000.0)).append(text).append('\n');
+                    if(n-last>=4800||n<samples.length&&count==n&&quiet>=3200)
+                        lyrics.append(CaptionText.mark((start+last)/16000.0)).append('\n');
+                }
                 if(lyrics.length()>1499000)throw new IOException("Transcript exceeds the editor limit.");
             }finally{stream.release();}
         }
-        count=quiet=0;energy=0;
+        count-=n;
+        if(count>0)System.arraycopy(samples,n,samples,0,count);
+        quiet=0;
     }
     String decode(Library lib,String id,OfflineRecognizer engine)throws Exception {
         MediaExtractor extractor=new MediaExtractor();MediaCodec codec=null;
@@ -149,7 +183,7 @@ final class PhoneSpeech {
             codec.configure(fmt,null,null,0);codec.start();
             MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
             boolean eos=false,floating=false;int rate=fmt.getInteger("sample-rate"),channels=fmt.getInteger("channel-count"),phase=0,stalled=0;
-            float mix=0;int group=0;
+            float mix=0,previous=0,high=0;int group=0;
             while(true){
                 check();
                 boolean queued=false;
@@ -181,8 +215,11 @@ final class PhoneSpeech {
                             if(phase<rate)continue;
                             float v=mix/group;group=0;mix=0;
                             while(phase>=rate){
-                                phase-=rate;samples[count++]=v;energy+=v*v;frames++;
-                                quiet=Math.abs(v)<.012f?quiet+1:0;
+                                phase-=rate;
+                                float sample=v;
+                                if(filterBass){high=.962f*(high+v-previous);previous=v;sample=high;}
+                                samples[count++]=sample;frames++;
+                                quiet=Math.abs(sample)<.012f?quiet+1:0;
                                 if(count==samples.length||count>=48000&&quiet>=3200)emit(engine);
                             }
                         }

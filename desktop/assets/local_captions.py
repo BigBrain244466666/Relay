@@ -53,7 +53,9 @@ def shifted(text,offset,duration):
                 yield f'{_stamp(offset*1000+start)} --> {_stamp(offset*1000+end)}\n{words}'
             break
 
-def transcribe(root,source,ffmpeg,cache):
+def transcribe(root,source,ffmpeg,cache,*,force=False,filter_bass=False,language="auto"):
+    if not isinstance(language,str) or language not in {"auto","en","fr","es","de","it","ja","ko","pt","zh","hi"}:
+        raise ValueError("Unsupported caption language.")
     exe,model=engine(root)
     if not exe or not model.is_file():
         raise RuntimeError('Local transcription is not set up. Install whisper.cpp and ggml-base.bin in Relay’s speech folder (see README).')
@@ -61,12 +63,15 @@ def transcribe(root,source,ffmpeg,cache):
     info=os.fstat(source.fileno())
     if not 0<info.st_size<=MAX_BYTES:raise ValueError('Audio must be at most 2 GiB.')
     # The saved file name is content-addressed; local imports also invalidate on size/mtime.
-    key='speech:'+hashlib.sha256(repr((str(source.name),info.st_size,info.st_mtime_ns,model.stat().st_mtime_ns)).encode()).hexdigest()
-    saved=Path(root)/'generated-captions'/((hashlib.sha256(repr((str(source.name),info.st_size,info.st_mtime_ns)).encode()).hexdigest())+'.vtt')
-    if saved.is_file() and saved.stat().st_size<=MAX_VTT:
+    signature=(str(source.name),info.st_size,info.st_mtime_ns,model.stat().st_mtime_ns,language,filter_bass,'phrases2')
+    digest=hashlib.sha256(repr(signature).encode()).hexdigest()
+    key='speech:'+digest
+    saved=Path(root)/'generated-captions'/(digest+'.vtt')
+    if not force and saved.is_file() and saved.stat().st_size<=MAX_VTT:
         return saved.read_text(encoding='utf-8')
-    found,value=cache.read(key)
-    if found and value:return value
+    if not force:
+        found,value=cache.read(key)
+        if found and value:return value
     if not SLOT.acquire(False):raise BlockingIOError('Another local transcription is running.')
     try:
         # Leave room for playback. Keep the normal language and decoding settings.
@@ -86,7 +91,7 @@ def transcribe(root,source,ffmpeg,cache):
                 # Reuse the same bounded WAV and discard overlapping cue tails.
                 subprocess.run([ffmpeg,'-nostdin','-hide_banner','-loglevel','error','-y',
                     '-protocol_whitelist','file,pipe','-ss',str(offset),'-i',str(Path(temp)/'input.audio'),
-                    '-vn','-ac','1','-ar','16000','-c:a','pcm_s16le','-t',str(CHUNK_SECONDS+1),str(wav)],
+                    '-vn',*(['-af','highpass=f=100'] if filter_bass else []),'-ac','1','-ar','16000','-c:a','pcm_s16le','-t',str(CHUNK_SECONDS+1),str(wav)],
                     creationflags=flags,check=True,timeout=180,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 with wave.open(str(wav),'rb') as w:
                     frames=w.getnframes()
@@ -96,7 +101,7 @@ def transcribe(root,source,ffmpeg,cache):
                 if more and offset+CHUNK_SECONDS>=MAX_SECONDS:
                     raise ValueError('Local transcription supports tracks up to six hours.')
                 vtt.unlink(missing_ok=True)
-                subprocess.run([exe,'-m',str(model),'-f',str(wav),'-l','auto','-t',str(threads),'-ng','-ovtt','-of',str(output)],creationflags=flags,check=True,timeout=1200,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                subprocess.run([exe,'-m',str(model),'-f',str(wav),'-l',language,'-ml','46','-sow','-t',str(threads),'-ng','-ovtt','-of',str(output)],creationflags=flags,check=True,timeout=1200,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 if not vtt.exists() or vtt.stat().st_size>MAX_VTT:raise ValueError('No usable generated captions.')
                 for block in shifted(vtt.read_text(encoding='utf-8-sig',errors='replace'),offset,min(CHUNK_SECONDS*1000,frames*1000//rate)):
                     length+=len(block.encode('utf8'))+2

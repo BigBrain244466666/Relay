@@ -21,6 +21,9 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.audio.ForwardingAudioSink;
 import androidx.media3.exoplayer.audio.TeeAudioProcessor;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
+import androidx.media3.datasource.HttpDataSource;
 import java.io.File;
 import java.nio.ByteBuffer;
 import java.util.Map;
@@ -71,7 +74,22 @@ import java.util.Collections;
     void setDataSource(String path){uri=path.startsWith("http://")||path.startsWith("https://")?Uri.parse(path):Uri.fromFile(new File(path));}
     void setDataSource(Context c,Uri u){uri=u;}
     void setDataSource(Context c,Uri u,Map<String,String> h){uri=u;headers=h;}
-    void prepareAsync(){DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers).setConnectTimeoutMs(15000).setReadTimeoutMs(30000);p.setMediaSource(new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(context,http)).createMediaSource(MediaItem.fromUri(uri)));p.prepare();}
+    void prepareAsync(){DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers).setConnectTimeoutMs(15000).setReadTimeoutMs(30000);ProgressiveMediaSource.Factory factory=new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(context,http));
+        if("https".equals(uri.getScheme())){
+            factory.setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(3){
+                @Override public long getRetryDelayMsFor(LoadErrorHandlingPolicy.LoadErrorInfo info){
+                    if(info.errorCount>3)return C.TIME_UNSET;
+                    if(info.exception instanceof HttpDataSource.InvalidResponseCodeException){
+                        int status=((HttpDataSource.InvalidResponseCodeException)info.exception).responseCode;
+                        if(status!=408&&status!=500&&status!=502&&status!=503&&status!=504)return C.TIME_UNSET;
+                    }
+                    if(super.getRetryDelayMsFor(info)==C.TIME_UNSET)return C.TIME_UNSET;
+                    return 400L<<Math.max(0,info.errorCount-1);
+                }
+            });
+        }
+        p.setMediaSource(factory.createMediaSource(MediaItem.fromUri(uri)));p.prepare();
+    }
     void start(){p.play();} void pause(){p.pause();} void release(){released=true;p.release();}
     boolean isPlaying(){return p.getPlayWhenReady()&&p.getPlaybackState()!=Player.STATE_ENDED;}
     int getCurrentPosition(){return TimelineMath.clamp(p.getCurrentPosition(),0);} int getDuration(){return TimelineMath.clamp(p.getDuration(),0);} int getAudioSessionId(){return p.getAudioSessionId();}
@@ -81,6 +99,7 @@ import java.util.Collections;
     void setRate(float rate,float pitch){p.setPlaybackParameters(new PlaybackParameters(rate,pitch));}
     void attachAuxEffect(int id){effectId=id;p.setAuxEffectInfo(new AuxEffectInfo(id,wet));}
     void setAuxEffectSendLevel(float level){wet=level;p.setAuxEffectInfo(new AuxEffectInfo(effectId,wet));}
+    void spatial(float amount,float depth,float speed){effects.spatial(amount,depth,speed);}
     void setTrackEffects(float wet,float gain){effects.settings(wet,gain);}
     void spectrumActive(boolean active){pcm.requested(active);}
     void bassOnly(){pcm.requestBass();}

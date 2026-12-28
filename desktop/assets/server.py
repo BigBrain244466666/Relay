@@ -142,7 +142,7 @@ def diagnose(message):
         return 'rate_limited', 'The source is rate limiting requests. Wait before trying again; Relay will not automatically retry this error.'
     if 'not a bot' in low or 'sign in' in low or 'cookie' in low or 'dpapi' in low:
         return 'authentication', auth_help(message)
-    if any(x in low for x in ('timed out','timeout','connection reset','connection aborted','temporary failure','http error 502','http error 503','http error 504','network is unreachable','remote end closed')):
+    if any(x in low for x in ('timed out','timeout','connection reset','connection aborted','temporary failure','http error 502','http error 503','http error 504','network is unreachable','remote end closed','audio stream stalled','http error 408','http 408','http error 500','http 500','http 502','http 503','http 504','connection refused','name or service not known','failed to resolve','getaddrinfo failed','incomplete audio transfer','incompleteread','bytes read')):
         return 'transient', 'Temporary network or service failure. You can retry this download.'
     return 'other', auth_help(message)
 
@@ -160,7 +160,7 @@ def package_version(name):
     except PackageNotFoundError: return None
 
 def diagnostics():
-    return {'version':'5.18.1','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
+    return {'version':'5.19.0','nativeCobalt':False,'providers':{'local':{'configured':True}},'browserSession':AUTH_BROWSER,'search':'YouTube Data API' if api_key() else 'yt-dlp','ffmpeg':bool(providers.tool('ffmpeg')),'ffprobe':bool(providers.tool('ffprobe')),'ffprobePath':providers.tool('ffprobe'),'ffmpegPath':providers.tool('ffmpeg'),'denoPath':providers.tool('deno'),'yt_dlp':package_version('yt-dlp'),'ejs':package_version('yt-dlp-ejs'),'deno':bool(providers.tool('deno')),'node':bool(shutil.which('node'))}
 
 def progress(job, stage, **fields):
     if not job: return
@@ -202,7 +202,7 @@ def source_hint(info):
     return hint
 
 def download_options(folder,url):
-    return ['--no-playlist','--retries','0','--fragment-retries','0','--concurrent-fragments','6','--abort-on-unavailable-fragments','--continue','-f','bestaudio','--max-filesize','750M','--fixup','never','--match-filter','!is_live & duration > 0','--no-simulate','--print','before_dl:RELAY_INFO %(duration,acodec,abr,filesize,filesize_approx,asr,audio_channels,is_live)j','-o',str(Path(folder)/'source.%(ext)s'),'--',url]
+    return ['--no-playlist','--retries','0','--extractor-retries','0','--fragment-retries','0','--concurrent-fragments','6','--abort-on-unavailable-fragments','--continue','-f','bestaudio','--max-filesize','750M','--fixup','never','--match-filter','!is_live & duration > 0','--no-simulate','--print','before_dl:RELAY_INFO %(duration,acodec,abr,filesize,filesize_approx,asr,audio_channels,is_live)j','-o',str(Path(folder)/'source.%(ext)s'),'--',url]
 
 def run_with_progress(args, job, timeout=1800):
     # Read output on a separate thread so a quiet subprocess cannot defeat the timeout.
@@ -360,6 +360,30 @@ BASE = [ENGINE_PYTHON,'-m','yt_dlp','--ignore-config','--cache-dir',str(ROOT.par
 if os.environ.get('RELAY_DENO') and providers.tool('deno'): BASE += ['--js-runtimes','deno:'+providers.tool('deno')]
 if os.environ.get('RELAY_FFMPEG') and providers.tool('ffmpeg') and providers.tool('ffprobe') and Path(providers.tool('ffmpeg')).parent == Path(providers.tool('ffprobe')).parent: BASE += ['--ffmpeg-location',str(Path(providers.tool('ffmpeg')).parent)]
 
+def retry_media(operation, job=None):
+    for attempt in range(4):
+        try:
+            return operation()
+        except (RuntimeError, OSError, http.client.HTTPException) as exc:
+            if attempt == 3 or diagnose(str(exc))[0] != 'transient':
+                raise
+            if job: progress(job,'retrying',percent=None,speed=None,eta=None,attempt=attempt+2)
+            time.sleep(.4 * 2**attempt)
+            if job: progress(job,'connecting',percent=None,speed=None,eta=None)
+
+def start_stream(factory):
+    def attempt():
+        iterator = factory()
+        try:
+            return iterator, next(iterator)
+        except Exception:
+            if hasattr(iterator,'close'): iterator.close()
+            raise
+    return retry_media(attempt)
+
+def media_run(args,timeout,authenticated=False):
+    return retry_media(lambda:run(['--retries','0','--extractor-retries','0']+args,timeout,authenticated=authenticated))
+
 def run(args, timeout, authenticated=False):
     try:
         p = subprocess.run(BASE + (browser_args() if authenticated else []) + args, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
@@ -443,7 +467,7 @@ def video_metadata(video):
     with METADATA_LOCK:
         old=METADATA_CACHE.get(video)
         if old and old[0]>time.monotonic():return old[1]
-    raw=run(['--no-playlist','--skip-download','--dump-single-json','--','https://www.youtube.com/watch?v='+video],25)
+    raw=media_run(['--no-playlist','--skip-download','--dump-single-json','--','https://www.youtube.com/watch?v='+video],25)
     data=json.loads(raw)
     result={'published':published_date(data),'duration':max(0,data.get('duration') or 0) if isinstance(data.get('duration'),(int,float)) else 0}
     if music_category(data): result['musicCategory']=music_category(data)
@@ -456,10 +480,10 @@ def video_metadata(video):
 
 def channel_latest(video):
     if not VIDEO_ID.fullmatch(video): raise ValueError('Invalid video ID')
-    anchor=json.loads(run(['--skip-download','--no-playlist','--dump-single-json','--','https://www.youtube.com/watch?v='+video],45))
+    anchor=json.loads(media_run(['--skip-download','--no-playlist','--dump-single-json','--','https://www.youtube.com/watch?v='+video],45))
     channel=anchor.get('channel_id') or ''
     if not re.fullmatch(r'UC[A-Za-z0-9_-]{22}',channel): raise ValueError('Public channel identity unavailable')
-    raw=run(['--flat-playlist','--playlist-end','24','--skip-download','--dump-single-json','--','https://www.youtube.com/channel/'+channel+'/videos'],45)
+    raw=media_run(['--flat-playlist','--playlist-end','24','--skip-download','--dump-single-json','--','https://www.youtube.com/channel/'+channel+'/videos'],45)
     data=json.loads(raw)
     return normalize_entries(data.get('entries') or [])
 
@@ -488,7 +512,7 @@ def search_videos(q, limit=20):
             except RuntimeError as e: print('Duration lookup:',e,file=sys.stderr,flush=True)
         entries=[{'id':x.get('id',{}).get('videoId'),'title':x.get('snippet',{}).get('title'),'channel':x.get('snippet',{}).get('channelTitle'),'published_at':x.get('snippet',{}).get('publishedAt'),'channel_id':x.get('snippet',{}).get('channelId'),'duration':details.get(x.get('id',{}).get('videoId'),(0,''))[0],'categoryId':details.get(x.get('id',{}).get('videoId'),(0,''))[1],'live_status':{'live':'is_live','upcoming':'is_upcoming'}.get(x.get('snippet',{}).get('liveBroadcastContent'))} for x in items]
         return normalize_entries(entries),'YouTube Data API'
-    raw=run(['--flat-playlist','--dump-json','--skip-download','--',f'ytsearch{limit}:{q}'],90)
+    raw=media_run(['--flat-playlist','--dump-json','--skip-download','--',f'ytsearch{limit}:{q}'],90)
     entries=[]
     for line in raw.splitlines():
         if not line.strip(): continue
@@ -541,7 +565,7 @@ def playlist_search(q):
     # Public filtered search only; don't download or expand nested playlists.
     # YouTube's playlist filter is double URL encoded, as in yt-dlp's search URL extractor.
     url='https://www.youtube.com/results?'+urlencode({'search_query':q,'sp':'EgIQAw%3D%3D'})
-    raw=run(['--flat-playlist','--skip-download','--dump-single-json','--playlist-end','50','--',url],90)
+    raw=media_run(['--flat-playlist','--skip-download','--dump-single-json','--playlist-end','50','--',url],90)
     try: data=json.loads(raw)
     except ValueError: raise RuntimeError('Playlist search returned invalid metadata. Try again later or open a public playlist link.') from None
     if not isinstance(data,dict) or not isinstance(data.get('entries'),list):
@@ -578,7 +602,7 @@ def playlist_tracks(pid):
         for e in entries:
             duration,live=details.get(e['id'],(0,None));e['duration']=duration;e['live_status']={'live':'is_live','upcoming':'is_upcoming'}.get(live)
     else:
-        raw=run(['--flat-playlist','--skip-download','--dump-single-json','--playlist-end',str(PLAYLIST_LIMIT+1),'--','https://www.youtube.com/playlist?list='+pid],90)
+        raw=media_run(['--flat-playlist','--skip-download','--dump-single-json','--playlist-end',str(PLAYLIST_LIMIT+1),'--','https://www.youtube.com/playlist?list='+pid],90)
         data=json.loads(raw);title=data.get('title') or title;entries=data.get('entries') or []
         truncated=len(entries)>PLAYLIST_LIMIT or (data.get('playlist_count') or 0)>PLAYLIST_LIMIT
     return {'title':html.unescape(str(title)),'results':normalize_entries(entries[:PLAYLIST_LIMIT]),'truncated':truncated,'limit':PLAYLIST_LIMIT}
@@ -643,7 +667,7 @@ class Handler(BaseHTTPRequestHandler):
             with TRANSFER_LOCK: snapshot=dict(TRANSFER_STATE)
             return self.send_json(200,snapshot)
         if u.path=='/api/connection':
-            return self.send_json(200,{'version':'5.18.1','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
+            return self.send_json(200,{'version':'5.19.0','addresses':([CONNECT.route()] if CONNECT.status()['connected'] else [])+[f'https://{ip}:{DEVICE_PORT}' for ip in devices.addresses()], 'shares':len(SHARES.prune()) if SHARES else 0})
         if u.path=='/api/audio-shares': return self.send_json(200,{'tracks':SHARES.prune() if SHARES else []})
         if u.path=='/api/stream-status':
             query=parse_qs(u.query);vid=query.get('id',[''])[0];ticket=query.get('ticket',[''])[0];mode=query.get('mode',[''])[0]
@@ -663,8 +687,8 @@ class Handler(BaseHTTPRequestHandler):
                 conn=None; started=False
                 try:
                     fmt=query['seekable'][0]
-                    item=media_proxy.resolve(vid,fmt,AUTH_BROWSER,lambda args:run(args,45,authenticated=True))
-                    conn,r,mime=media_proxy.open_audio(item,byte_range)
+                    item=media_proxy.resolve(vid,fmt,AUTH_BROWSER,lambda args:media_run(args,45,authenticated=True))
+                    conn,r,mime=retry_media(lambda:media_proxy.open_audio(item,byte_range))
                     self.send_response(r.status);self.send_header('Content-Type',mime);self.send_header('Cache-Control','no-store');self.send_header('Connection','close');self.close_connection=True
                     if r.status==416:self.send_header('Content-Length','0')
                     else:self.send_header('Content-Length',r.getheader('Content-Length'))
@@ -703,19 +727,18 @@ class Handler(BaseHTTPRequestHandler):
             if not STREAM.acquire(timeout=2): return self.send_json(429,{'error':'Another online stream is active. Stop it first.'})
             started=False; iterator=None
             try:
-                common=BASE+browser_args()+['--no-playlist','--no-progress','--no-warnings','--retries','0','--fragment-retries','0','--abort-on-unavailable-fragments']
+                common=BASE+browser_args()+['--no-playlist','--no-progress','--no-warnings','--retries','0','--extractor-retries','0','--fragment-retries','0','--abort-on-unavailable-fragments']
                 suffix=['-o','-','--','https://www.youtube.com/watch?v='+vid]
                 mime='audio/mpeg'
                 if not self.remote() and parse_qs(u.query).get('format',[''])[0]=='webm':
-                    iterator=streaming.native_chunks(common+['-f','bestaudio[ext=webm][acodec=opus][protocol=https]']+suffix)
                     try:
-                        first=next(iterator); mime='audio/webm'
+                        iterator,first=start_stream(lambda:streaming.native_chunks(common+['-f','bestaudio[ext=webm][acodec=opus][protocol=https]']+suffix))
+                        mime='audio/webm'
                     except RuntimeError as e:
-                        iterator.close(); iterator=None
+                        iterator=None
                         if 'requested format is not available' not in str(e).lower(): raise
                 if iterator is None:
-                    iterator=streaming.chunks(common+['-f','bestaudio']+suffix,ffmpeg)
-                    first=next(iterator)
+                    iterator,first=start_stream(lambda:streaming.chunks(common+['-f','bestaudio']+suffix,ffmpeg))
                 self.connection.settimeout(20)
                 self.send_response(200); self.send_header('Content-Type',mime); self.send_header('Cache-Control','no-store'); self.send_header('Accept-Ranges','none'); self.send_header('Connection','close'); self.end_headers(); started=True; self.close_connection=True
                 self.wfile.write(first)
@@ -852,7 +875,8 @@ class Handler(BaseHTTPRequestHandler):
                 try: source,_,_=catalog.open(ident)
                 except (OSError,ValueError):return self.send_json(404,{'error':'Download or sync this track to the PC first.'})
                 with source:
-                    value=local_captions.transcribe(ROOT.parent,source,providers.tool('ffmpeg'),CAPTION_CACHE)
+                    value=local_captions.transcribe(ROOT.parent,source,providers.tool('ffmpeg'),CAPTION_CACHE,
+                        force=data.get('force') is True,filter_bass=data.get('filterBass') is True,language=data.get('language','auto'))
                 return self.send_json(200,{'vtt':value,'source':'local AI transcription'})
             except BlockingIOError as e:return self.send_json(429,{'error':str(e)})
             except (ValueError,RuntimeError,OSError) as e:return self.send_json(400,{'error':str(e)[:300]})
@@ -922,7 +946,7 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError,TypeError,AttributeError):return self.send_json(400,{'error':'Invalid warm request'})
             if not WARM.acquire(False):return self.send_json(429,{'error':'Audio preparation busy'})
             try:
-                media_proxy.resolve(vid,fmt,AUTH_BROWSER,lambda args:run(args,45,authenticated=True))
+                media_proxy.resolve(vid,fmt,AUTH_BROWSER,lambda args:media_run(args,45,authenticated=True))
                 return self.send_json(200,{'ready':True})
             except (RuntimeError,ValueError,OSError):return self.send_json(502,{'ready':False})
             finally:WARM.release()
@@ -1041,20 +1065,12 @@ class Handler(BaseHTTPRequestHandler):
                 # One extractor process performs the duration filter, metadata report and fetch.
                 # The report contains only public technical fields, never source URLs or cookies.
                 # If a stream was resolved recently, skip a second extractor startup.
-                fast=media_proxy.save_cached(vid,AUTH_BROWSER,d,limit*1000000,supported,lambda stage,**fields:progress(job,stage,**fields)) if mode=='auto' and not self.remote() else None
+                fast=retry_media(lambda:media_proxy.save_cached(vid,AUTH_BROWSER,d,limit*1000000,supported,lambda stage,**fields:progress(job,stage,**fields)),job) if mode=='auto' and not self.remote() else None
                 if fast:
                     source,dur=fast
                 else:
                     download_args=download_options(d, url)
-                    for attempt in range(2):
-                        try:
-                            info=run_with_progress(download_args,job,1800)
-                            break
-                        except RuntimeError as e:
-                            if attempt or diagnose(str(e))[0]!='transient': raise
-                            progress(job,'retrying',percent=None,speed=None,eta=None,attempt=2)
-                            time.sleep(1)
-                            progress(job,'connecting',percent=None,speed=None,eta=None)
+                    info=retry_media(lambda:run_with_progress(download_args,job,1800),job)
                     dur=source_hint(info)['duration'] if info else None
                     candidates=[p for p in Path(d).glob('source.*') if p.is_file() and p.suffix not in ('.part','.ytdl','.tmp') and p.name.count('.')==1]
                     if len(candidates)!=1: raise RuntimeError('Download did not produce a single completed source audio file.')
@@ -1110,7 +1126,7 @@ def create_local_server(host='127.0.0.1', port=8765, youtube_browser=None):
             if os.name=='nt':threading.Thread(target=devices.addresses,daemon=True).start()
             try: enable_devices(); CONNECT.start(); print(f'Paired device access enabled on private network port {DEVICE_PORT}.',flush=True)
             except OSError as e: print(f'Device listener unavailable: {e}',flush=True)
-        print(f'Relay Music 5.18.1: http://{host}:{listener.server_port}',flush=True)
+        print(f'Relay Music 5.19.0: http://{host}:{listener.server_port}',flush=True)
         return listener
     except BaseException:
         listener.server_close()

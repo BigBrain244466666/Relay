@@ -880,3 +880,66 @@ body.now-playing #libraryLight,.relay-reduced-motion #libraryLight{display:none}
 :root:not(.relay-light) body nav button.active{
  color:color-mix(in srgb,var(--accent) 66%,white)
 }
+
+#motionDialog,#lyricsDialog{width:min(480px,94vw);max-height:88dvh;overflow:auto;padding:clamp(16px,3vw,24px);border-radius:22px}
+#motionDialog .dialog-head,#lyricsDialog .dialog-head{margin:0 0 12px}
+#motionDialog .setting,#lyricsDialog .setting{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:46px}
+#motionDialog .setting[hidden],#lyricsDialog .setting[hidden]{display:none}
+#motionDialog input[type=checkbox]{width:20px;height:20px}
+#motionHelp{margin:2px 0 16px;font-size:14px}
+.motionPresets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px}
+.motionPresets button{min-height:42px}
+.motionRow{display:grid;grid-template-columns:1fr auto;gap:8px;margin:14px 0}
+.motionRow output{color:var(--accent);font-variant-numeric:tabular-nums}
+.motionRow>input,.motionRow>.glass-range{grid-column:1/-1;width:100%;min-height:24px}
+#visualMoreDialog .visual-more-options button{white-space:normal;min-width:0}
+#visualMoreDialog #spatialMore{grid-column:1/-1}
+#lyricsDialog :is(.import,button:not(.dialog-head button)){min-height:40px;margin:4px 4px 4px 0}
+#lyricsDialog #captionStatus{display:block;line-height:1.5;color:var(--muted);margin-block:8px}
+#lyricsDialog #speechLanguageBox label{display:flex;align-items:center;justify-content:space-between;margin:10px 0;gap:8px}
+.lyricOffset{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:6px;padding-block:14px;border-top:1px solid var(--ice-edge)}
+.lyricOffset strong{grid-column:span 2}.lyricOffset output{text-align:right;color:var(--accent)}
+#lyricDraft{width:min(530px,94vw);max-height:90dvh;overflow:auto;padding:20px}
+#draftBody{background:var(--soft);width:100%;min-height:145px;max-height:48dvh;border:1px solid var(--ice-edge);border-radius:12px;padding:12px;color:var(--text);font:inherit;line-height:1.6;resize:vertical}
+#draftSave{width:100%;min-height:44px}
+#lyricsText{overflow-wrap:anywhere;line-height:1.6}
+
+/* Keep control groups distinct at laptop widths and use a compact phone dock. */
+#organizePanel label{display:inline-flex;gap:8px;align-items:center;min-width:0}
+#organizePanel{row-gap:9px}
+.player .player-mix .volume{gap:8px}
+.player .player-mix .bar-reverb,.player .player-mix .speed-control{row-gap:6px}
+.player .player-mix .bar-reverb span,.player .player-mix .speed-control span{column-gap:8px}
+#visualMoreDialog .visual-more-options{gap:10px}
+#speechLanguageBox input[type=checkbox]{width:20px;height:20px;flex-shrink:0}
+#speechLanguageBox label{min-height:36px}
+#motionDialog .motionRow>input{height:8px;min-height:8px;margin:9px 0 12px}
+#motionDialog .motionRow{row-gap:6px;margin-block:12px}
+#motionDialog .motionRow input::-webkit-slider-thumb{height:18px;width:18px}
+@media(min-width:761px) and (max-width:1100px){
+ body .player .player-top{row-gap:10px}
+ body .player .player-mix,body .player .player-actions{gap:12px}
+ body .player .player-extra{padding-top:8px;border-top:1px solid var(--ice-edge)}
+ body .player .progress{margin-top:9px}
+}
+@media(max-width:760px){
+ #organizePanel button,#organizePanel select,#organizePanel .glass-picker button{min-height:40px}
+ #organizePanel{gap:7px}
+ #organizePanel label{gap:6px}
+ #organizePanel .glass-picker{min-width:0;max-width:100%}
+ .hero{margin-bottom:12px}
+ #librarySearchPanel{margin-block:10px}
+ .player .transport{gap:6px}
+ .player .transport button{min-width:36px;min-height:38px}
+ body .player .player-top{row-gap:6px}
+ #motionDialog .motionRow>input{height:14px;min-height:14px}
+ #motionDialog .motionRow input::-webkit-slider-thumb{height:21px;width:21px}
+}
+@media(max-width:480px){
+ body .player .player-top{grid-template-columns:minmax(0,1fr)}
+ body .player .now-cover{width:44px;height:44px}
+ body .player .now-text{gap:2px;padding-block:0}
+ body .player .progress{margin-top:6px}
+ #motionDialog .motionPresets button{min-width:0;padding-inline:4px}
+ #lyricsDialog #speechLanguageBox label{flex-wrap:wrap;row-gap:6px}
+}

@@ -36,9 +36,10 @@ final class OfflineCaptions {
         if(!BuildConfig.FULL||!id.matches("yt-[A-Za-z0-9_-]{11}")||!CoverArt.connected(lib.context)||!lib.prefs.getString("lyrics:"+id,"").isEmpty()||missing(lib,id)||!pending.add(id))return;
         try{worker.execute(()->{try{if(!lib.has(id)||Standalone.transferBusy()||!CoverArt.connected(lib.context))return;fetch(lib,id,false);}catch(Exception ignored){}finally{pending.remove(id);}});}catch(RejectedExecutionException e){pending.remove(id);}
     }
-    static String generateOnPc(Library lib,String id)throws Exception{
+    static String generateOnPc(Library lib,String id)throws Exception{return generateOnPc(lib,id,false);}
+    static String generateOnPc(Library lib,String id,boolean force)throws Exception{
         if(!id.matches("yt-[A-Za-z0-9_-]{11}"))throw new IOException("Sync a matching downloaded YouTube track to the PC first.");
-        return paired(lib,"/api/generate-captions",new JSONObject().put("id",id),true);
+        return paired(lib,"/api/generate-captions",new JSONObject().put("id",id).put("force",force),true);
     }
     private static String paired(Library lib,String path,JSONObject body,boolean speech)throws Exception{
         String cookie=lib.prefs.getString("cookie","");if(cookie.isEmpty())throw new IOException("Pair with your PC first.");

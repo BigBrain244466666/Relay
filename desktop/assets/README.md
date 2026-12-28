@@ -1,3 +1,7 @@
+# Relay Music 5.19.0
+
+Find 8D sound in Settings. Open Lyrics on saved audio to regenerate or correct text, choose a language and adjust timing. Direct playback may bypass audio effects.
+
 # Relay Music 5.18.1
 
 Search Settings for Orbit or Library beat pulse. Your profile now uses a stacked layout. Desktop transcription can use up to four threads.

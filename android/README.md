@@ -1,3 +1,7 @@
+# Relay Music 5.19.0
+
+Build 663. Full adds 8D sound and reverb presets, refreshed AI drafts and saved lyric timing. Lite adds channel movement. Both editions improve audio focus handling. See CHANGES.md in the build package.
+
 # Relay Music 5.18.1
 
 Build 662. Search Settings for any category or option. Full adds Orbit, Library beat pulse and a private cache for completed AI drafts. See CHANGES.md in the Android package for details.

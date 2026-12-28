@@ -24,8 +24,11 @@ final class Standalone {
  private static JSONObject cached(Context c,String id)throws Exception{synchronized(CACHE){Entry e=CACHE.get(id);if(e==null)return null;if(e.until<=android.os.SystemClock.elapsedRealtime()||e.network==null||!e.network.equals(network(c))){CACHE.remove(id);return null;}return new JSONObject(e.json);}}
  private static void remember(Context c,String id,JSONObject media,android.net.Network before){if(before==null||!before.equals(network(c)))return;long ttl=300000;String query=android.net.Uri.parse(media.optString("url")).getQueryParameter("expire");if(query!=null)try{ttl=Math.min(ttl,Long.parseLong(query)*1000L-System.currentTimeMillis()-60000);}catch(NumberFormatException ignored){}if(ttl<=0)return;synchronized(CACHE){CACHE.put(id,new Entry(android.os.SystemClock.elapsedRealtime()+ttl,before,media.toString()));while(CACHE.size()>12)CACHE.remove(CACHE.keySet().iterator().next());}}
 
- private static YoutubeDLRequest request(Context c,String target){return new YoutubeDLRequest(target).addOption("--cache-dir",new java.io.File(c.getCacheDir(),"extractor-cache").getAbsolutePath()).addOption("--ignore-config").addOption("--socket-timeout",15).addOption("--retries",1).addOption("--extractor-retries",1).addOption("--no-warnings");}
- private static JSONObject execute(Context c,YoutubeDLRequest r)throws Exception{ENGINE.readLock().lockInterruptibly();try{YoutubeDL engine=YoutubeDL.getInstance();initialize(engine,c);String result=engine.execute(r,UUID.randomUUID().toString()).getOut();return new JSONObject(result.trim());}finally{ENGINE.readLock().unlock();}}
+ private static YoutubeDLRequest request(Context c,String target){return new YoutubeDLRequest(target).addOption("--cache-dir",new java.io.File(c.getCacheDir(),"extractor-cache").getAbsolutePath()).addOption("--ignore-config").addOption("--socket-timeout",15).addOption("--retries",0).addOption("--extractor-retries",0).addOption("--no-warnings");}
+ private static JSONObject execute(Context c,YoutubeDLRequest r)throws Exception{
+    return MediaRetry.run(()->executeOnce(c,r));
+ }
+ private static JSONObject executeOnce(Context c,YoutubeDLRequest r)throws Exception{ENGINE.readLock().lockInterruptibly();try{YoutubeDL engine=YoutubeDL.getInstance();initialize(engine,c);String result=engine.execute(r,UUID.randomUUID().toString()).getOut();return new JSONObject(result.trim());}finally{ENGINE.readLock().unlock();}}
  private static String musicCategory(JSONObject e){JSONArray cs=e.optJSONArray("categories");if(cs!=null&&cs.length()>0){for(int i=0;i<cs.length();i++)if("Music".equalsIgnoreCase(cs.optString(i)))return "Music";return cs.optString(0);}return "";}
  private static boolean musicTrack(JSONObject e){return !e.optString("track","").isEmpty()&&!e.optString("artist","").isEmpty();}
  private static String published(JSONObject e){String raw=e.optString("upload_date",e.optString("release_date",""));try{if(raw.matches("[0-9]{8}"))return java.time.LocalDate.parse(raw,java.time.format.DateTimeFormatter.BASIC_ISO_DATE).toString();long ts=e.optLong("timestamp",e.optLong("release_timestamp",0));if(ts>0)return java.time.Instant.ofEpochSecond(ts).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString();}catch(Exception ignored){}return "";}
@@ -50,11 +53,14 @@ final class Standalone {
  }
  interface DownloadProgress {void update(float percent,long eta,String line);}
  static JSONObject download(Context c,String id,java.io.File folder,long limit,DownloadProgress progress)throws Exception{
+  return MediaRetry.run(()->downloadOnce(c,id,folder,limit,progress));
+ }
+ private static JSONObject downloadOnce(Context c,String id,java.io.File folder,long limit,DownloadProgress progress)throws Exception{
   if(!id.matches("[A-Za-z0-9_-]{11}")||limit<=0)throw new IOException("Invalid download or insufficient storage");
   // The downloader handles provider-specific chunking, retries and complete files, unlike a single raw GET.
   ACTIVE_MEDIA.incrementAndGet();try{ENGINE.readLock().lockInterruptibly();try{
    YoutubeDL engine=YoutubeDL.getInstance();initialize(engine,c);
-   YoutubeDLRequest req=request(c,"https://www.youtube.com/watch?v="+id).addOption("--no-playlist").addOption("--abort-on-unavailable-fragments").addOption("--retries",3).addOption("--fragment-retries",3).addOption("--buffer-size","256K").addOption("--newline").addOption("--progress").addOption("--concurrent-fragments",6).addOption("--max-filesize",Long.toString(limit)).addOption("--write-info-json").addOption("--no-simulate").addOption("--no-mtime").addOption("-f",DownloadFormat.select(c.getSharedPreferences("relay",0).getBoolean("fastDownload",false))).addOption("-o",new java.io.File(folder,"track.%(ext)s").getAbsolutePath());
+   YoutubeDLRequest req=request(c,"https://www.youtube.com/watch?v="+id).addOption("--no-playlist").addOption("--abort-on-unavailable-fragments").addOption("--fragment-retries",0).addOption("--buffer-size","256K").addOption("--newline").addOption("--progress").addOption("--concurrent-fragments",6).addOption("--max-filesize",Long.toString(limit)).addOption("--write-info-json").addOption("--no-simulate").addOption("--no-mtime").addOption("-f",DownloadFormat.select(c.getSharedPreferences("relay",0).getBoolean("fastDownload",false))).addOption("-o",new java.io.File(folder,"track.%(ext)s").getAbsolutePath());
    final DownloadStatus meter=new DownloadStatus();
    engine.execute(req,UUID.randomUUID().toString(),(percent,eta,line)->{if(progress!=null&&(meter.shouldReport(android.os.SystemClock.elapsedRealtime(),percent)||meter.shouldReportPhase(android.os.SystemClock.elapsedRealtime(),percent)))progress.update(percent,eta,line);return kotlin.Unit.INSTANCE;});
    java.io.File info=new java.io.File(folder,"track.info.json");if(!info.isFile()||info.length()>20_000_000L)throw new IOException("Download metadata missing or invalid");

@@ -11,6 +11,7 @@ final class AudioInterruption {
         if(focus==1&&ducked){ducked=false;return UNDUCK;}
         return NONE;
     }
+    boolean ducked(){return ducked;}
     boolean waiting(){return pending;}
     void cancel(){pending=false;ducked=false;}
 }
