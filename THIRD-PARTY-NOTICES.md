@@ -35,3 +35,9 @@ This is not a comprehensive legal clearance. Review all dependencies, attributio
 Desktop separation installs [Demucs](https://github.com/facebookresearch/demucs) (MIT), [PyTorch and torchaudio](https://pytorch.org/) (BSD-style), NumPy and SoundFile in an isolated environment on request. The model weights and packages are downloaded from their respective distributors. Consult the installed packages and model documentation for their terms. No model weights are bundled with these builds.
 
 Additional opt-in [Whisper](https://github.com/openai/whisper) (MIT) models come from [whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) and the sherpa-onnx [Base English](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base.en) and [Small English](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small.en) conversions.
+
+## 5.20.1 audio separation
+
+- Android bundles ONNX Runtime 1.17.1, Copyright (c) Microsoft Corporation, under the MIT license. See android/app/src/main/assets/onnxruntime-license.txt and onnxruntime-notices.txt, also included in the APK assets.
+- Android uses MDX-Net (KUIELab) with [UVR MDX-Net Inst HQ 4](https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models) on request. The model is downloaded separately and adapted locally for shorter windows. The model publisher's terms apply.
+- The optional desktop installer uses Astral uv when needed, PyTorch, torchaudio, Demucs 4.0.1, SoundFile and imageio-ffmpeg. These components, compatible Python builds, Microsoft runtimes and model weights are obtained separately under their respective terms.

@@ -1025,3 +1025,55 @@ html.relay-light .track.active .track-play,html.relay-light .visual-controls #vi
  #recommendations #suggestions button{flex:none}
  #settings #findSetting{padding-inline:9px}
 }
+
+/* Shared glass panels, track controls and responsive spacing */
+#playerQueue,#stopNow{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--accent);padding:6px;min-width:32px}
+#playerQueue{white-space:nowrap;border-radius:13px;background:rgba(var(--accent-rgb),.12)}
+#playerQueue svg,#stopNow svg{flex:none}
+#queueOpen,#quickDeck{color:var(--accent)}
+#recommendations>.section-title{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+#recommendations #recommendRefresh,#mixTiles{margin:0}
+#mixTiles{min-height:40px;border-radius:14px}
+#mixTiles,#rollSong{background:rgba(var(--accent-rgb),.14)}
+#photoCrop,#nextDialog,#transferLog,#stems{max-width:calc(100vw - 20px);box-sizing:border-box;
+background:linear-gradient(144deg,rgba(var(--accent-rgb),.16),transparent 54%),linear-gradient(120deg,#1b2332fa,#101521fa);
+color:var(--text);border:1px solid rgba(var(--accent-rgb),.36);box-shadow:inset 0 1px #ffffff29,0 24px 80px #03060e70}
+html.relay-light :is(#photoCrop,#nextDialog,#transferLog,#stems){background:linear-gradient(148deg,rgba(var(--accent-rgb),.17),transparent 68%),#f9fcff;color:#14253b}
+#nextDialog,#transferLog{width:min(94vw,620px);overscroll-behavior:contain}
+#queueNow,.deckTrack,#transferHistory article{background:linear-gradient(118deg,rgba(var(--accent-rgb),.11),rgba(var(--accent-rgb),.035));border-radius:18px;padding:9px;box-shadow:inset 0 1px 0 #ffffff13;margin:7px 0}
+#queueNow,.deckTrack button:first-child{display:flex;align-items:center;gap:12px;min-width:0}
+#queueNow{font-weight:650;background-color:rgba(var(--accent-rgb),.09)}
+.deck520 .cover{flex:0 0 48px;width:48px;height:48px;border-radius:12px}
+#nextDialog .deckTrack button:first-child{padding:0;background:transparent}
+.deckTrack button span:last-child,.deckTrack strong,.deckTrack small{min-width:0;white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
+.deckTrack small,#transferHistory small{display:block;color:var(--muted);margin-top:4px}
+#transferHistory article,#stemStatus{overflow-wrap:anywhere;line-height:1.5}
+#photoSample{margin:14px auto 20px;display:block;width:min(65vw,32vh,270px);aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 4px rgba(var(--accent-rgb),.35)}
+#photoCrop label{display:grid;grid-template-columns:minmax(88px,30%) minmax(0,1fr);gap:10px;align-items:center;min-height:46px}
+#photoCrop input,#rotationSpeed{width:100%;min-width:0;accent-color:var(--accent)}
+#rotationSpeed{max-width:40%}
+#visualCover img{animation-duration:var(--turn-seconds,24s)}
+#saveCrop{margin-top:12px;width:100%}
+#visualCover,.player .now{touch-action:none}
+@media(max-width:1520px){#playerQueue span{display:none}}
+@media(max-width:490px){
+ #nextDialog .deckTrack{grid-template-columns:minmax(0,1fr) repeat(3,34px);gap:3px;padding:7px}
+ #nextDialog .deckTrack button{padding:5px;min-width:0}
+ #nextDialog .deckTrack button:first-child{gap:8px}
+ .deck520 .cover{flex-basis:37px;width:37px;height:37px}
+ #nextDialog .chips{gap:5px}#nextDialog .chips button{padding:7px 9px}
+ #recommendations #recommendStatus{order:5;width:100%}
+ .player .transport #stopNow{min-width:24px;padding:2px}
+}
+.now-playing #visualDialog .visual-primary-actions{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:490px),(max-height:510px){
+ .now-playing #visualDialog #quickDeck{display:none}
+ .now-playing #visualDialog .visual-primary-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+#nextDialog .deckTrack small{font-size:12px;font-weight:450;line-height:1.5}
+#nextDialog .deckTrack button:first-child{font-size:14px}
+#nextDialog #savedDecks:empty{display:none}
+#nextDialog .deckTrack>button:not(:first-child){font-size:18px;font-weight:500}
+#nextDialog .deckTrack:hover{background-color:rgba(var(--accent-rgb),.07)}
+html.relay-light #nextDialog.deck520,html.relay-light #transferLog.deck520,html.relay-light #photoCrop.deck520{background:linear-gradient(137deg,rgba(var(--accent-rgb),.13),transparent 60%),#f6fbff!important}
+#stemStatus{font-size:14px;user-select:text}

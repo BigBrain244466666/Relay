@@ -1,3 +1,7 @@
+# Relay Music 5.20.1
+
+[Phone separation, desktop setup repair, adaptive EQ and player updates](docs/releases/5.20.1.md)
+
 # Relay Music 5.20.0
 
 [Queue controls, Discover, Mirror, Whisper upgrades and local stem export](docs/releases/5.20.0.md)

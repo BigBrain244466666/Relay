@@ -12,7 +12,7 @@ final class RelayButton extends Button {
     RelayButton(Context context){super(context);}
     @Override protected void onDraw(Canvas canvas){
         CharSequence label=getText();
-        if(label.length()!=1||"▶Ⅱ⏭⏮⋯⌕⚙".indexOf(label.charAt(0))<0){super.onDraw(canvas);return;}
+        if(label.length()!=1||"▶Ⅱ⏭⏮⋯⌕⚙■".indexOf(label.charAt(0))<0){super.onDraw(canvas);return;}
         float size=Math.min(Math.min(getWidth(),getHeight())*.54f,getResources().getDisplayMetrics().density*26);
         int saved=canvas.save();
         canvas.translate((getWidth()-size)/2,(getHeight()-size)/2);
@@ -56,6 +56,7 @@ final class RelayButton extends Button {
                 for(int y=6;y<=18;y+=6){int x=y==12?15:9;c.drawLine(3,y,x-2,y,p);c.drawLine(x+2,y,21,y,p);c.drawCircle(x,y,2,p);}break;
             case "⌕":c.drawCircle(10,10,6.7f,p);c.drawLine(15,15,21,21,p);break;
             case "⋯":p.setStyle(Paint.Style.FILL);for(int x=5;x<21;x+=7)c.drawCircle(x,12,1.7f,p);break;
+            case "■":p.setStyle(Paint.Style.FILL);c.drawRoundRect(5,5,19,19,2,2,p);break;
             case "Ⅱ":p.setStyle(Paint.Style.FILL);c.drawRoundRect(5,4,10,20,1,1,p);c.drawRoundRect(14,4,19,20,1,1,p);break;
             default:
                 if(key.equals("⏮"))c.scale(-1,1,12,12);

@@ -54,7 +54,7 @@ class Bridge:
                 folder=pathlib.Path(picked if isinstance(picked,str) else picked[0])
                 return {'message':stems.export(root,source,folder,providers.tool('ffmpeg'),fine,install)}
         except Exception as exc:
-            return {'message':str(exc) if isinstance(exc,ValueError) else 'Separation failed. Check the selected file, free space and the Demucs installation.'}
+            return {'error':True,'message':str(exc) if isinstance(exc,ValueError) else 'Opening separation files failed: '+str(getattr(exc,'strerror',None) or type(exc).__name__)}
     def speech_setup(self, action):
         import speech_setup
         return speech_setup.manage(root,action)

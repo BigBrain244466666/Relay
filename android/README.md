@@ -1,3 +1,7 @@
+# Relay Music 5.20.1
+
+Build 665. Full and Lite include optional on-device vocal separation. Choose Full for the updated player and queue. The preview APKs install separately. Keep the old app installed and use Back up music and Restore music backup under Settings → Backup & updates. See CHANGES.md in the Android package.
+
 # Relay Music 5.20.0
 
 Build 664. Full adds saved queues, search scopes, grid view and optional English Whisper Base and Small models. Android previews use separate app data. See CHANGES.md in the Android build package.

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"runtime"
 	"sync"
 	"syscall"
@@ -64,6 +65,52 @@ func label(dc uintptr, s string, r rect, size, weight int, c uintptr) {
 	gc("SelectObject", dc, old)
 	gc("DeleteObject", font)
 }
+
+// Build the frosted panel once, then stretch that small opaque DIB at any DPI.
+// The window stays independent of DWM acrylic support and WebView startup.
+var startupImage []uint32
+
+func startupGlass(dc uintptr, r rect) {
+	const w, h = 960, 540
+	if len(startupImage) == 0 {
+		startupImage = make([]uint32, w*h)
+		dist := func(x, y, a, b, rad float64) float64 {
+			dx, dy := math.Abs(x)-a+rad, math.Abs(y)-b+rad
+			if dx <= 0 || dy <= 0 {
+				return math.Max(dx, dy) - rad
+			}
+			return math.Sqrt(dx*dx+dy*dy) - rad
+		}
+		glow := func(x, y float64) float64 { return 1 / (1 + x*x + y*y) }
+		for j := 0; j < h; j++ {
+			for i := 0; i < w; i++ {
+				x, y := float64(i), float64(j)
+				teal := glow((x-872)/180, (y-125)/155)
+				violet := glow((x-105)/205, (y-470)/175)
+				highlight := glow((x+1.4*y-330)/105, (y-20)/170)
+				red, green, blue := 8+49*violet, 13+72*teal+19*violet, 25+55*teal+80*violet
+				for k, panel := range [2]float64{dist(x-480, y-269, 459, 248, 32), dist(x-480, y-322, 432, 124, 23)} {
+					if panel > 0 {
+						continue
+					}
+					haze := 10 + highlight*14
+					if k == 1 {
+						haze = 6 + 11*(440-y)/246 + glow((x-780)/130, (y-192)/95)*11
+					}
+					if panel > -1.3 {
+						haze += 37 + highlight*61
+					}
+					red = red*.82 + haze
+					green = green*.87 + haze*1.18
+					blue = blue*.85 + haze*1.44
+				}
+				startupImage[j*w+i] = uint32(red)<<16 | uint32(green)<<8 | uint32(blue)
+			}
+		}
+	}
+	header := [10]int32{40, w, -h, 32<<16 | 1}
+	gc("StretchDIBits", dc, 0, 0, uintptr(r.R), uintptr(r.B), 0, 0, w, h, uintptr(unsafe.Pointer(&startupImage[0])), uintptr(unsafe.Pointer(&header)), 0, 0x00CC0020)
+}
 func splashProc(h, m, w, l uintptr) uintptr {
 	switch m {
 	case 0x14:
@@ -93,10 +140,7 @@ func splashProc(h, m, w, l uintptr) uintptr {
 		textAt := func(s string, x1, y1, x2, y2, size, weight int, c uintptr) {
 			label(mem, s, rr(x1, y1, x2, y2), int(float64(size)*scale+.5), weight, c)
 		}
-		// Native glass surfaces with a cool edge light and inset reflections.
-		for i := 0; i < 80; i++ {
-			fill(mem, rect{int32(i) * r.R / 80, 0, int32(i+1) * r.R / 80, r.B}, rgb(uintptr(15+i*10/79), uintptr(20+i*19/79), uintptr(34+i*18/79)))
-		}
+		startupGlass(mem, r)
 		rounded := func(x1, y1, x2, y2, radius int, c uintptr) {
 			b := gc("CreateSolidBrush", c)
 			ob := gc("SelectObject", mem, b)
@@ -107,18 +151,14 @@ func splashProc(h, m, w, l uintptr) uintptr {
 			gc("DeleteObject", b)
 		}
 		// Accent artwork: a compact equalizer motif, not a fake playback meter.
-		rounded(22, 21, 938, 518, 54, rgb(79, 110, 126))
-		rounded(24, 23, 936, 516, 51, rgb(25, 37, 54))
-		rounded(52, 23, 608, 25, 2, rgb(161, 205, 213))
-		rounded(675, 206, 912, 472, 194, rgb(27, 59, 69))
-		rounded(50, 144, 380, 386, 174, rgb(39, 47, 77))
+		rounded(61, 21, 426, 23, 2, rgb(139, 185, 201))
 		if month := time.Now().Month(); month == time.December || month == time.January {
 			textAt("❄", 644, 81, 706, 154, 39, 400, rgb(127, 178, 198))
 			textAt("❄", 595, 47, 630, 96, 19, 400, rgb(103, 134, 160))
 		}
 		for i, h := range []int{28, 52, 83, 60, 102, 68, 37} {
 			x := 738 + i*20
-			rounded(x, 129-h/2, x+10, 129+h/2, 10, rgb(uintptr(44+i*4), uintptr(83+i*8), uintptr(78+i*6)))
+			rounded(x, 129-h/2, x+10, 129+h/2, 10, rgb(uintptr(107+i*7), uintptr(177+i*10), uintptr(175+i*7)))
 		}
 		rounded(46, 44, 160, 158, 30, rgb(67, 92, 100))
 		rounded(48, 46, 158, 156, 27, rgb(34, 52, 64))
@@ -139,10 +179,7 @@ func splashProc(h, m, w, l uintptr) uintptr {
 			stage = 7
 		}
 		// Startup panel: current operation is the most prominent element.
-		rounded(46, 198, 914, 446, 32, rgb(15, 24, 34))
-		rounded(48, 200, 912, 444, 28, rgb(99, 138, 151))
-		rounded(49, 201, 911, 443, 27, rgb(32, 49, 67))
-		rounded(62, 211, 898, 215, 4, rgb(96, 134, 151))
+		rounded(78, 198, 394, 200, 2, rgb(115, 162, 174))
 		textAt(fmt.Sprintf("GETTING READY    %02d / 07", stage), 80, 228, 880, 257, 18, 700, rgb(156, 239, 206))
 		textAt(text, 80, 273, 880, 328, 33, 650, rgb(241, 246, 250))
 		// Completed stages stay filled. The active stage is animated, not a fabricated ETA.
@@ -178,6 +215,7 @@ func splashProc(h, m, w, l uintptr) uintptr {
 		uc("DestroyWindow", h)
 		return 0
 	case 2:
+		startupImage = nil
 		uc("PostQuitMessage", 0)
 		return 0
 	}

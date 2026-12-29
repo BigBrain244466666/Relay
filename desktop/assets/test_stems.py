@@ -38,3 +38,28 @@ class StemExport(unittest.TestCase):
             stems.separate_windows(io.BytesIO(x.tobytes()),files,lambda a:np.stack([a,-a]),32,6,4)
             for f,sign in zip(files,[1,-1]):
                 np.testing.assert_allclose(np.frombuffer(f.getvalue(),dtype='<f4'),sign*x.ravel(),rtol=2e-6)
+
+class SetupDiagnostics(unittest.TestCase):
+    def test_detailed_private_errors(self):
+        import sys,os
+        env=dict(os.environ,RELAY_PHASE="Dependency verification")
+        with self.assertRaises(ValueError) as raised:
+            stems.run([sys.executable,'-c','import sys;print("ERROR: no matching wheel https://server/path?private=test");sys.exit(7)'],env)
+        detail=str(raised.exception)
+        self.assertIn("Dependency verification failed (exit 7)",detail)
+        self.assertIn("no matching wheel",detail)
+        self.assertNotIn("private=test",detail)
+    def test_cpu_fallback_and_failed_validation(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp)/"stem-engine";base.mkdir()
+            stages=[]
+            def test_command(cmd,env):
+                phase=env["RELAY_PHASE"];stages.append(phase)
+                if phase=="Installing PyTorch CPU":raise ValueError("No matching wheel")
+                if phase=="Loading Demucs":raise ValueError("Library missing")
+            with patch.object(stems,"run",test_command),patch.object(stems.sys,"version_info",(3,11)):
+                with self.assertRaisesRegex(ValueError,"Library missing"):
+                    stems.setup(Path(tmp),os.environ.copy())
+            self.assertIn("Installing compatible PyTorch CPU",stages)
+            self.assertFalse((base/"ready").exists())

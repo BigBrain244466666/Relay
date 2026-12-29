@@ -8,9 +8,73 @@ def executable(root):
 def available(root):
     return executable(root).is_file() and (Path(root)/'stem-engine'/'ready').is_file()
 def run(args,env):
-    subprocess.run(list(map(str,args)),check=True,env=env,stdin=subprocess.DEVNULL,
-                   stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=14400,
-                   creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    import re
+    cmd=list(map(str,args))
+    phase=env.get('RELAY_PHASE') or ('Demucs inference' if '--worker' in cmd else 'FLAC export')
+    # Keep only a short diagnostic. Never include the command or complete user paths.
+    with tempfile.TemporaryFile() as log:
+        try:
+            proc=subprocess.run(cmd,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,
+                                timeout=14400 if '--worker' in cmd else 1800,
+                                creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        except subprocess.TimeoutExpired:raise ValueError(f'{phase} timed out. Check connectivity and retry.')
+        except OSError as exc:raise ValueError(f'{phase} could not start ({exc.errno}): {exc.strerror}')
+        log.seek(max(0,log.tell()-12000))
+        text=log.read().decode('utf8','replace').strip()
+        if proc.returncode:
+            lines=[s.strip() for s in text.splitlines() if s.strip() and not s.startswith('[notice]')]
+            relevant=[s for s in lines if any(k in s.lower() for k in ('error','exception','failed','denied','could not','no matching','not supported','dll','timeout'))]
+            detail=' • '.join((relevant or lines)[-3:]) or 'No diagnostic output'
+            detail=re.sub(r'https?://[^\s]+','[download]',detail.replace(str(Path.home()),'~'))[-540:]
+            tip=' Install the Microsoft Visual C++ x64 runtime and retry.' if 'dll' in detail.lower() and os.name=='nt' else ''
+            raise ValueError(f'{phase} failed (exit {proc.returncode}). {detail}{tip}')
+        return text
+
+def setup(root,env):
+    base=Path(root)/'stem-engine'
+    py=executable(root)
+    def step(stage,*cmd):
+        return run(cmd,dict(env,RELAY_PHASE=stage))
+    # Use an isolated interpreter when the host is too new for the model wheels.
+    host=getattr(sys,'_base_executable',sys.executable)
+    if not (3,10)<=sys.version_info[:2]<=(3,12) or sys.maxsize<2**32:
+        tools=base.parent/'stem-tools'
+        step('Python helper installation',sys.executable,'-m','pip','install','--target',tools,
+             '--upgrade','--only-binary=:all:','--retries','4','uv>=0.6,<1')
+        uv=next(tools.rglob('uv.exe' if os.name=='nt' else 'uv'),None)
+        if not uv or not uv.is_file():
+            uv=next((v for v in tools.rglob('uv') if v.is_file()),None)
+        if not uv:raise ValueError('The Python helper installed without an executable.')
+        env['UV_PYTHON_INSTALL_DIR']=str(base.parent/'stem-python')
+        step('Private Python 3.11 download',uv,'python','install','3.11','--no-bin')
+        host=step('Locating private Python',uv,'python','find','--managed-python','3.11').splitlines()[-1]
+    if os.name=='nt':
+        # A 64-bit PyTorch wheel loads the Microsoft runtime before any model is opened.
+        import ctypes
+        try:
+            for dll in ('msvcp140.dll','vcruntime140_1.dll'):
+                ctypes.WinDLL(str(Path(os.environ['SystemRoot'])/'System32'/dll))
+        except OSError:
+            winget=shutil.which('winget.exe')
+            if not winget:raise ValueError('Microsoft Visual C++ x64 runtime is missing. Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe and retry.')
+            step('Microsoft Visual C++ x64 runtime',winget,'install','--id','Microsoft.VCRedist.2015+.x64','--exact','--source','winget','--accept-source-agreements','--accept-package-agreements')
+    step('Creating the isolated environment',host,'-I','-m','venv','--clear',base)
+    pip=[py,'-I','-m','pip','install','--disable-pip-version-check','--no-cache-dir','--retries','4','--timeout','90']
+    step('Installing build tools',*pip,'--upgrade','pip','setuptools<81','wheel')
+    cpu=[] if sys.platform=='darwin' else ['--index-url','https://download.pytorch.org/whl/cpu']
+    try:
+        step('Installing PyTorch CPU',*pip,'torch==2.8.0','torchaudio==2.8.0',*cpu)
+    except ValueError as first:
+        try:
+            version='2.2.2' if sys.platform=='darwin' and os.uname().machine=='x86_64' else '2.7.1'
+            step('Installing compatible PyTorch CPU',*pip,'torch=='+version,'torchaudio=='+version,*cpu)
+        except ValueError as second:raise ValueError(str(first)+' • '+str(second))
+    step('Installing Demucs and audio dependencies',*pip,'--no-build-isolation','numpy<2',
+         'soundfile','imageio-ffmpeg','demucs==4.0.1')
+    step('Checking dependency versions',py,'-I','-m','pip','check')
+    step('Loading Demucs',py,'-I','-c','import torch, torchaudio, numpy, soundfile; from demucs.pretrained import get_model; from demucs.apply import apply_model')
+    (base/'ready').touch()
+
 def separate_windows(reader,files,estimate,window=90*44100,context=3*44100,blend=22050):
     """Feed a single loaded model, retain stereo, blend adjacent estimates at the same samples."""
     import numpy as np
@@ -79,22 +143,17 @@ def export(root,source,folder,ffmpeg,fine,install=False):
     try:
         env=os.environ.copy()
         env.update(OMP_NUM_THREADS='2',MKL_NUM_THREADS='2',PYTHONNOUSERSITE='1')
-        if not ffmpeg:raise ValueError('Install FFmpeg to export stems.')
-        env['PATH']=str(Path(ffmpeg).parent)+os.pathsep+env.get('PATH','')
+        for k in ('PYTHONHOME','PYTHONPATH','VIRTUAL_ENV','__PYVENV_LAUNCHER__','PIP_USER','PIP_TARGET'):
+            env.pop(k,None)
         python=executable(root)
-        if not available(root):
+        if not available(root) or install:
             if not install:raise ValueError('Set up the separation engine first.')
             if shutil.disk_usage(root).free<4*1024**3:raise ValueError('Allow 4 GB free for the separation engine.')
-            base=Path(root)/'stem-engine'
-            try:
-                run([sys.executable,'-m','venv',base],env)
-                pip=[python,'-m','pip','install','--no-cache-dir','--disable-pip-version-check']
-                run(pip+['torch==2.8.0','torchaudio==2.8.0']+(['--index-url','https://download.pytorch.org/whl/cpu'] if sys.platform!='darwin' else []),env)
-                run(pip+['demucs==4.0.1','soundfile','numpy>=2.1,<2.4' if sys.version_info>=(3,13) else 'numpy<2'],env)
-                run([python,'-I','-c','from demucs.pretrained import get_model; from demucs.apply import apply_model'],env)
-                (base/'ready').touch()
-            except (OSError,subprocess.SubprocessError):
-                raise ValueError('Demucs setup failed. Check the connection, disk space and Python compatibility (3.10–3.13).')
+            (Path(root)/'stem-engine'/'ready').unlink(missing_ok=True)
+            setup(root,env)
+        if not ffmpeg:
+            ffmpeg=run([python,'-I','-c','import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'],dict(env,RELAY_PHASE='Locating FFmpeg')).splitlines()[-1]
+        env['PATH']=str(Path(ffmpeg).parent)+os.pathsep+env.get('PATH','')
         model='htdemucs_ft' if fine else 'htdemucs'
         with tempfile.TemporaryDirectory(dir=folder,prefix='.relay-stage-') as tmp:
             work=Path(tmp);raw=work/'input.audio'
@@ -114,8 +173,8 @@ def export(root,source,folder,ffmpeg,fine,install=False):
                     '-af','volume=%.10f'%gain,'-sample_fmt','s32','-c:a','flac',output/(label+'.flac')],env)
             final=folder/('Relay stems '+uuid.uuid4().hex[:8]);output.rename(final)
             return 'Saved Vocals.flac and Instrumental.flac in '+final.name+'. Import either into Relay to play or sync.'
-    except subprocess.SubprocessError:
-        raise ValueError('Separation failed. Check model download access, available memory and disk space.')
+    except OSError as exc:
+        raise ValueError(f'Separation file operation failed ({exc.errno}): {exc.strerror}')
     finally:_SLOT.release()
 
 if __name__=='__main__' and len(sys.argv)==5 and sys.argv[1]=='--worker':
