@@ -44,9 +44,11 @@ public class PlaybackService extends Service {
     private RelayPlayerBase fadeOutgoing;private int overlapEpoch;private float overlapIn=1f;private long overlapStart;private int overlapMs;
     private int crossfadeSeconds(){return BuildConfig.FULL?Math.max(0,Math.min(12,library.prefs.getInt("crossfadeSeconds",3))):0;}
     private void endOverlap(){overlapEpoch++;overlapIn=1f;RelayPlayerBase old=fadeOutgoing;fadeOutgoing=null;if(old!=null){try{old.setVolume(0,0);old.release();}catch(RuntimeException ignored){}}}
-    private final Runnable crossfadeCheck=new Runnable(){public void run(){if(!playing||!ready||online||player==null)return;if(crossfadeSeconds()>0&&!repeatOne&&fadeOutgoing==null&&!pausePending&&!seekMuting&&duration>0){int idx=playQueue.indexOf(currentId);if(idx>=0&&idx+1<playQueue.size()&&library.has(playQueue.get(idx+1))){try{long remaining=(long)((duration-player.getCurrentPosition())/Math.max(.5f,rate));if(remaining>0&&remaining<=crossfadeSeconds()*1000L+450){advance(1);return;}}catch(RuntimeException ignored){}}}handler.postDelayed(this,300);}};
+    private final Runnable crossfadeCheck=new Runnable(){public void run(){if(!playing||!ready||online||player==null)return;if(crossfadeSeconds()>0&&!repeatOne&&fadeOutgoing==null&&!pausePending&&!seekMuting&&duration>0){int idx=playQueue.indexOf(currentId);if(idx>=0&&idx+1<playQueue.size()&&library.has(playQueue.get(idx+1))){try{long remaining=(long)((duration-player.getCurrentPosition())/Math.max(.5f,rate));if(remaining>0&&remaining<=Math.min(crossfadeSeconds()*1000L+150,duration*.42f/Math.max(.5f,rate))){advance(1);return;}}catch(RuntimeException ignored){}}}handler.postDelayed(this,250);}};
     private boolean retainOutgoing(String id){endOverlap();if(crossfadeSeconds()==0||online||!playing||!ready||pausePending||seekMuting||player==null||id.equals(currentId)||!library.has(currentId))return false;try{if(!player.isPlaying())return false;fadeOutgoing=player;fadeOutgoing.spectrumActive(false);fadeOutgoing.setVolume(Math.min(.7f,volumePercent/100f)*duckFactor,Math.min(.7f,volumePercent/100f)*duckFactor);player=null;return true;}catch(RuntimeException e){fadeOutgoing=null;return false;}}
-    private void beginOverlap(){if(fadeOutgoing==null)return;final int epoch=++overlapEpoch;overlapStart=SystemClock.elapsedRealtime();overlapMs=crossfadeSeconds()*1000;overlapIn=0;applyVolume();handler.post(new Runnable(){public void run(){if(epoch!=overlapEpoch||fadeOutgoing==null)return;if(!playing||pausePending||overlapMs<=0){endOverlap();applyVolume();return;}float t=Math.min(1f,(SystemClock.elapsedRealtime()-overlapStart)/(float)overlapMs);overlapIn=(float)Math.sin(t*Math.PI/2);try{float v=Math.min(.7f,volumePercent/100f)*duckFactor*(float)Math.cos(t*Math.PI/2);fadeOutgoing.setVolume(v,v);}catch(RuntimeException ignored){}applyVolume();if(t<1)handler.postDelayed(this,16);else{endOverlap();applyVolume();}}});}
+    private void beginOverlap(){if(fadeOutgoing==null)return;final int epoch=++overlapEpoch;overlapStart=SystemClock.elapsedRealtime();overlapMs=crossfadeSeconds()*1000;
+        try{int remaining=fadeOutgoing.getDuration()-fadeOutgoing.getCurrentPosition();if(remaining>0)overlapMs=Math.min(overlapMs,Math.max(70,(int)(remaining/Math.max(.5f,rate))));}catch(RuntimeException ignored){}
+        overlapIn=0;applyVolume();handler.post(new Runnable(){public void run(){if(epoch!=overlapEpoch||fadeOutgoing==null)return;if(!playing||pausePending||overlapMs<=0){endOverlap();applyVolume();return;}float t=Math.min(1f,(SystemClock.elapsedRealtime()-overlapStart)/(float)overlapMs);overlapIn=(float)Math.sin(t*Math.PI/2);try{float v=Math.min(.7f,volumePercent/100f)*duckFactor*(float)Math.cos(t*Math.PI/2);fadeOutgoing.setVolume(v,v);}catch(RuntimeException ignored){}applyVolume();if(t<1)handler.postDelayed(this,16);else{endOverlap();applyVolume();}}});}
 private boolean seekMuting=false;private int seekEpoch=0;private static PlaybackService activeService;
     static volatile int captureSampleRate=44100;static volatile String captureStatus="Waiting for decoded audio";static volatile long captureGeneration=0;
     static float libraryBass(){
@@ -126,6 +128,9 @@ private boolean seekMuting=false;private int seekEpoch=0;private static Playback
     void load(String id){if(id==null||!library.has(id)){error="Audio file is not saved";stopSelf();return;}save();stopListeningSample();boolean retained=retainOutgoing(id);release(retained);if(retained){final RelayPlayerBase old=fadeOutgoing;overlapIn=0;handler.postDelayed(()->{if(fadeOutgoing==old){endOverlap();applyVolume();}},4000+crossfadeSeconds()*1000L);}completed=false;online=false;onlineIntent=null;loading=true;playWhenPrepared=true;error="";currentId=id;loadSongSound();JSONObject row=library.get(id);title=row.optString("title","Audio");snapshot(0);duration=0;recordPlay(id);session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,title).putString(MediaMetadata.METADATA_KEY_ARTIST,row.optString("artist")).build());try{player=new RelayPlayer(this);applyOutput();player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);if(BuildConfig.FULL&&DeviceMusic.isDevice(id))player.setDataSource(this,DeviceMusic.uri(id));else player.setDataSource(library.audio(id).getAbsolutePath());player.setOnPreparedListener(p->{if(p!=player)return;ready=true;loading=false;audioSessionId=p.getAudioSessionId();applyVolume();duration=Math.max(0,p.getDuration());seekable=p.canSeek();double expected=row.optDouble("expectedDuration",row.optDouble("duration",0));if(expected>0&&duration>0&&duration/1000.0+OfflineValidation.tolerance(expected)<expected)error="This saved file is shorter than expected. If downloaded in Relay, use Repair / download complete song.";applyRoom();if(position>0&&position<duration)p.seekTo(position);else snapshot(0);if(playWhenPrepared)resume();else{update();schedulePlayback();}});player.setOnCompletionListener(p->{if(p!=player)return;stopListeningSample();completed=true;snapshot(0);playing=false;library.patch(currentId,"position",0);if(repeatOne){load(currentId);return;}if(BuildConfig.FULL&&advance(1))return;manager.abandonAudioFocusRequest(focus);stopSelf();});player.setOnSeekCompleteListener(p->{if(p==player&&ready&&!completed&&!seekMuting){snapshot(p.getCurrentPosition());update();}});player.setOnErrorListener((p,w,e)->{if(p!=player)return true;error="Android could not decode this audio ("+w+", "+e+")";stopSelf();return true;});prepareTrackLevel(id);update();}catch(Exception e){error=e.getMessage();stopSelf();}}
     private LocalAudioProxy proxy;
     void loadOnline(Intent i){
+        ArrayList<String> supplied=i.getStringArrayListExtra("queue");
+        if(supplied!=null){playQueue=supplied;i.removeExtra("queue");}
+        else if(!currentId.equals(i.getStringExtra("id")))playQueue.clear();
         save();release();onlineIntent=new Intent(i);completed=false;online=true;loading=true;playWhenPrepared=true;error="";currentId=i.getStringExtra("id");loadSongSound();title=i.getStringExtra("title");onlineArtist=i.getStringExtra("artist");snapshot(0);duration=Math.max(0,i.getIntExtra("durationMs",0));seekable=false;
         try{
             String url=i.getStringExtra("url"),cookie=i.getStringExtra("cookie");boolean shared=i.getBooleanExtra("shared",false),direct=BuildConfig.FULL&&i.getBooleanExtra("direct",false);
@@ -134,7 +139,7 @@ private boolean seekMuting=false;private int seekEpoch=0;private static Playback
             player=new RelayPlayer(this);applyOutput();player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
             if(direct){java.net.URI u=new java.net.URI(url);if(!"https".equalsIgnoreCase(u.getScheme())||u.getHost()==null)throw new java.io.IOException("Invalid standalone stream URL");JSONObject h=new JSONObject(i.getStringExtra("headers"));Map<String,String> headers=new HashMap<>();Iterator<String> keys=h.keys();while(keys.hasNext()){String k=keys.next();headers.put(k,h.getString(k));}player.setDataSource(this,android.net.Uri.parse(url),headers);}else player.setDataSource(proxy.url());
             player.setOnPreparedListener(p->{if(p!=player)return;ready=true;loading=false;audioSessionId=p.getAudioSessionId();applyVolume();int actual=(shared||direct)?Math.max(0,p.getDuration()):0;seekable=actual>0&&p.canSeek();duration=actual>0?actual:Math.max(0,i.getIntExtra("durationMs",0));applyRoom();if(playWhenPrepared)resume();else{update();schedulePlayback();}});
-            player.setOnCompletionListener(p->{if(p!=player)return;stopListeningSample();completed=true;playing=false;snapshot(0);if(repeatOne&&onlineIntent!=null){if(direct){restartDirect();return;}loadOnline(new Intent(onlineIntent));return;}stopSelf();});
+            player.setOnCompletionListener(p->{if(p!=player)return;stopListeningSample();completed=true;playing=false;snapshot(0);if(repeatOne&&onlineIntent!=null){if(direct){restartDirect();return;}loadOnline(new Intent(onlineIntent));return;}if(BuildConfig.FULL&&advance(1))return;stopSelf();});
             player.setOnErrorListener((p,w,e)->{if(p!=player)return true;if(direct&&currentId.startsWith("yt-"))Standalone.invalidate(currentId.substring(3));error=proxy!=null&&!proxy.error.isEmpty()?proxy.error:"Online stream unavailable ("+w+", "+e+"). "+(direct?"Try updating the media engine or another track.":"Check PC connection or open original video.");stopSelf();return true;});
             player.setOnSeekCompleteListener(p->{if(p==player&&ready){snapshot(p.getCurrentPosition());update();}});
             RelayPlayerBase loadingPlayer=player;player.prepareAsync();update();handler.postDelayed(()->{if(player==loadingPlayer&&!ready&&online){error=direct?"Online connection timed out. Try another track.":"Online connection timed out. Check your PC.";stopSelf();}},90000);
@@ -194,15 +199,54 @@ private boolean seekMuting=false;private int seekEpoch=0;private static Playback
             else schedulePlayback();
         }
     }
-    private void fadeTransport(float target,long ms,Runnable done){final int epoch=++transportEpoch;final RelayPlayerBase source=player;final float start=transportFade;final long at=SystemClock.elapsedRealtime();handler.post(new Runnable(){public void run(){if(epoch!=transportEpoch||player!=source)return;float t=Math.min(1f,(SystemClock.elapsedRealtime()-at)/(float)ms);transportFade=start+(target-start)*t;applyVolume();if(t<1)handler.postDelayed(this,20);else if(done!=null)done.run();}});}
+    private void fadeTransport(float target,long ms,Runnable done){final int epoch=++transportEpoch;final RelayPlayerBase source=player;final float start=transportFade;final long at=SystemClock.elapsedRealtime();handler.post(new Runnable(){public void run(){if(epoch!=transportEpoch||player!=source)return;float t=Math.min(1f,(SystemClock.elapsedRealtime()-at)/(float)ms);transportFade=start+(target-start)*(t*t*(3-2*t));applyVolume();if(t<1)handler.postDelayed(this,20);else if(done!=null)done.run();}});}
     private void softPause(boolean retainFocus){endOverlap();handler.removeCallbacks(crossfadeCheck);if(pausePending)return;if(!playing||!ready||player==null){pauseInternal(retainFocus);resetDuck();return;}pausePending=true;fadeTransport(0f,140,()->{pauseInternal(retainFocus);resetDuck();});}
     void pause(){headphonePolicy.cancel();cancelInterruption();softPause(false);}
     void pauseInternal(boolean retainFocus){endOverlap();handler.removeCallbacks(crossfadeCheck);transportEpoch++;pausePending=false;stopListeningSample();playWhenPrepared=false;loading=false;if(!ready||player==null){if(!retainFocus)manager.abandonAudioFocusRequest(focus);update();schedulePlayback();return;}try{player.pause();playing=false;save();}catch(Exception ignored){}transportFade=1f;applyVolume();if(!retainFocus)manager.abandonAudioFocusRequest(focus);update();schedulePlayback();}
     void seek(int p){endOverlap();applyVolume();if(!ready||player==null||!seekable||duration<=0)return;sampleListening();listeningClock.reset();final RelayPlayerBase target=player;final int requested=TimelineMath.offset(duration,p,0);final int epoch=++seekEpoch;seekMuting=true;snapshot(requested);applyVolume();handler.postDelayed(()->{if(player!=target||epoch!=seekEpoch)return;
         Runnable restore=()->{if(player==target&&epoch==seekEpoch&&seekMuting){seekMuting=false;applyVolume();save();update();}};
         try{target.setOnSeekCompleteListener(mp->restore.run());target.seekTo((long)requested,MediaPlayer.SEEK_CLOSEST);handler.postDelayed(()->{if(player==target&&epoch==seekEpoch&&seekMuting){error="Audio seek did not confirm; showing the actual position.";restore.run();}},3500);}catch(RuntimeException e){error="Unable to seek in this audio file";restore.run();}},30);}
-    boolean advance(int d){int i=playQueue.indexOf(currentId);if(i<0)return false;for(int j=i+d;j>=0&&j<playQueue.size();j+=d)if(library.has(playQueue.get(j))){load(playQueue.get(j));return true;}return false;}
-    void step(int d){if(online)return;if(BuildConfig.FULL&&!playQueue.isEmpty()){advance(d);return;}ArrayList<JSONObject> list=library.saved();for(int i=0;i<list.size();i++)if(list.get(i).optString("id").equals(currentId)){int j=i+d;if(j>=0&&j<list.size())load(list.get(j).optString("id"));return;}}
+    static ArrayList<String> queue520(){
+        return activeService==null?new ArrayList<>():new ArrayList<>(activeService.playQueue);
+    }
+    static void setQueue520(ArrayList<String> queue){
+        if(activeService!=null){activeService.playQueue=new ArrayList<>(queue);activeService.update();}
+    }
+    // Keep only the video ID in a queue. Resolve the expiring URL when the song is reached.
+    boolean advance(int d){
+        int i=playQueue.indexOf(currentId);if(i<0)return false;
+        for(int j=i+d;j>=0&&j<playQueue.size();j+=d){
+            String id=playQueue.get(j);
+            if(library.has(id)){load(id);return true;}
+            if(BuildConfig.FULL&&library.prefs.getBoolean("onlineConsent",false)&&id.matches("yt-[A-Za-z0-9_-]{11}")&&library.get(id).has("youtubeId")&&CoverArt.connected(this)){
+                resolveQueued(id);return true;
+            }
+        }
+        return false;
+    }
+    private void resolveQueued(String id){
+        save();release();final int ticket=streamGeneration;JSONObject row=library.get(id);
+        currentId=id;online=true;onlineIntent=null;completed=false;loading=true;playWhenPrepared=true;
+        title=row.optString("title","Online audio");onlineArtist=row.optString("artist");duration=TimelineMath.millis(row.optDouble("duration",0));snapshot(0);error="";update();
+        resolver.execute(()->{
+            try{
+                JSONObject media=Standalone.resolve(this,id.substring(3));
+                Intent next=new Intent(this,PlaybackService.class).setAction("stream").putExtra("id",id)
+                    .putExtra("title",row.optString("title","Online audio")).putExtra("artist",row.optString("artist"))
+                    .putExtra("url",media.getString("url")).putExtra("headers",media.getJSONObject("headers").toString())
+                    .putExtra("direct",true).putExtra("durationMs",TimelineMath.millis(media.optDouble("duration",row.optDouble("duration",0))));
+                handler.post(()->{
+                    if(streamGeneration!=ticket||!id.equals(currentId))return;
+                    boolean resume=playWhenPrepared;loadOnline(next);playWhenPrepared=resume;if(!resume)loading=false;
+                    recordPlay(id);
+                });
+            }catch(Exception failure){handler.post(()->{
+                if(streamGeneration!=ticket)return;
+                error="Could not stream this queued song. Select another track.";loading=false;playWhenPrepared=false;update();schedulePlayback();
+            });}
+        });
+    }
+    void step(int d){if(online){if(playQueue.contains(currentId))advance(d);return;}if(BuildConfig.FULL&&!playQueue.isEmpty()){advance(d);return;}ArrayList<JSONObject> list=library.saved();for(int i=0;i<list.size();i++)if(list.get(i).optString("id").equals(currentId)){int j=i+d;if(j>=0&&j<list.size())load(list.get(j).optString("id"));return;}}
     void save(){if(ready&&player!=null&&!completed&&!seekMuting&&!currentId.isEmpty())try{snapshot(player.getCurrentPosition());if(!online)library.patch(currentId,"position",position/1000.0);}catch(Exception ignored){}}
     void loadSongSound(){if(BuildConfig.FULL){SongSound.enter(library.prefs,currentId);readSongSound();}}
     void readSongSound(){rate=Math.max(50,Math.min(200,library.prefs.getInt("speedPercent",100)))/100f;volumePercent=Math.max(0,Math.min(200,library.prefs.getInt("volumePercent",100)));}

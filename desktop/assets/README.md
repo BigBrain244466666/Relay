@@ -1,3 +1,7 @@
+# Relay Music 5.20.0
+
+Open Up next to edit the queue. Use Settings to find the optional Whisper upgrade on Windows, or Split vocals & instrumental on a saved song in the desktop player. The optional separator installs local CPU dependencies on demand and needs several GB of free space.
+
 # Relay Music 5.19.0
 
 Find 8D sound in Settings. Open Lyrics on saved audio to regenerate or correct text, choose a language and adjust timing. Direct playback may bypass audio effects.

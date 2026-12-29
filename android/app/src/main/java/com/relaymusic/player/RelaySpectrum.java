@@ -27,8 +27,15 @@ final class RelaySpectrum extends View {
     private final Path ribbon=new Path(),clip=new Path();private final float[] radii=new float[256],widthFactors=new float[256];private final RectF oval=new RectF();private final float[] hsv=new float[3];private Runnable lightChanged;
     float intensity(){return Math.max(.5f,Math.min(2f,lib.prefs.getInt("visualIntensity",135)/100f));}
     boolean reduced(){return lib.prefs.getBoolean("reduceMotion",false)||!android.animation.ValueAnimator.areAnimatorsEnabled();}
-    static final String[] STYLES={"Liquid Halo","Classic Lines","Line Wave","Speaker","Mirror EQ","Orbit"};
-    static int style(Library l){return Math.max(0,Math.min(STYLES.length-1,l.prefs.getInt("spectrumStyle",l.prefs.getBoolean("calmVisualizer",false)?1:0)));}
+    static final String[] STYLES={"Liquid Halo","Classic Lines","Speaker","Mirror EQ","Orbit"};
+    static int style(Library l){
+        int saved=l.prefs.getInt("spectrumStyle",l.prefs.getBoolean("calmVisualizer",false)?1:0);
+        return saved==2?1:Math.max(0,Math.min(5,saved));
+    }
+    static int menuStyle(Library l){int id=style(l);return id>=3?id-1:id;}
+    private long rotationTime;
+    private float rotation,discX,discY,discR;
+    boolean onDisc(float x,float y){return Math.hypot(x-discX,y-discY)<=discR;}
     boolean calm(){return style(lib)!=0||reduced();}
     void setStyle(int mode){
         resetRave();previousData=null;java.util.Arrays.fill(levels,0);java.util.Arrays.fill(targets,0);
@@ -41,8 +48,8 @@ final class RelaySpectrum extends View {
     private float band(int k,float gain,boolean orbit){
         int a=1+k*k*340/2304,end=1+(k+1)*(k+1)*340/2304;float v=levels[a];
         for(int i=a+1;i<end;i++)v=Math.max(v,levels[i]);
-        if(orbit)return SpectrumSignal.clamp((v-.19f)*(.94f+.011f*k)*gain);
-        return Math.min(1,Math.max(0,v-.07f)*(1.23f+k*.011f)*gain);
+        if(orbit)return SpectrumSignal.clamp((v-.19f)*(.94f+.011f*k)*gain*1.88f);
+        return Math.min(1,Math.max(0,v-.07f)*(1.36f+k*.011f)*gain);
     }
     private void drawBands(Canvas c,float x,float y,float size){
         int mode=style(lib);float gain=intensity(),strength=reduced()?.42f:1,hit=Math.min(1,pulse*intensity())*strength;
@@ -64,32 +71,19 @@ final class RelaySpectrum extends View {
             p.setColor(0xafffffff);p.setStrokeWidth(Math.max(1,size*.003f));c.drawLines(lines,p);return;
         }
         if(mode==3){
-            float radius=size*(.319f+hit*.091f);
+            float radius=size*(.313f+hit*.106f);
             ring(c,x,y,radius,tint(0,64),size*.074f);
             ring(c,x,y,radius,tint(0,248),size*.012f);
             ring(c,x,y,radius+size*(.029f+treble*.021f),tint(30,163),size*.004f);
             ring(c,x,y,size*(.282f+mid*.032f),tint(-25,208),size*.012f);
             return;
         }
-        if(mode==2){
-            for(int sign=-1;sign<=1;sign+=2){
-                ribbon.rewind();float lastX=0,lastY=0;
-                for(int i=0;i<96;i++){
-                    int k=i<48?47-i:i-48;
-                    float xx=x+size*(i/95f-.5f)*.98f,yy=y+sign*size*(.28f+strength*band(k,gain)*.14f+hit*.036f);
-                    if(i==0)ribbon.moveTo(xx,yy);else ribbon.quadTo(lastX,lastY,(lastX+xx)/2,(lastY+yy)/2);
-                    lastX=xx;lastY=yy;
-                }
-                p.setStrokeWidth(size*.024f);p.setColor(tint(sign*20,54));c.drawPath(ribbon,p);
-                p.setStrokeWidth(size*.007f);p.setColor(tint(sign*20,245));c.drawPath(ribbon,p);
-            }return;
-        }
         float rad=size*(.268f+hit*.024f);
         for(int i=0;i<96;i++){
             int k=i<48?i:95-i;float v=band(k,gain)*strength;int j=4*i;
             if(mode==4){
-                float xx=x+(i<48?1:-1)*size*(.27f+k*.0046f),h=size*(.009f+.243f*v+.055f*hit);
-                lines[j]=lines[j+2]=xx;lines[j+1]=y-h;lines[j+3]=y+h;
+                float xx=x+(i-47.5f)*size*.0094f,h=size*(.01f+.121f*v+.033f*hit);
+                lines[j]=lines[j+2]=xx;lines[j+1]=y+size*.275f-h;lines[j+3]=y+size*.275f+h;
             }else{
                 float end=Math.min(size*.476f,rad+size*(.014f+.145f*v+.043f*hit));
                 float dx=directions[2*i],dy=directions[2*i+1];
@@ -126,7 +120,12 @@ final class RelaySpectrum extends View {
         float base=size*.265f;
         if(quiet){drawBands(c,x,y,size);}
         else{float strength=intensity(),hit=PlaybackService.playing?SpectrumSignal.clamp(heavyMotion.pulse):0;SpectrumSignal.haloDominant(levels,filtered);float sharp=SpectrumSignal.haloSharpness(filtered);int step=quality<=30?4:2;for(int i=0;i<=128;i+=step){double a=i*Math.PI/128-Math.PI/2;radii[i]=SpectrumSignal.haloRadius(filtered,a,PlaybackService.playing,b,strength,heavyMotion.phase,hit,heavyMotion.section,sharp);widthFactors[i]=SpectrumSignal.haloWidthFactor(filtered,a,PlaybackService.playing,b,heavyMotion.phase,hit);int j=(256-i)%256;radii[j]=radii[i];widthFactors[j]=widthFactors[i];}p.setShader(null);p.setStyle(Paint.Style.FILL);int layers=quality<=30?8:quality<=45?10:12;for(int layer=0;layer<layers;layer++){p.setColor(tint(12-layer*12/layers,Math.round(255*SpectrumSignal.haloGlowOpacity(b,layer,layers)*(1+.60f*hit))));drawOrganicRibbon(c,x,y,size,SpectrumSignal.haloGlowWidth(b,(layer+.5f)/layers)*(1+.25f*hit),step);}p.setColor(Color.WHITE);p.setShader(coreShader);p.setAlpha(Math.round(255*(.72f+.22f*hit)));drawOrganicRibbon(c,x,y,size,SpectrumSignal.haloCoreWidth(b)*(1+.30f*hit),step);p.setShader(null);p.setAlpha(255);if(PlaybackService.playing&&hi>.025f)for(int i=0;i<(quality<=30?12:32);i++){double a=i*2.399963;float d=size*(.40f+(i*37%101)/101f*.075f);p.setColor(tint((i%3-1)*32,(int)(hi*(28+(i%4)*30))));c.drawCircle(x+(float)Math.cos(a)*d,y+(float)Math.sin(a)*d,Math.max(.6f,size*(.0014f+(i%3)*.0008f)),p);}}
+        if(style(lib)==4){y-=size*.14f;r*=.91f;}
+        discX=x;discY=y;discR=r;
+        long tick=android.os.SystemClock.elapsedRealtime();
+        if(!lib.prefs.getBoolean("spin",true)||reduced())rotation=0;else if(PlaybackService.playing&&rotationTime>0)rotation=(rotation+.015f*Math.min(100,tick-rotationTime))%360;
+        rotationTime=tick;
         ring(c,x,y,r+size*.010f,tint(0,160),Math.max(1,size*.003f));
-        p.setColor(Color.rgb(20+Color.red(accent)/5,20+Color.green(accent)/5,20+Color.blue(accent)/5));c.drawCircle(x,y,r,p);if(cover!=null){c.save();clip.reset();clip.addCircle(x,y,r,Path.Direction.CW);c.clipPath(clip);int side=Math.min(cover.getWidth(),cover.getHeight()),left=(cover.getWidth()-side)/2,top=(cover.getHeight()-side)/2;p.setColor(Color.WHITE);oval.set(x-r,y-r,x+r,y+r);coverRect.set(left,top,left+side,top+side);c.drawBitmap(cover,coverRect,oval,p);c.restore();}else{p.setColor(accent);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(r*.8f);c.drawText("♫",x,y+r*.25f,p);}c.restore();p.setTextAlign(Paint.Align.CENTER);if(PlaybackService.playing&&!PlaybackService.captureStatus.isEmpty()){p.setTextSize(Math.max(10,Math.min(13,w/26)));p.setColor(0xffb6c4c8);statusPaint.set(p);CharSequence status=android.text.TextUtils.ellipsize(PlaybackService.captureStatus,statusPaint,w*.90f,android.text.TextUtils.TruncateAt.END);c.drawText(status.toString(),x,h*.94f,p);}lastDrawNs=System.nanoTime()-drawStart;
+        p.setColor(Color.rgb(20+Color.red(accent)/5,20+Color.green(accent)/5,20+Color.blue(accent)/5));c.drawCircle(x,y,r,p);if(cover!=null){c.save();clip.reset();clip.addCircle(x,y,r,Path.Direction.CW);c.clipPath(clip);c.rotate(rotation,x,y);p.setFilterBitmap(true);int side=Math.min(cover.getWidth(),cover.getHeight()),left=(cover.getWidth()-side)/2,top=(cover.getHeight()-side)/2;p.setColor(Color.WHITE);oval.set(x-r,y-r,x+r,y+r);coverRect.set(left,top,left+side,top+side);c.drawBitmap(cover,coverRect,oval,p);c.restore();}else{p.setColor(accent);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(r*.8f);c.drawText("♫",x,y+r*.25f,p);}c.restore();p.setTextAlign(Paint.Align.CENTER);if(PlaybackService.playing&&!PlaybackService.captureStatus.isEmpty()){p.setTextSize(Math.max(10,Math.min(13,w/26)));p.setColor(0xffb6c4c8);statusPaint.set(p);CharSequence status=android.text.TextUtils.ellipsize(PlaybackService.captureStatus,statusPaint,w*.90f,android.text.TextUtils.TruncateAt.END);c.drawText(status.toString(),x,h*.94f,p);}lastDrawNs=System.nanoTime()-drawStart;
     }
 }

@@ -12,12 +12,15 @@ import java.util.function.Consumer;
 
 /** Only loaded after explicit consent. Decode a bounded window, never the full song. */
 final class PhoneSpeech {
-    static final String BASE="https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny.en/resolve/main/tiny.en-";
+    final String base;
+    final String modelName;
     final Consumer<String> status;
     final AtomicBoolean cancel;
     final File dir;
     PhoneSpeech(Library lib,Consumer<String> progress,AtomicBoolean stop){
-        dir=new File(lib.context.getNoBackupFilesDir(),"whisper-en");
+        modelName=choice(lib);
+        base="https://huggingface.co/csukuangfj/sherpa-onnx-whisper-"+modelName+".en/resolve/main/"+modelName+".en-";
+        dir=new File(lib.context.getNoBackupFilesDir(),"whisper-en"+("tiny".equals(modelName)?"":"-"+modelName));
         status=progress;cancel=stop;
     }
     void check() throws IOException {
@@ -33,7 +36,7 @@ final class PhoneSpeech {
         try{
             if(download){
                 status.accept("Downloading "+part+"…");
-                http=(HttpURLConnection)new URL(BASE+part).openConnection();
+                http=(HttpURLConnection)new URL(base+part).openConnection();
                 http.setConnectTimeout(15000);http.setReadTimeout(25000);
                 if(http.getResponseCode()!=200)throw new IOException("Model download failed. Check the connection and retry.");
             }
@@ -58,6 +61,9 @@ final class PhoneSpeech {
     }
     // Cache completed drafts separately from the user's edited lyrics. Never reuse
     // one after a replacement or when the original can no longer be accessed.
+    static String choice(Library lib){
+        return new String[]{"tiny","base","small"}[Math.min(2,Math.max(0,lib.prefs.getInt("whisperSize",0)))];
+    }
     static File draft(Library lib,String id,boolean filterBass){
         try{
             android.system.StructStat st;
@@ -67,7 +73,7 @@ final class PhoneSpeech {
                 }
             }else st=android.system.Os.stat(lib.audio(id).getAbsolutePath());
             if(st.st_size<=0||st.st_mtime<=0)return null;
-            String key="en2:"+filterBass+":"+id+":"+st.st_dev+":"+st.st_ino+":"+st.st_size+":"+st.st_mtime+":"+(android.os.Build.VERSION.SDK_INT>=27?st.st_mtim.tv_nsec:0);
+            String key="en2:"+choice(lib)+":"+filterBass+":"+id+":"+st.st_dev+":"+st.st_ino+":"+st.st_size+":"+st.st_mtime+":"+(android.os.Build.VERSION.SDK_INT>=27?st.st_mtim.tv_nsec:0);
             byte[] digest=MessageDigest.getInstance("SHA-256").digest(key.getBytes("UTF-8"));
             String name=android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP|android.util.Base64.URL_SAFE);
             return new File(new File(lib.context.getCacheDir(),"speech-drafts"),name);
@@ -104,8 +110,16 @@ final class PhoneSpeech {
         OfflineRecognizerConfig config=new OfflineRecognizerConfig();
         OfflineModelConfig model=config.getModelConfig();
         OfflineWhisperModelConfig w=model.getWhisper();
+        if(job.modelName.equals("base")){
+            w.setEncoder(job.asset("encoder.int8.onnx",29120534,"ef6b936f4c9b1d90a3b68634b60c4ed8576b26172b33c2535ec0e933c9edb823"));
+            w.setDecoder(job.asset("decoder.int8.onnx",130669978,"f7162ad6db2dbef16cfaeaa7f945b9d7dd9c1b8d472f6aca82f2273d185e4d41"));
+        }else if(job.modelName.equals("small")){
+            w.setEncoder(job.asset("encoder.int8.onnx",112442483,"8bdac288f369aa94ee2194059238c465ed82ea9d47ee8fa4a8c0a891873e462f"));
+            w.setDecoder(job.asset("decoder.int8.onnx",262223042,"710ccf890e10f3faa15f51ec346081a2723c9f3adb6e4da81c6573a5a6f877fb"));
+        }else{
         w.setEncoder(job.asset("encoder.int8.onnx",12937772,"0ce578b827c94a961aacb8fa14b02f096504b337e5c94be37c36238cbe3e8bc6"));
         w.setDecoder(job.asset("decoder.int8.onnx",89853865,"06c0e6ff6348d427e51839219d1c886c18cfdf411e629e33f5e1679bff9c1527"));
+        }
         model.setTokens(job.asset("tokens.txt",835554,"306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930"));
         w.setLanguage("en");w.setTask("transcribe");model.setNumThreads(Math.min(Runtime.getRuntime().availableProcessors(),Runtime.getRuntime().availableProcessors()>=6?3:2));model.setModelType("whisper");
         job.check();status.accept("Loading Whisper…");

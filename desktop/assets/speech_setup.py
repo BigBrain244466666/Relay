@@ -94,10 +94,30 @@ def work(folder, action):
         bundle = folder/'relay-whisper'
         if action == 'install':
             install(folder)
+        elif action == 'small':
+            from hashlib import sha1
+            if not local_captions.ready(folder.parent):raise ValueError("Install Whisper first.")
+            report(message='Downloading Whisper Small', total=487601967)
+            with tempfile.TemporaryDirectory(dir=folder) as tmp:
+                dest=Path(tmp)/'small.bin'
+                check=sha1()
+                with fetch(MODEL_URL.rsplit('/',1)[0]+'/ggml-small.bin') as source,dest.open('xb') as out:
+                    while True:
+                        part=source.read(262144)
+                        if not part:break
+                        out.write(part);check.update(part);report(done=out.tell())
+                        if out.tell()>510000000:raise ValueError('Oversized model')
+                if check.hexdigest()!='55356645c2b361a969dfd0ef2c5a50d530afd8d5':raise ValueError('Whisper model verification failed.')
+                dest.replace(folder/'relay-small.bin')
+            report(message='Whisper Small enabled for the next transcription.')
+        elif action == 'base':
+            (folder/'relay-small.bin').unlink(missing_ok=True)
+            report(message='Standard model enabled.')
         elif action == 'remove':
             if not (bundle/'relay-installed.txt').is_file() or bundle.is_symlink():
                 raise ValueError('Only a Relay installation can be removed')
             shutil.rmtree(bundle)
+            (folder/'relay-small.bin').unlink(missing_ok=True)
             (folder/'allow-paired.txt').unlink(missing_ok=True)
             report(message='Whisper removed. Saved captions kept.')
     except Exception as exc:
@@ -118,11 +138,11 @@ def manage(root, action='status'):
                 paired.touch()
             elif action=='deny':
                 paired.unlink(missing_ok=True)
-        if supported and action in ('install','remove') and not state['busy']:
+        if supported and action in ('install','remove','base','small') and not state['busy']:
             if local_captions.SLOT.acquire(False):
-                state.update(busy=True,message='Checking release…' if action=='install' else 'Removing…',done=0,total=0)
+                state.update(busy=True,message='Preparing Whisper…',done=0,total=0)
                 threading.Thread(target=work,args=(folder,action),daemon=True).start()
             else:
                 state.update(message='Wait for transcription to finish.')
-        return dict(state, supported=supported, ready=local_captions.ready(root),
+        return dict(state, small=(folder/'relay-small.bin').is_file(), supported=supported, ready=local_captions.ready(root),
                     managed=(folder/'relay-whisper'/'relay-installed.txt').is_file(), paired=paired.is_file())

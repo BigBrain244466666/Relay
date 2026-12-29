@@ -18,12 +18,13 @@ SLOT=threading.BoundedSemaphore(1)
 def engine(root):
     folder=Path(root)/'speech'
     managed=folder/'relay-whisper'
+    small=folder/'relay-small.bin'
     if (managed/'relay-installed.txt').is_file() and (managed/'whisper-cli.exe').is_file():
-        return str(managed/'whisper-cli.exe'), managed/'ggml-base-q5_1.bin'
+        return str(managed/'whisper-cli.exe'), small if small.is_file() else managed/'ggml-base-q5_1.bin'
     exe=next((p for p in (folder/'whisper-cli.exe',folder/'whisper-cli') if p.is_file()),None)
     command=str(exe) if exe else shutil.which('whisper-cli')
     model=folder/'ggml-base.bin'
-    return command,model
+    return command,small if small.is_file() else model
 
 def ready(root):
     exe,model=engine(root)
@@ -63,7 +64,7 @@ def transcribe(root,source,ffmpeg,cache,*,force=False,filter_bass=False,language
     info=os.fstat(source.fileno())
     if not 0<info.st_size<=MAX_BYTES:raise ValueError('Audio must be at most 2 GiB.')
     # The saved file name is content-addressed; local imports also invalidate on size/mtime.
-    signature=(str(source.name),info.st_size,info.st_mtime_ns,model.stat().st_mtime_ns,language,filter_bass,'phrases2')
+    signature=(str(source.name),info.st_size,info.st_mtime_ns,model.name,model.stat().st_mtime_ns,language,filter_bass,'phrases2')
     digest=hashlib.sha256(repr(signature).encode()).hexdigest()
     key='speech:'+digest
     saved=Path(root)/'generated-captions'/(digest+'.vtt')

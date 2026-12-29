@@ -40,6 +40,21 @@ class Bridge:
             return LIBRARY.folder()
         except Exception:
             return {'error':'Could not use this location. Check drive access and free space.'}
+    def separate_audio(self, ident, local, fine, install=False):
+        import stems
+        from local_music import CATALOG
+        from disk_library import LIBRARY
+        import providers
+        try:
+            source,_,_=(CATALOG if local else LIBRARY).open(ident)
+            with source:
+                if not stems.available(root) and not install:return {'setup':True}
+                picked=window.create_file_dialog(webview.FOLDER_DIALOG,allow_multiple=False)
+                if not picked:return {'message':'Cancelled'}
+                folder=pathlib.Path(picked if isinstance(picked,str) else picked[0])
+                return {'message':stems.export(root,source,folder,providers.tool('ffmpeg'),fine,install)}
+        except Exception as exc:
+            return {'message':str(exc) if isinstance(exc,ValueError) else 'Separation failed. Check the selected file, free space and the Demucs installation.'}
     def speech_setup(self, action):
         import speech_setup
         return speech_setup.manage(root,action)

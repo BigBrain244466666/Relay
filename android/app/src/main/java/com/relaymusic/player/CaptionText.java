@@ -12,7 +12,23 @@ final class CaptionText {
         long cs=Math.round(seconds*100);
         return String.format(Locale.ROOT,"[%02d:%02d.%02d]",cs/6000,cs/100%60,cs%100);
     }
-    static String toLrc(String vtt)throws IOException{
+    static String key(String word){
+        return word.toLowerCase(Locale.ROOT).replaceAll("[.,!?…:;。，！？]+$","");
+    }
+    static String newWords(String previous,String raw,boolean overlapping,boolean singleFirst){
+        String[] a=previous.split(" "),b=raw.split(" ");
+        int limit=Math.min(64,Math.min(a.length,b.length));
+        String[] left=new String[limit],right=new String[limit];
+        for(int i=0;i<limit;i++){left[i]=key(a[a.length-limit+i]);right[i]=key(b[i]);}
+        outer:for(int n=limit;n>0;n--){
+            if(n==1&&!overlapping&&b.length>1&&!singleFirst&&a.length>1)break;
+            for(int i=0;i<n;i++)if(!left[limit-n+i].equals(right[i]))continue outer;
+            return String.join(" ",java.util.Arrays.copyOfRange(b,n,b.length));
+        }
+        return raw;
+    }
+    static String toLrc(String vtt)throws IOException{return toLrc(vtt,true);}
+    static String toLrc(String vtt,boolean rolling)throws IOException{
         StringBuilder out=new StringBuilder();String last="";double end=-1;
         for(String block:vtt.replace("\r","").split("\n\\s*\n")){
             String[] lines=block.split("\n");
@@ -22,20 +38,24 @@ final class CaptionText {
                     String[] times=lines[i].split("-->",2);
                     double start=seconds(times[0]),until=seconds(times[1]);
                     if(!(start>=0&&until>start&&Double.isFinite(until)))break;
-                    StringBuilder words=new StringBuilder();String tail="";
+                    StringBuilder words=new StringBuilder();boolean singleFirst=false;
                     for(int j=i+1;j<lines.length;j++){
                         String part=lines[j].replaceAll("<[^>]+>","").replace("&nbsp;"," ").replace("&lt;","<")
                             .replace("&gt;",">").replace("&#39;","'").replace("&apos;","'").replace("&quot;","\"")
                             .replace("&amp;","&").replaceAll("\\s+"," ").trim();
-                        if(part.isEmpty()||j==i+1&&j+1<lines.length&&part.equals(last)&&start<end+.08)continue;
+                        if(part.isEmpty())continue;
+                        if(words.length()==0)singleFirst=!part.contains(" ");
                         if(words.length()>0)words.append(' ');
-                        words.append(part);tail=part;
+                        words.append(part);
                     }
                     String text=words.toString();
                     if(text.isEmpty())break;
-                    if(text.equals(last)&&start<end+.08){end=Math.max(end,until);break;}
+                    String raw=text;
+                    if(rolling&&!last.isEmpty()&&start<end+.16)text=newWords(last,raw,start<end,singleFirst);
+                    last=raw;
+                    if(text.isEmpty()){end=Math.max(end,until);break;}
                     if(end>=0&&start-end>1.2)out.append(mark(end)).append('\n');
-                    out.append(mark(start)).append(text).append('\n');last=tail;end=until;
+                    out.append(mark(start)).append(text).append('\n');end=Math.max(end,until);
                 }catch(NumberFormatException ignored){}
                 break;
             }

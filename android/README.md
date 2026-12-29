@@ -1,3 +1,7 @@
+# Relay Music 5.20.0
+
+Build 664. Full adds saved queues, search scopes, grid view and optional English Whisper Base and Small models. Android previews use separate app data. See CHANGES.md in the Android build package.
+
 # Relay Music 5.19.0
 
 Build 663. Full adds 8D sound and reverb presets, refreshed AI drafts and saved lyric timing. Lite adds channel movement. Both editions improve audio focus handling. See CHANGES.md in the build package.

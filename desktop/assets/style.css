@@ -943,3 +943,85 @@ body.now-playing #libraryLight,.relay-reduced-motion #libraryLight{display:none}
  #motionDialog .motionPresets button{min-width:0;padding-inline:4px}
  #lyricsDialog #speechLanguageBox label{flex-wrap:wrap;row-gap:6px}
 }
+
+/* Relay 5.20 • frosted surfaces and a single search field */
+#libraryQuery{display:none!important}
+#librarySearchPanel:has(#scanLocal[hidden]){display:none!important}
+body .brand .brandmark{display:inline-block;flex:none;width:36px;height:36px;border:0;border-radius:0;background:var(--accent);mask:url(icon.svg) center/contain no-repeat;-webkit-mask:url(icon.svg) center/contain no-repeat}
+body header .brand{filter:drop-shadow(0 2px 4px rgba(var(--accent-rgb),.24))}
+html.winter header .brand .brandmark{mask-image:url(icon.svg)}
+html.relay-light{
+ --text:#132837!important;--muted:#465d71!important;--panel:#f7fbff!important;--soft:#e6eff6!important;
+ --ice-edge:rgba(40,78,100,.19)!important;--line:rgba(39,71,102,.16)!important
+}
+html.relay-light body{color:#162b3b!important;background:radial-gradient(ellipse at 12% 8%,rgba(var(--song-rgb),.26),transparent 55%),radial-gradient(ellipse at 95% 88%,#c7e4ef,transparent 58%),linear-gradient(140deg,#f8fbff,#e9effa)!important}
+html.relay-light :is(header,body>nav,.player,dialog,.storage,.settings-card,.hero,#searchForm,.icePanel,.visual-details){
+ background:linear-gradient(118deg,rgba(255,255,255,.96),rgba(249,252,255,.83) 56%,rgba(var(--song-rgb),.09)),rgba(249,252,255,.84)!important;color:#182f40!important;
+ border:1px solid rgba(255,255,255,.92)!important;box-shadow:inset 0 1px white,0 6px 24px #2c486412,0 0 0 1px #20365210!important
+}
+html.relay-light :is(.tab,nav button,button.subtle,.glass-select,.track-actions button,.now-text,.chips button,.settings-body label,.visual-controls button,.visual-primary-actions button,.recommend-card,#mixModes button,.deck520 button):not(:disabled):not(.primary){color:#1c374b!important}
+html.relay-light :is(.tab.selected,.track.active,.chips button[aria-pressed=true],.track:hover){color:var(--accent)!important;background:rgba(var(--accent-rgb),.105)!important;box-shadow:inset 3px 0 var(--accent)!important}
+html.relay-light :is(.track.active .track-play,#play,#visualPlay,.primary,button[type=submit],#searchForm button){background:var(--accent)!important;color:white!important}
+html.relay-light :is(.track,.track-title,.track-info,.recommend-title,.now-playing #visualTitle,.icePanel strong,h1,h2,h3){color:#132837!important}
+html.relay-light :is(.track small,.track-info small,.now-text span,.state,.recommend-reason,small,.nav-label,.chips label,#visualArtist,.setting small,input::placeholder){color:#435c71!important;opacity:1}
+html.relay-light :is(.visual-page,.visual-backdrop){color:#152d3c!important;background-color:#eef6fa!important}
+html.relay-light :is(.visual-primary-actions button,.deck520 button,.chips button,.track-actions .queueAdd,.glass-select,.motionPresets button){background:rgba(65,105,126,.085)!important}
+html.relay-light :is(.visual-details,.inline-lyrics,#inlineLyric,.lyric-line,.lyric-reader){text-shadow:none!important;color:#142d42!important}
+html.relay-light .player,html.relay-light dialog{background:linear-gradient(115deg,#fff,#f3f8ff 62%,#edf6fa)!important}
+html.relay-light .now-playing .visual-details{border-radius:24px;padding:clamp(8px,2vmin,24px)}
+#settings .find-settings{display:flex;justify-content:center;border:none!important;background:transparent!important;box-shadow:none!important;width:100%;padding:8px 0 14px;margin:0 auto}
+#settings #findSetting{flex:0 1 520px;min-width:0;border-radius:22px;padding:10px 16px;background:rgba(var(--accent-rgb),.08);border:1px solid var(--ice-edge)}
+#photoActions,.deck520 .chips,#mixModes{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+#photoActions button,.deck520 button,#mixModes button,#tileMode{min-height:36px;padding:7px 12px;border-radius:13px;background:rgba(var(--accent-rgb),.09);color:var(--text)}
+#mixModes button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
+#rollSong{margin-inline-start:auto}#tileMode{margin-inline-start:auto}
+#monogram.photoOn,#profileOpen.photoOn:before{background:var(--portrait) center/cover!important;font-size:0;border-radius:50%;box-shadow:0 0 0 2px var(--accent)}
+#profileOpen.photoOn:before{content:'';display:block;flex:0 0 24px;height:24px}#profileOpen.photoOn svg{display:none}
+.deck520{width:min(94vw,530px);max-height:85dvh;padding:clamp(16px,3vw,26px);overflow:auto;border-radius:24px}
+.deck520 p{line-height:1.55;overflow-wrap:anywhere}
+.deckTrack{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,38px);align-items:center;gap:5px;padding-block:5px}
+.deckTrack button:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#future{max-height:48dvh;overflow:auto}
+#visualCover{cursor:pointer;pointer-events:auto;touch-action:pan-y}
+#visualCover img{animation:disc520 24s linear infinite;animation-play-state:paused;pointer-events:none;user-select:none}
+#visualCover.turning img{animation-play-state:running}
+@keyframes disc520{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#visualCover img{animation:none}}
+.relay-reduced-motion #visualCover img{animation:none}
+.now-playing #visualDialog[data-style=mirror] #visualCover{position:relative;top:-14%;width:42%}
+.now-playing #visualDialog .visual-primary-actions{gap:clamp(5px,1vh,12px);width:100%;max-width:560px;margin-inline:auto;padding:4px 6px max(6px,env(safe-area-inset-bottom));box-sizing:border-box}
+.now-playing #visualDialog .visual-primary-actions button{min-width:0;padding-inline:4px;white-space:normal;overflow-wrap:anywhere}
+.now-playing .visual-controls button,.player #shuffleNext{font-size:clamp(14px,1.5vw,20px)}
+.now-playing .visual-controls{gap:clamp(3px,1vw,12px);max-width:100%;justify-content:center}
+#shuffleNext,#visualShuffle{color:var(--accent);min-width:30px}
+@media(max-width:520px){.now-playing #visualDialog .visual-controls button{min-width:28px;max-width:14%;padding-inline:2px;font-size:14px}.now-playing .visual-controls{width:100%;gap:3px}.player .transport{gap:3px}.player #shuffleNext{min-width:24px}.now-playing .visual-details{max-width:calc(100vw - 30px);margin:auto}#mixModes{flex-wrap:nowrap;overflow:auto}#mixModes button{flex:none}}
+.relay-grid #results{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,202px),1fr));gap:14px}
+body.relay-grid #results .track{min-width:0;display:flex!important;flex-direction:column;align-items:stretch;gap:9px;background:rgba(var(--accent-rgb),.065);border:1px solid var(--ice-edge);border-radius:20px;padding:12px;position:relative;contain-intrinsic-size:auto 348px}
+body.relay-grid #results .track .cover{width:100%;height:auto;aspect-ratio:1;max-height:none;object-fit:cover;border-radius:14px}
+body.relay-grid #results .track .track-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;justify-content:flex-start}
+body.relay-grid #results .track .track-actions button{font-size:12px;min-height:30px;min-width:27px;padding-inline:5px}
+body.relay-grid #results .track > *{max-width:100%;min-width:0;overflow-wrap:anywhere}
+@media(max-width:560px){.relay-grid #results{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}body.relay-grid #results .track{padding:8px}.track-actions .queueAdd{display:inline-flex!important}}
+
+.now-playing #visualDialog[data-style=mirror] .relay-cover-glow{top:36%;width:42%}
+#visualCover:not(.turning) img{animation-play-state:paused}
+
+#settings .find-settings{padding:10px clamp(12px,3.5vw,26px) 14px;box-sizing:border-box}
+#settings #findSetting{text-align:center}
+#shuffleNext svg,#visualShuffle svg{display:block;margin:auto}
+#rollSong{font-size:24px;min-width:42px;line-height:1;padding:8px;color:var(--accent);background:rgba(var(--accent-rgb),.11);border-radius:14px}
+html.relay-light .track.active .track-play,html.relay-light .visual-controls #visualPlay{color:white!important}
+@media(max-width:560px){
+ #recommendations .section-title{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:6px}
+ #recommendations #recommendStatus{grid-row:2;grid-column:1/-1;text-align:left}
+ #visualDialog .visual-controls #visualPlay{width:40px;min-width:40px;height:40px}
+}
+
+#tileMode{margin-right:7px}
+@media(max-width:600px){
+ body.browse520 main>.storage{display:none}
+ #recommendations #mixModes{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding-bottom:5px}
+ #recommendations #suggestions{max-height:40px;flex-wrap:nowrap;overflow-x:auto}
+ #recommendations #suggestions button{flex:none}
+ #settings #findSetting{padding-inline:9px}
+}

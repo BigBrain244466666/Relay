@@ -29,3 +29,9 @@ This is not a comprehensive legal clearance. Review all dependencies, attributio
 - [sherpa-onnx 1.12.23](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.12.23) under Apache 2.0, with ONNX Runtime under MIT. The Full package includes the JNI and runtime libraries. The upstream C and C++ API wrapper libraries are omitted.
 - Optional [Whisper Tiny English model](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny.en) based on [OpenAI Whisper](https://github.com/openai/whisper) under MIT. The app checks file digests before running the downloaded model.
 - License and notice text ships inside the Full APK in assets/notices and in the source under app/src/full/assets/notices in the Android project.
+
+## Optional local audio processing in 5.20.0
+
+Desktop separation installs [Demucs](https://github.com/facebookresearch/demucs) (MIT), [PyTorch and torchaudio](https://pytorch.org/) (BSD-style), NumPy and SoundFile in an isolated environment on request. The model weights and packages are downloaded from their respective distributors. Consult the installed packages and model documentation for their terms. No model weights are bundled with these builds.
+
+Additional opt-in [Whisper](https://github.com/openai/whisper) (MIT) models come from [whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) and the sherpa-onnx [Base English](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base.en) and [Small English](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small.en) conversions.

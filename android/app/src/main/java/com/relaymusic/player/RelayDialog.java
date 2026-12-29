@@ -12,6 +12,20 @@ final class RelayDialog extends AlertDialog.Builder {
     static boolean isLight(Context c){return c instanceof MainActivity&&((MainActivity)c).isLightAppearance();}
     @Override public AlertDialog.Builder setItems(CharSequence[] items,DialogInterface.OnClickListener listener){
         ArrayAdapter<CharSequence> adapter=new ArrayAdapter<CharSequence>(getContext(),android.R.layout.simple_list_item_1,items){@Override public View getView(int position,View convert,ViewGroup parent){TextView v=(TextView)super.getView(position,convert,parent);v.setTextColor(isLight(owner)?0xff182433:0xffedf1f7);v.setTextSize(15);v.setPadding((int)(20*getContext().getResources().getDisplayMetrics().density),0,(int)(20*getContext().getResources().getDisplayMetrics().density),0);v.setGravity(Gravity.CENTER_VERTICAL);v.setMinHeight((int)(48*getContext().getResources().getDisplayMetrics().density));return v;}};return super.setAdapter(adapter,listener);}
+    @Override public AlertDialog.Builder setSingleChoiceItems(CharSequence[] values,int current,DialogInterface.OnClickListener listener){
+        ArrayAdapter<CharSequence> adapter=new ArrayAdapter<CharSequence>(getContext(),android.R.layout.simple_list_item_1,values){
+            public View getView(int at,View view,ViewGroup parent){
+                TextView line=(TextView)super.getView(at,view,parent);
+                int accent=owner instanceof MainActivity?((MainActivity)owner).dashboardAccent():0xff55baa9;
+                float density=owner.getResources().getDisplayMetrics().density;
+                line.setText((at==current?"✓   ":"     ")+values[at]);line.setSingleLine(false);line.setMinHeight((int)(50*density));
+                line.setPaddingRelative((int)(18*density),(int)(9*density),(int)(18*density),(int)(9*density));
+                line.setTextColor(at==current?accent:isLight(owner)?0xff1a3447:0xffe7f6ff);
+                line.setBackgroundColor(at==current?(accent&0xffffff)|0x18000000:0);return line;
+            }
+        };
+        return super.setSingleChoiceItems(adapter,current,listener);
+    }
     @Override public AlertDialog show(){AlertDialog dialog=super.show();Window w=dialog.getWindow();if(w!=null){GradientDrawable bg=new GradientDrawable();int tint=owner instanceof MainActivity?((MainActivity)owner).dashboardAccent():0xff8cdcc9;
         int base=isLight(owner)?0xfff9fbfe:0xff171e2a;
         bg.setOrientation(GradientDrawable.Orientation.TL_BR);

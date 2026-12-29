@@ -53,7 +53,7 @@ final class OfflineCaptions {
             String json;try(InputStream in=raw;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];for(int n;(n=in.read(b))!=-1;){if(out.size()+n>(speech?6000000:2200000))throw new IOException("Caption response too large");out.write(b,0,n);}json=out.toString("UTF-8");}
             JSONObject data=new JSONObject(json);
             if(status!=200){if("no_captions".equals(data.optString("code")))throw new Missing(data.optString("error"));throw new IOException(data.optString("error","PC caption request failed"));}
-            return CaptionText.toLrc(data.getString("vtt"));
+            return CaptionText.toLrc(data.getString("vtt"),!speech);
         }finally{c.disconnect();}
     }
 }

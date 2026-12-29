@@ -1,3 +1,7 @@
+# Relay Music 5.20.0
+
+[Queue controls, Discover, Mirror, Whisper upgrades and local stem export](docs/releases/5.20.0.md)
+
 # Relay Music 5.19.0
 
 [8D headphone sound, editable AI drafts, Android interruptions and network retries](docs/releases/5.19.0.md)
