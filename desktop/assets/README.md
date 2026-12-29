@@ -1,3 +1,9 @@
+# Relay Music 5.21.0
+
+Open the three-dot menu for additional track actions. Fast separation uses a single Demucs model with fewer overlapping sections. Install updates when idle is optional.
+
+## Earlier versions
+
 # Relay Music 5.20.0
 
 Open Up next to edit the queue. Use Settings to find the optional Whisper upgrade on Windows, or Split vocals & instrumental on a saved song in the desktop player. The optional separator installs local CPU dependencies on demand and needs several GB of free space.

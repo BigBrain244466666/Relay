@@ -46,6 +46,27 @@ final class CoverArt {
         Request(Runnable task,Runnable discard){this.task=task;this.discard=discard;}
         public void run(){task.run();}
     }
+    // Fast flings often recycle a row before its image can be decoded.
+    // Keep hits immediate and resume only the last request for each visible row.
+    private final java.util.IdentityHashMap<ImageView,String> deferred=new java.util.IdentityHashMap<>();
+    private boolean flinging;
+    void setFlinging(boolean active){
+        if(active==flinging||closed)return;
+        flinging=active;
+        if(active)return;
+        deferred.forEach((view,id)->{
+            if(view.isAttachedToWindow()&&view.isShown()&&id.equals(view.getTag()))bind(view,id);
+        });
+        deferred.clear();
+    }
+    void bindRow(ImageView view,String id){
+        if(closed)return;
+        deferred.remove(view);
+        if(!flinging||id.isEmpty()||cache.get(id)!=null){bind(view,id);return;}
+        wanted.remove(view);
+        if(!id.equals(view.getTag())){view.setImageResource(R.drawable.relay_icon);view.setTag(id);}
+        deferred.put(view,id);
+    }
     void bind(ImageView view,String id){
         if(closed)return;
         Bitmap found=cache.get(id);
@@ -79,5 +100,5 @@ final class CoverArt {
         try{c=(HttpURLConnection)new URL("https://i.ytimg.com/vi/"+id.substring(3)+"/mqdefault.jpg").openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(3500);c.setReadTimeout(4000);if(c.getResponseCode()!=200)return null;String type=c.getContentType();if(type==null||!type.startsWith("image/"))return null;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){if(out.size()+n>1_000_000)return null;out.write(b,0,n);}Bitmap result=decode(out.toByteArray());if(result!=null)write(lib,id,result,saved);return result;}}catch(Exception ignored){return null;}finally{if(c!=null)c.disconnect();}
     }
     private static Bitmap decode(byte[] b){BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(b,0,b.length,o);if(o.outWidth<=0||o.outHeight<=0)return null;o.inSampleSize=Math.max(1,Integer.highestOneBit(Math.max(o.outWidth,o.outHeight)/320));o.inJustDecodeBounds=false;return BitmapFactory.decodeByteArray(b,0,b.length,o);}
-    void close(){closed=true;wanted.clear();worker.shutdownNow();ui.removeCallbacksAndMessages(null);cache.evictAll();}
+    void close(){closed=true;deferred.clear();wanted.clear();worker.shutdownNow();ui.removeCallbacksAndMessages(null);cache.evictAll();}
 }

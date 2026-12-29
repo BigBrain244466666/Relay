@@ -1077,3 +1077,45 @@ html.relay-light :is(#photoCrop,#nextDialog,#transferLog,#stems){background:line
 #nextDialog .deckTrack:hover{background-color:rgba(var(--accent-rgb),.07)}
 html.relay-light #nextDialog.deck520,html.relay-light #transferLog.deck520,html.relay-light #photoCrop.deck520{background:linear-gradient(137deg,rgba(var(--accent-rgb),.13),transparent 60%),#f6fbff!important}
 #stemStatus{font-size:14px;user-select:text}
+
+/* 5.21.0 */
+#settings #speechControls:not([hidden]){display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:12px!important;padding:18px!important}
+#settings #speechControls>*{position:static!important;margin:0!important;transform:none!important;min-width:0!important;width:auto!important;max-width:100%!important;overflow-wrap:anywhere;white-space:normal!important;line-height:1.45}
+#settings #speechControls>button{height:auto!important;min-height:44px;padding:10px 15px!important;align-self:stretch}
+#settings #speechControls>[hidden],#settings [hidden].setting{display:none!important}
+#settings .settings-body{padding-inline:clamp(12px,3vw,26px);scroll-padding:20px}
+#settings .setting{row-gap:10px;min-width:0;padding-block:15px}
+#settings .setting>span{min-width:0;overflow-wrap:anywhere}
+#settings .setting button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#settings .setting:has(#manualUpdateCheck){display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#libraryDiagnostics{flex-basis:100%;overflow-wrap:anywhere}
+#stemMeter{width:100%;height:8px;accent-color:var(--accent)}
+#profileDialog #profileForm{gap:16px;padding:0;background:none;border:none}
+#profileDialog #profileForm .identity{gap:18px;padding:18px;background:linear-gradient(120deg,rgba(var(--accent-rgb),.19),transparent);border-radius:18px}
+#profileDialog #photoActions{display:flex;flex-wrap:wrap;gap:9px}
+#profileDialog #photoActions button{min-width:0;flex:1 1 112px;white-space:normal}
+#profileDialog .iceToggle{padding:10px 4px;background:none;border:0}
+body #results .track .track-actions:not(.expanded) button.trackExtra{display:none!important}
+body #results .track-actions.expanded{flex-wrap:wrap;max-width:min(450px,40vw);gap:5px}
+body #results .track-info{min-width:0}
+body #results .track:not(.active){border-radius:16px}
+@media(min-width:850px){
+ html body:not(.now-playing)>nav[aria-label]{left:var(--relay-panel-gap,12px);border:1px solid var(--edge);border-radius:22px;padding:14px 10px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:rgba(var(--accent-rgb),.34) transparent;overscroll-behavior:contain;scroll-snap-type:none}
+ html:not(.relay-solid) body:not(.now-playing)>nav[aria-label]{background:linear-gradient(148deg,rgba(var(--accent-rgb),.105),transparent 55%),var(--glass-face);box-shadow:inset 0 1px 0 var(--ice-lip)}
+ body:not(.now-playing)>nav .tab{flex-shrink:0;min-height:44px}
+ body #results .track-actions{gap:6px}
+ body:not(.relay-grid) #results .track{padding-block:12px;contain-intrinsic-height:auto 94px}
+ body:not(.now-playing)>header{transition:translate .18s ease,opacity .18s}
+ body.browsingSongs:not(.now-playing)>header:not(:focus-within){translate:0 -105%;opacity:0;pointer-events:none}
+ body:not(.now-playing)>nav{transition:top .18s ease}
+ body.browsingSongs:not(.now-playing)>nav[aria-label]{top:12px}
+ body.relay-custom-chrome.browsingSongs:not(.now-playing)>nav[aria-label]{top:46px}
+}
+@media(max-width:849px){body #results .track-actions.expanded{max-width:100%;flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){body>header,body>nav{transition:none!important}}
+/* Never use an offscreen row's remembered width as the grid minimum. */
+body:not(.relay-grid) #results{grid-template-columns:minmax(0,1fr)}
+body #results .track{min-width:0;max-width:100%;box-sizing:border-box}
+@media(min-width:850px) and (max-width:1120px){
+ body:not(.relay-grid) #results .track-actions.expanded{grid-column:2/-1;justify-content:flex-start;max-width:100%}
+}

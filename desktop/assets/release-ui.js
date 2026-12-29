@@ -1,5 +1,5 @@
 (()=>{
-const CURRENT='5.20.1', API='https://api.github.com/repos/BigBrain244466666/Relay/releases?per_page=100';
+const CURRENT='5.21.0', API='https://api.github.com/repos/BigBrain244466666/Relay/releases?per_page=100';
 function parse(s){const m=/^v?(\d{1,8})\.(\d{1,8})\.(\d{1,8})$/.exec(s||'');return m?m.slice(1).map(Number):null}
 function compare(a,b){a=parse(a);b=parse(b);if(!a||!b)return 0;for(let i=0;i<3;i++)if(a[i]!==b[i])return a[i]-b[i];return 0}
 function combinedNotes(list,current,target,complete=true){const history=new Map();for(const r of list){if(r.draft||!parse(r.tag_name)||compare(r.tag_name,current)<=0||compare(r.tag_name,target)>0)continue;const v=parse(r.tag_name).join('.');if(!history.has(v))history.set(v,(r.body||'').trim()||'No release notes supplied.')}let text=[...history.entries()].sort((a,b)=>compare(b[0],a[0])).map(([v,n])=>'v'+v+'\n'+n).join('\n\n');if(text.length>128000)text=text.slice(0,128000)+'\n\n[More notes on GitHub Releases.]';if(!complete)text+='\n\n[Release history limit reached; older notes may be missing. See GitHub Releases.]';return text||'No release notes supplied.'}
@@ -29,12 +29,36 @@ let pending=null,busy=false,last=0,checking=false;
 function defer(){if(pending)try{localStorage.setItem('relayReleaseDeferred',pending.version)}catch{}}
 function show(){if(!pending||dialog.open)return;by('releaseTitle').textContent='Update available';by('releaseVersionRange').textContent=CURRENT+' → '+pending.version;renderNotes(notes,pending.notes,document);by('releaseLink').href='https://github.com/BigBrain244466666/Relay/releases/tag/v'+pending.version;status.textContent=pending.hosted===false?'This site must deploy the new release before it can update.':'';install.textContent=pending.hosted===false?'View release':'Update now';dialog.showModal()}
 async function webCheck(){const {list,complete}=await fetchHistory(fetch);const rel=selectWeb(list,CURRENT,complete);if(!rel)return null;let hosted=false;try{const p=await fetch('./release.json',{cache:'no-store'});hosted=p.ok&&compare((await p.json()).version,rel.version)>=0}catch{}return {...rel,hosted}}
+const auto=by('autoUpdateRelay');
+async function updateOption(){
+ if(!auto||!window.pywebview?.api?.automatic_updates)return;
+ auto.closest('label').hidden=false;
+ auto.checked=await window.pywebview.api.automatic_updates();
+ auto.onchange=async()=>{auto.checked=await window.pywebview.api.automatic_updates(auto.checked)};
+}
+let optionReady=updateOption().catch(()=>{});
+window.addEventListener('pywebviewready',()=>{optionReady=updateOption().catch(()=>{})});
+async function offerPending(){
+ if(!pending||dialog.open||document.hidden||busy)return;
+ await optionReady;
+ if(!pending||dialog.open||document.hidden||busy)return;
+ try{if(localStorage.getItem('relayReleaseDeferred')===pending.version)return}catch{}
+ if(!auto?.checked||!window.pywebview?.api?.automatic_updates){defer();show();return}
+ if(!window.relayIdleForUpdate?.())return;
+ busy=true;
+ try{
+  const result=await window.pywebview.api.install_release(pending.version,true);
+  if(result?.error){manualStatus.textContent=result.error;defer();show()}
+  else if(result?.ok)defer()
+ }catch(e){manualStatus.textContent=e.message;defer();show()}
+ finally{busy=false}
+}
+setInterval(()=>{if(!checking&&pending&&auto?.checked&&navigator.onLine)offerPending()},60000);
 const manualButton=by('manualUpdateCheck'), manualStatus=by('manualUpdateStatus');
 async function check(force=false,manual=false){
  if(checking||busy){if(manual)manualStatus.textContent=busy?'Update in progress':'Already checking…';return}
  if(!navigator.onLine){if(manual)manualStatus.textContent='Offline. Connect and try again.';return}
- if(!manual&&pending&&!dialog.open&&!document.hidden){let d='';try{d=localStorage.getItem('relayReleaseDeferred')}catch{}if(d!==pending.version){defer();show()}}
- if(!manual&&!force&&Date.now()-last<600000)return;
+ if(!manual&&!force&&Date.now()-last<600000){if(pending)await offerPending();return}
  if(manual){manualButton.disabled=true;manualStatus.textContent='Checking…'}
  checking=true;last=Date.now();try{let found;
   if(window.pywebview?.api?.check_release){const r=await window.pywebview.api.check_release();if(r.error)throw Error(r.error);found=r.release}
@@ -43,7 +67,7 @@ async function check(force=false,manual=false){
   if(!found){pending=null;badge.hidden=true;if(manual)manualStatus.textContent='You’re up to date.';return}
   pending=found;badge.textContent='↑ '+found.version;badge.hidden=false;let deferred='';try{deferred=localStorage.getItem('relayReleaseDeferred')}catch{}
   if(manual){manualStatus.textContent='Update '+found.version+' available';by('settings').close();show()}
-  else if(deferred!==found.version&&!dialog.open&&!document.hidden){defer();show()}
+  else if(deferred!==found.version)await offerPending();
  }catch(e){console.debug('Relay update check:',e.message);if(manual)manualStatus.textContent='Could not check: '+e.message}
  finally{checking=false;if(manual)manualButton.disabled=false}
 }

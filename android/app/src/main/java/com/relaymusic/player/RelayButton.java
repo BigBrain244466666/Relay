@@ -12,7 +12,7 @@ final class RelayButton extends Button {
     RelayButton(Context context){super(context);}
     @Override protected void onDraw(Canvas canvas){
         CharSequence label=getText();
-        if(label.length()!=1||"▶Ⅱ⏭⏮⋯⌕⚙■".indexOf(label.charAt(0))<0){super.onDraw(canvas);return;}
+        if(label.length()!=1||"▶Ⅱ⏭⏮⋯⌕⚙■⇉⤨↻".indexOf(label.charAt(0))<0){super.onDraw(canvas);return;}
         float size=Math.min(Math.min(getWidth(),getHeight())*.54f,getResources().getDisplayMetrics().density*26);
         int saved=canvas.save();
         canvas.translate((getWidth()-size)/2,(getHeight()-size)/2);
@@ -42,6 +42,14 @@ final class RelayButton extends Button {
         p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.9f);
         p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeCap(Paint.Cap.ROUND);path.rewind();
         switch(key){
+            case "↻":
+                c.drawArc(4,4,20,20,-55,290,false,p);c.drawLine(16.6f,5.5f,21,5.5f,p);c.drawLine(21,5.5f,21,1.7f,p);break;
+            case "⇉":case "⤨":
+                for(int y:new int[]{7,17}){
+                    int end=key.equals("⇉")?y:24-y;
+                    path.moveTo(3,y);path.cubicTo(12,y,12,end,20,end);
+                    path.moveTo(17,end-3);path.lineTo(20,end);path.lineTo(17,end+3);
+                }c.drawPath(path,p);break;
             case "discover":
                 c.drawCircle(12,12,9.3f,p);path.moveTo(16,8);path.lineTo(13.5f,13.5f);path.lineTo(8,16);path.lineTo(10.5f,10.5f);path.close();c.drawPath(path,p);break;
             case "library":

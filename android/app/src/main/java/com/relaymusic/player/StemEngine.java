@@ -8,24 +8,30 @@ import java.util.*;
 /** Batch-one stereo MDX. Working memory is independent of song length. */
 final class StemEngine implements AutoCloseable {
     static final int RATE=44100, FFT=5120, BINS=FFT/2, HOP=1024, FRAMES=128;
-    static final int SIZE=(FRAMES-1)*HOP, PAD=12288, OVER=16384, STEP=SIZE-PAD*2-OVER;
+    static final int SIZE=(FRAMES-1)*HOP;
+    private final int PAD,OVER,STEP;
     private static final int PLANE=BINS*FRAMES;
     interface Sink { void sample(float vl,float vr,float il,float ir)throws IOException; }
     interface Check {void check()throws IOException;}
     final Check check;
     private final Sink sink;
     private final boolean enhance;
-    private final float[][] mix=new float[2][SIZE],pred=new float[2][SIZE],tail=new float[2][OVER];
+    private final float[][] mix=new float[2][SIZE],pred=new float[2][SIZE],tail;
     private final float[] norm=new float[SIZE],window=new float[FFT],real=new float[FFT],imag=new float[FFT];
     private final FFT5120 fft=new FFT5120();
     private final FloatBuffer input=buffer(),output=buffer();
     private final OrtSession session;
-    private int used=PAD;
+    private int used;
     long written;
     private static FloatBuffer buffer(){
         return ByteBuffer.allocateDirect(4*PLANE*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
     StemEngine(File model,boolean enhance,Sink sink,Check check)throws Exception{
+        this(model,enhance,sink,check,false);
+    }
+    StemEngine(File model,boolean enhance,Sink sink,Check check,boolean fast)throws Exception{
+        PAD=fast?6144:12288;OVER=fast?6144:16384;STEP=SIZE-2*PAD-OVER;
+        used=PAD;tail=new float[2][OVER];
         this.enhance=enhance;this.sink=sink;this.check=check;
         for(int j=0;j<FFT;j++)window[j]=(float)(.5-.5*Math.cos(2*Math.PI*j/FFT));
         for(int i=0;i<FRAMES;i++)for(int j=0;j<FFT;j++){

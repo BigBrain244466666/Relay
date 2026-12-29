@@ -81,7 +81,7 @@ final class StemJob {
         }finally{part.delete();}
     }
 
-    Uri[] run(Uri source,Uri tree,String title,boolean enhance,boolean high)throws Exception{
+    Uri[] run(Uri source,Uri tree,String title,boolean enhance,boolean high,boolean fast)throws Exception{
         File scratch=new File(context.getCacheDir(),"relay-separation.pcm");
         if(scratch.exists()&&!scratch.delete())throw new IOException("Could not clear the previous temporary file.");
         MediaExtractor extractor=new MediaExtractor();
@@ -100,11 +100,11 @@ final class StemJob {
             if(context.getCacheDir().getUsableSpace()<need)throw new IOException("Free at least "+(need/1000000+1)+" MB on the phone for temporary files.");
             check();ensureModel();check();status.update("Loading the model…",-1);
             StemAudio.Pair files=new StemAudio.Pair(scratch);
-            try(StemAudio.Pair writer=files;StemEngine e=new StemEngine(model,enhance,writer,this::check)){
-                status.update("Separating the first section…",-1);
+            try(StemAudio.Pair writer=files;StemEngine e=new StemEngine(model,enhance,writer,this::check,fast)){
+                status.update("Separating · 0%",0);
                 decode(extractor,format,e);e.finish();
             }
-            check();status.update("Saving both WAV files…",-1);
+            check();status.update("Saving WAV files…",99);
             return save(files,tree,title,high);
         }finally{extractor.release();scratch.delete();}
     }

@@ -1,3 +1,9 @@
+# Relay Music 5.21.0
+
+Android build 667. Full and Lite keep their production IDs. The 5.21.0 previews use separate IDs. Back up your library in the previous installation before restoring it in the new one. See Settings → Light / dark mode and Settings → Automatic updates.
+
+## Earlier versions
+
 # Relay Music 5.20.2 for Android
 
 Build 666. Install the matching preview over 5.20.1 Preview. Full and Lite keep their separate app IDs. Full includes Now Playing, Discover and the lyric reader. Lite keeps its simpler player.

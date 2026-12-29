@@ -25,7 +25,7 @@ public final class StemActivity extends Activity {
     private StemJob job;
     private Button select,go,close,remove;
     private TextView title,status,storage;
-    private CheckBox enhanced,precision;
+    private CheckBox enhanced,precision,fast;
     private ProgressBar progress;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private int shade(int a,int b,float t){
@@ -88,7 +88,10 @@ public final class StemActivity extends Activity {
             Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE);
             open.putExtra(Intent.EXTRA_LOCAL_ONLY,true);startActivityForResult(open,TRACK);
         });add(song,select,12);
-        enhanced=option("Extra cleanup",false);add(content,enhanced,12);
+        fast=option("Fast mode · less overlap",false);add(content,fast,10);
+        enhanced=option("Extra cleanup",false);
+        fast.setOnCheckedChangeListener((v,on)->{if(on)enhanced.setChecked(false);});
+        enhanced.setOnCheckedChangeListener((v,on)->{if(on)fast.setChecked(false);});add(content,enhanced,12);
         add(content,label("A second pass can reduce bleed. It takes about twice as long.",13,muted,false),0);
         precision=option("24-bit WAV",Build.VERSION.SDK_INT>=31||BuildConfig.FULL);add(content,precision,6);
         add(content,label("Turn off for 16-bit compatibility. Both formats use 44.1 kHz stereo.",13,muted,false),0);
@@ -115,7 +118,7 @@ public final class StemActivity extends Activity {
             status.setText(deleted?"Model removed. Saved songs are unchanged.":"Could not remove model.");
         });add(content,remove,10);
         add(content,label("MDX-Net · UVR Inst HQ 4 by Anjok07 and aufr33. Audio is processed on this phone. Some bleed may remain.",12,muted,false),16);
-        if(saved!=null){enhanced.setChecked(saved.getBoolean("enhance"));precision.setChecked(saved.getBoolean("high",true));}
+        if(saved!=null){fast.setChecked(saved.getBoolean("fast"));enhanced.setChecked(saved.getBoolean("enhance"));precision.setChecked(saved.getBoolean("high",true));}
         refresh();
         if(saved!=null&&saved.getBoolean("working"))status.setText("Export was interrupted. Choose a folder to retry.");
     }
@@ -124,13 +127,13 @@ public final class StemActivity extends Activity {
         title.setText(source==null?"Choose a local song":name);
         select.setText(source==null?"Browse files":"Use another file");
         go.setText(source==null?"Choose audio":installed?"Choose folder & separate":"Choose folder & download model");
-        storage.setText((installed?"Model ready. ":"First use downloads a 59 MB model. ")+"Allow 43 MB of temporary space per minute plus 21–32 MB per minute for the pair. Keep this screen open.");
+        storage.setText((installed?"Model ready. ":"First use downloads a 59 MB model. ")+"Allow 43 MB of temporary space per minute plus 21–32 MB per minute for the pair. You can switch apps.");
         remove.setVisibility(installed?View.VISIBLE:View.GONE);
         status.setText("");progress.setVisibility(View.GONE);
     }
     @Override protected void onSaveInstanceState(Bundle b){
         b.putParcelable("source",source);b.putString("name",name);b.putBoolean("working",running);
-        b.putBoolean("enhance",enhanced.isChecked());b.putBoolean("high",precision.isChecked());super.onSaveInstanceState(b);
+        b.putBoolean("fast",fast.isChecked());b.putBoolean("enhance",enhanced.isChecked());b.putBoolean("high",precision.isChecked());super.onSaveInstanceState(b);
     }
     @Override protected void onActivityResult(int request,int code,Intent data){
         super.onActivityResult(request,code,data);
@@ -149,20 +152,21 @@ public final class StemActivity extends Activity {
         if(mem.lowMemory||mem.availMem<768L*1024*1024){status.setText("Low memory. Close other apps and try again.");return;}
         if(!active.compareAndSet(false,true)){status.setText("Wait for the previous job to stop.");return;}
         boolean cleanup=enhanced.isChecked(),high=precision.isChecked();
-        job.stop.set(false);running=true;getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        boolean quick=fast.isChecked();fast.setEnabled(false);
+        job.stop.set(false);running=true;AudioWork.begin(this,true);
         select.setEnabled(false);go.setVisibility(View.GONE);remove.setVisibility(View.GONE);close.setText("Cancel separation");
         enhanced.setEnabled(false);precision.setEnabled(false);report("Preparing…",-1);
         new Thread(()->{
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
             Uri[] pair=null;String failure="Unable to separate this file. Check the audio format and free space.";
-            try{pair=job.run(source,uri,name,cleanup,high);}
+            try{pair=job.run(source,uri,name,cleanup,high,quick);}
             catch(OutOfMemoryError err){failure="Low memory. Close other apps before retrying.";}
             catch(LinkageError err){failure="The separation engine is unavailable on this device.";}
             catch(Exception err){
                 if(err instanceof IOException&&err.getMessage()!=null&&!err.getMessage().contains("/"))failure=err.getMessage();
                 if(err instanceof SecurityException)failure="Choose a readable file and a writable folder.";
             }finally{
-                active.set(false);final String message=failure;final Uri[] saved=pair;
+                AudioWork.finish(this,true);active.set(false);final String message=failure;final Uri[] saved=pair;
                 runOnUiThread(()->finishJob(saved,message));
             }
         },"Relay separation").start();
@@ -170,19 +174,19 @@ public final class StemActivity extends Activity {
     private void report(String text,int percent){
         runOnUiThread(()->{
             if(isDestroyed()||!running||job.stop.get())return;
-            status.setText(text);progress.setVisibility(View.VISIBLE);progress.setIndeterminate(percent<0);
+            AudioWork.report(text,percent);status.setText(text);progress.setVisibility(View.VISIBLE);progress.setIndeterminate(percent<0);
             if(percent>=0)progress.setProgress(percent);
         });
     }
     private void finishJob(Uri[] pair,String error){
-        running=false;if(isDestroyed()||isFinishing())return;
+        running=false;fast.setEnabled(true);if(isDestroyed()||isFinishing())return;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         close.setEnabled(true);close.setText("Back to Relay");go.setVisibility(View.VISIBLE);refresh();
         if(pair==null){
             select.setEnabled(true);enhanced.setEnabled(true);precision.setEnabled(true);
             status.setText(job.stop.get()?"Cancelled. Your original song is unchanged.":error);return;
         }
-        result=pair;done=true;go.setText("Import both into Relay");close.setText("Done");
+        progress.setIndeterminate(false);progress.setProgress(100);result=pair;done=true;go.setText("Import both into Relay");close.setText("Done");
         select.setVisibility(View.GONE);remove.setVisibility(View.GONE);
         storage.setText("Both files are in your chosen folder. Importing adds copies to your offline library.");
         status.setText("Vocals and instrumental saved.");
@@ -191,6 +195,6 @@ public final class StemActivity extends Activity {
         if(!running){finish();return;}
         job.cancel();close.setEnabled(false);status.setText("Stopping after this section…");
     }
-    @Override public void onBackPressed(){leave();}
+    @Override public void onBackPressed(){if(running)moveTaskToBack(true);else leave();}
     @Override protected void onDestroy(){if(running)job.cancel();super.onDestroy();}
 }

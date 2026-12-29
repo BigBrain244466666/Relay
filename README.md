@@ -1,3 +1,9 @@
+# Relay Music 5.21.0
+
+[Player, library performance, separation and update notes](docs/releases/5.21.0.md)
+
+## Earlier versions
+
 # Relay Music 5.20.2
 
 [Android playback controls, Discover preloading and live lyrics](docs/releases/5.20.2.md)

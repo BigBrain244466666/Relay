@@ -3,6 +3,17 @@ from pathlib import Path
 import os, shutil, subprocess, sys, tempfile, threading, uuid, math
 
 _SLOT=threading.Lock()
+_work=None
+_stage=''
+def progress():
+    work=_work
+    if work is not None:
+        try:
+            step,total=map(int,(work/'chunks.txt').read_text().strip().split())
+            return {'stage':'Separating','chunks':step,'percent':min(98,round(step*98/total)) if total>0 else None}
+        except (OSError,ValueError):pass
+    return {'stage':_stage,'percent':99 if _stage=='Encoding FLAC' else None}
+
 def executable(root):
     return Path(root)/'stem-engine'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
 def available(root):
@@ -113,7 +124,27 @@ def worker(ffmpeg,model_name,work):
     import torch
     from demucs.apply import apply_model
     from demucs.pretrained import get_model
+    overlap=.2 if os.getenv("RELAY_FAST_SPLIT")=="1" else .5
     model=get_model(model_name).cpu().eval()
+    # Count actual completed forward passes. Some inputs have no duration metadata.
+    import re
+    total=0
+    try:
+        raw=subprocess.run([ffmpeg,'-hide_banner','-protocol_whitelist','file,pipe','-i',str(work/'input.audio')],
+            stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=8,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        match=re.search(rb'Duration: (\d+):(\d+):([0-9.]+)',raw.stderr)
+        if match:
+            h,m,s=map(float,match.groups());seconds=h*3600+m*60+s
+            seconds+=max(0,math.ceil(seconds/90)-1)*6.5
+            total=sum(math.ceil(seconds/(float(net.segment)*(1-overlap))) for net in getattr(model,'models',[model]))
+    except (ValueError,OSError,subprocess.TimeoutExpired,ZeroDivisionError):pass
+    chunks=0
+    def report(net,inputs,output):
+        nonlocal chunks
+        chunks+=1
+        try:(work/'chunks.txt').write_text(f'{chunks} {total}')
+        except OSError:pass
+    for net in getattr(model,'models',[model]):net.register_forward_hook(report)
     assert model.samplerate==44100 and model.audio_channels==2
     vocal=model.sources.index('vocals')
     @torch.inference_mode()
@@ -123,7 +154,7 @@ def worker(ffmpeg,model_name,work):
         scale=reference.std(unbiased=False).clamp_min(1e-6)
         offset=reference.mean()
         parts=apply_model(model,((signal-offset)/scale)[None],device='cpu',shifts=1,
-                          split=True,overlap=.5,progress=False,num_workers=0)[0]
+                          split=True,overlap=overlap,progress=False,num_workers=0)[0]
         parts.mul_(scale).add_(offset)
         music=sum(parts[i] for i in range(len(parts)) if i!=vocal)
         return torch.stack((parts[vocal],music)).transpose(1,2).contiguous().numpy()
@@ -138,9 +169,11 @@ def worker(ffmpeg,model_name,work):
                 if decoder.poll() is None:decoder.kill()
     (work/'peak.txt').write_text(str(peak))
 
-def export(root,source,folder,ffmpeg,fine,install=False):
+def export(root,source,folder,ffmpeg,fine,install=False,fast=False):
+    global _stage,_work
     if not _SLOT.acquire(False):raise ValueError('Another separation is running.')
     try:
+        _stage='Preparing audio'
         env=os.environ.copy()
         env.update(OMP_NUM_THREADS='2',MKL_NUM_THREADS='2',PYTHONNOUSERSITE='1')
         for k in ('PYTHONHOME','PYTHONPATH','VIRTUAL_ENV','__PYVENV_LAUNCHER__','PIP_USER','PIP_TARGET'):
@@ -150,17 +183,21 @@ def export(root,source,folder,ffmpeg,fine,install=False):
             if not install:raise ValueError('Set up the separation engine first.')
             if shutil.disk_usage(root).free<4*1024**3:raise ValueError('Allow 4 GB free for the separation engine.')
             (Path(root)/'stem-engine'/'ready').unlink(missing_ok=True)
+            _stage='Installing separation tools'
             setup(root,env)
         if not ffmpeg:
             ffmpeg=run([python,'-I','-c','import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'],dict(env,RELAY_PHASE='Locating FFmpeg')).splitlines()[-1]
         env['PATH']=str(Path(ffmpeg).parent)+os.pathsep+env.get('PATH','')
-        model='htdemucs_ft' if fine else 'htdemucs'
+        env['RELAY_FAST_SPLIT']='1' if fast else '0'
+        model='htdemucs_ft' if fine and not fast else 'htdemucs'
         with tempfile.TemporaryDirectory(dir=folder,prefix='.relay-stage-') as tmp:
             work=Path(tmp);raw=work/'input.audio'
             with raw.open('xb') as dest:shutil.copyfileobj(source,dest,1024*1024)
             output=work/'pair';output.mkdir()
             names={'vocals':'Vocals','no_vocals':'Instrumental'}
+            _stage='Loading model';_work=work
             run([python,'-I',Path(__file__).resolve(),'--worker',ffmpeg,model,work],env)
+            _work=None;_stage='Encoding FLAC'
             peak=float((work/'peak.txt').read_text())
             if not math.isfinite(peak):raise ValueError('Invalid stem data.')
             # A single trim for both stems avoids both clipping and intermittent gain changes.
@@ -175,7 +212,8 @@ def export(root,source,folder,ffmpeg,fine,install=False):
             return 'Saved Vocals.flac and Instrumental.flac in '+final.name+'. Import either into Relay to play or sync.'
     except OSError as exc:
         raise ValueError(f'Separation file operation failed ({exc.errno}): {exc.strerror}')
-    finally:_SLOT.release()
+    finally:
+        _work=None;_stage='';_SLOT.release()
 
 if __name__=='__main__' and len(sys.argv)==5 and sys.argv[1]=='--worker':
     worker(sys.argv[2],sys.argv[3],Path(sys.argv[4]))

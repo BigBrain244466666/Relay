@@ -10,6 +10,7 @@ class StemExport(unittest.TestCase):
         def fake_model(args,env):
             if '--worker' not in args:return real(args,env)
             folder=args[-1]
+            self.assertEqual(args[-2],'htdemucs' if env['RELAY_FAST_SPLIT']=='1' else 'htdemucs_ft')
             for name in ('vocals.raw','no_vocals.raw'):
                 real(['ffmpeg','-i',folder/'input.audio','-f','f32le',folder/name],env)
             (folder/'peak.txt').write_text("0.0")
@@ -28,6 +29,20 @@ class StemExport(unittest.TestCase):
             self.assertEqual(sorted(x.name for x in out.iterdir()),['Instrumental.flac','Vocals.flac'])
             for path in out.iterdir():self.assertEqual(path.read_bytes()[:4],b'fLaC')
             self.assertFalse(list(folder.glob('.relay-stage-*')))
+            stream.seek(0)
+            stems.export(folder,stream,folder,'ffmpeg',False,fast=True)
+            self.assertEqual(len(list(folder.glob('Relay stems *'))),2)
+
+    def test_progress(self):
+        with tempfile.TemporaryDirectory() as tmp,patch.object(stems,'_work',Path(tmp)):
+            step=Path(tmp)/'chunks.txt'
+            step.write_text('4 8')
+            self.assertEqual(stems.progress()['percent'],49)
+            step.write_text('7 0')
+            self.assertEqual(stems.progress()['chunks'],7)
+            self.assertIsNone(stems.progress()['percent'])
+            step.write_text('25 20')
+            self.assertEqual(stems.progress()['percent'],98)
 
     def test_different_window_lengths(self):
         try:import numpy as np

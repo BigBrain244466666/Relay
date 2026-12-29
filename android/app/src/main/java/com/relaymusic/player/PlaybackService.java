@@ -213,6 +213,12 @@ private boolean seekMuting=false;private int seekEpoch=0;private static Playback
         if(activeService!=null){activeService.playQueue=new ArrayList<>(queue);activeService.update();}
     }
     // Keep only the video ID in a queue. Resolve the expiring URL when the song is reached.
+    static boolean hasNeighbour(int direction){
+        PlaybackService service=activeService;
+        if(service==null||currentId.isEmpty())return false;
+        int pos=service.playQueue.indexOf(currentId);
+        return pos>=0&&pos+direction>=0&&pos+direction<service.playQueue.size();
+    }
     boolean advance(int d){
         int i=playQueue.indexOf(currentId);if(i<0)return false;
         for(int j=i+d;j>=0&&j<playQueue.size();j+=d){

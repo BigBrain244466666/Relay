@@ -15,16 +15,21 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class ReleaseUpdates {
-    static final String CURRENT="5.20.2", REPO="https://github.com/BigBrain244466666/Relay/releases/download/", API="https://api.github.com/repos/BigBrain244466666/Relay/releases?per_page=100";
+    static final String CURRENT="5.21.0", REPO="https://github.com/BigBrain244466666/Relay/releases/download/", API="https://api.github.com/repos/BigBrain244466666/Relay/releases?per_page=100";
     static volatile boolean foreground;
     static final long MAX=512L*1024*1024;
     final Activity a; final Button badge; final android.content.SharedPreferences prefs; final Handler ui=new Handler(Looper.getMainLooper());
     final ExecutorService worker=Executors.newSingleThreadExecutor(); volatile boolean visible,closed; boolean busy,checking; long last; Release found; AlertDialog dialog;
     static class Release {String version,notes,url,digest;long size; Release(String v,String n,String u,String d,long s){version=v;notes=n;url=u;digest=d;size=s;}}
     ReleaseUpdates(Activity a,Button b){this.a=a;ReleaseCheckJob.schedule(a);badge=b;prefs=a.getSharedPreferences("release-updates",0);InstallJournal.reconcile(a);badge.setOnClickListener(v->show());badge.setVisibility(View.GONE);}
-    final Runnable poll=()->{check();schedule();};
+    final Runnable poll=this::pollForUpdate;
+    private void pollForUpdate(){
+        check();
+        if(!checking&&!busy&&found!=null&&prefs.getBoolean("automatic",false)&&!prefs.getString("deferred","").equals(found.version))offer();
+        schedule();
+    }
     void schedule(){ui.removeCallbacks(poll);if(visible&&!closed)ui.postDelayed(poll,60000);}
-    void resume(){visible=true;foreground=true;((NotificationManager)a.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(ReleaseCheckJob.NOTIFICATION);check();schedule();if(found!=null&&!prefs.getString("deferred","").equals(found.version)&&!busy)show();}
+    void resume(){visible=true;foreground=true;((NotificationManager)a.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(ReleaseCheckJob.NOTIFICATION);check();schedule();if(found!=null&&!prefs.getString("deferred","").equals(found.version)&&!busy)offer();}
     void pause(){visible=false;foreground=false;ui.removeCallbacks(poll);}
     void close(){closed=true;pause();worker.shutdownNow();if(dialog!=null)dialog.dismiss();}
     static HttpURLConnection connect(String u) throws Exception {HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setRequestProperty("User-Agent","RelayMusic/"+CURRENT);if(c.getResponseCode()!=200){int code=c.getResponseCode();c.disconnect();throw new IOException("Release server HTTP "+code);}return c;}
@@ -39,7 +44,7 @@ final class ReleaseUpdates {
         if(!manual&&last!=0&&SystemClock.elapsedRealtime()-last<600000)return;
         last=SystemClock.elapsedRealtime();checking=true;
         if(manual)android.widget.Toast.makeText(a,"Checking for updates…",android.widget.Toast.LENGTH_SHORT).show();
-        worker.execute(()->{try{Release r=fetchRelease();ui.post(()->{if(closed)return;found=r;badge.setVisibility(r==null?View.GONE:View.VISIBLE);if(r!=null){badge.setText("↑");badge.setContentDescription("Update to Relay "+r.version);if(visible&&(manual||!prefs.getString("deferred","").equals(r.version)))show();}else if(manual&&visible)new RelayDialog(a).setTitle("You're up to date").setMessage("Relay "+CURRENT).setPositiveButton("OK",null).show();});}catch(Exception e){ui.post(()->{if(manual&&!closed)message(e.getMessage());});}finally{ui.post(()->checking=false);}});
+        worker.execute(()->{try{Release r=fetchRelease();ui.post(()->{if(closed)return;found=r;badge.setVisibility(r==null?View.GONE:View.VISIBLE);if(r!=null){badge.setText("↑");badge.setContentDescription("Update to Relay "+r.version);if(visible&&(manual||!prefs.getString("deferred","").equals(r.version))){if(manual)show();else offer();}}else if(manual&&visible)new RelayDialog(a).setTitle("You're up to date").setMessage("Relay "+CURRENT).setPositiveButton("OK",null).show();});}catch(Exception e){ui.post(()->{if(manual&&!closed)message(e.getMessage());});}finally{ui.post(()->checking=false);}});
     }
     static CharSequence formattedNotes(String raw){
         android.text.SpannableStringBuilder out=new android.text.SpannableStringBuilder();
@@ -55,6 +60,13 @@ final class ReleaseUpdates {
         }
         return out;
     }
+    void offer(){
+        if(closed||!visible||busy||dialog!=null&&dialog.isShowing())return;
+        if(!prefs.getBoolean("automatic",false)||Build.VERSION.SDK_INT<31||UpdatePolicy.legacy(Build.MANUFACTURER,Build.VERSION.SDK_INT)
+            ||InstallJournal.interrupted(a)||!a.getPackageManager().canRequestPackageInstalls()
+            ||!LibraryBackup.ready(new Library(a))||a.getPackageName().contains(".preview")){show();return;}
+        if(visible&&found!=null&&!busy&&a instanceof MainActivity&&((MainActivity)a).canAutoUpdate())install(found,false);
+    }
     void show(){if(!visible||closed||busy||found==null||dialog!=null&&dialog.isShowing())return;Release r=found;android.widget.LinearLayout body=ListeningDashboard.col(a);body.setPadding(ListeningDashboard.dp(a,16),0,ListeningDashboard.dp(a,16),ListeningDashboard.dp(a,12));android.widget.TextView headline=ListeningDashboard.text(a,"Relay Music  "+r.version,25,ListeningDashboard.accent(a));ListeningDashboard.card(a,headline,0xff242c38);body.addView(headline);body.addView(ListeningDashboard.text(a,CURRENT+" → "+r.version+String.format(Locale.ROOT," · %.1f MB",r.size/1e6),14,0xffaab8c8));body.addView(ListeningDashboard.text(a,"What’s new",18,0xffedf1f7));android.widget.TextView notes=ListeningDashboard.text(a,"",14,0xffedf1f7);notes.setText(formattedNotes(r.notes));body.addView(notes);body.addView(ListeningDashboard.text(a,"Back up saved music before installing.",13,0xffaab8c8));android.widget.ScrollView scroll=new android.widget.ScrollView(a);scroll.addView(body);dialog=new RelayDialog(a).setTitle("Software update").setView(scroll).setNegativeButton("Later",(d,w)->defer(r)).setPositiveButton("Update",(d,w)->chooseInstall(r)).show();dialog.setOnCancelListener(d->defer(r));dialog.setCanceledOnTouchOutside(true);}
     void defer(Release r){prefs.edit().putString("deferred",r.version).apply();}
     void chooseInstall(Release r){
@@ -66,7 +78,7 @@ final class ReleaseUpdates {
         if(a instanceof MainActivity && !((MainActivity)a).prepareForUpdate()){message("Finish music transfers before updating.");return;}
         if(!LibraryBackup.ready(lib)){new RelayDialog(a).setTitle("Protect your music").setMessage("Save a current music backup outside Relay before updating. After saving it, tap the update arrow again.").setPositiveButton("Back up",(d,w)->{if(a instanceof MainActivity)((MainActivity)a).chooseLibraryBackup();}).setNegativeButton("Later",null).show();return;}
         if(!browser&&!a.getPackageManager().canRequestPackageInstalls()){new RelayDialog(a).setTitle("Allow app updates").setMessage("Allow Relay to install updates, then return and tap the update badge.").setPositiveButton("Settings",(d,w)->a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())))).setNegativeButton("Later",null).show();return;}
-        busy=true;badge.setText("Updating…");worker.execute(()->{File file=UpdateFileProvider.file(a),part=new File(file.getParentFile(),"download.tmp.apk");try{
+        busy=true;badge.setText("0%");worker.execute(()->{File file=UpdateFileProvider.file(a),part=new File(file.getParentFile(),"download.tmp.apk");try{
             InstallJournal.write(a,r.version,"checking backup");lib.checkpoint();LibraryBackup.verifyCurrent(lib);
             if(a.getCacheDir().getUsableSpace()<UpdatePolicy.requiredBytes(r.size))throw new IOException("Not enough free storage for safe installation. Free space before updating.");
             if(browser){InstallJournal.write(a,r.version,"browser handoff");ui.post(()->{busy=false;if(closed||!visible)return;badge.setText("↑");try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(r.url)));}catch(Exception e){message("Open the official GitHub release in your browser.");}});return;}
@@ -75,6 +87,7 @@ final class ReleaseUpdates {
             StringBuilder hex=new StringBuilder();for(byte b:sha.digest())hex.append(String.format(Locale.ROOT,"%02x",b&255));if(n!=r.size||!hex.toString().equals(r.digest))throw new IOException("Update checksum mismatch");
             InstallJournal.write(a,r.version,"verifying APK");PackageManager pm=a.getPackageManager();int flags=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;PackageInfo old=pm.getPackageInfo(a.getPackageName(),flags),next=pm.getPackageArchiveInfo(part.getAbsolutePath(),flags);if(next==null)throw new IOException("Cannot read APK package metadata. Use browser download without uninstalling.");String identityError=UpdateIdentity.error(a.getPackageName(),next.packageName,(Build.VERSION.SDK_INT>=28?old.getLongVersionCode():old.versionCode),(Build.VERSION.SDK_INT>=28?next.getLongVersionCode():next.versionCode),signers(old),signers(next));if(identityError!=null)throw new IOException(identityError+". Existing installation unchanged.");
             lib.checkpoint();LibraryBackup.verifyCurrent(lib);if(!visible||closed)throw new IOException("Open Relay to continue updating");if(!LibraryBackup.ready(lib))throw new IOException("Library changed. Back up before updating.");
+            if(prefs.getBoolean("automatic",false)&&!PlaybackService.currentId.isEmpty())throw new IOException("Playback resumed. Retry when idle.");
             InstallJournal.stage(a,r.version,part);ui.post(()->{busy=false;if(!closed)badge.setText("↑");});
         }catch(Exception e){InstallJournal.write(a,r.version,"failed: "+e.getMessage());ui.post(()->{busy=false;if(!closed){badge.setText("↑");message(e.getMessage());}});}finally{part.delete();}});}
     static Set<String> signers(PackageInfo p){android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28?(p.signingInfo==null?null:p.signingInfo.getApkContentsSigners()):p.signatures;Set<String> set=new HashSet<>();if(signatures!=null)for(android.content.pm.Signature s:signatures)set.add(s.toCharsString());return set;}

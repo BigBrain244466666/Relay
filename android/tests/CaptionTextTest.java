@@ -7,6 +7,8 @@ public class CaptionTextTest {
         String rolling="00:00 --> 00:02\nintro four five!\n\n00:02 --> 00:03\nFour five six\n\n00:03 --> 00:04\nfive six\nSeven\n\n00:06 --> 00:07\nSeven";
         String cleaned=CaptionText.toLrc(rolling);
         if(!cleaned.equals("[00:00.00]intro four five!\n[00:02.00]six\n[00:03.00]Seven\n[00:04.00]\n[00:06.00]Seven\n[00:07.00]\n"))throw new AssertionError(cleaned);
+        if(!CaptionText.toLrc("00:00 --> 00:02\nA B C\nA B C\n\n00:01 --> 00:03\nA B").equals("[00:00.00]A B C\n[00:03.00]\n"))throw new AssertionError();
+        if(!CaptionText.toLrc("00:00 --> 00:02\nA B C\n\n00:01 --> 00:03\nA B\n\n00:02 --> 00:04\nA B C D").equals("[00:00.00]A B C\n[00:02.00]D\n[00:04.00]\n"))throw new AssertionError();
         System.out.println("Caption rollover, gaps and timestamps passed");
     }
 }

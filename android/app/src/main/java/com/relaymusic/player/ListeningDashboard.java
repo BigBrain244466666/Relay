@@ -70,7 +70,7 @@ final class ListeningDashboard {
     });
  }
  tabs.getChildAt(0).performClick();
- body.addView(text(a,"Only playback on this device counts.",12,muted));
+ 
  }
  static void panel(Activity a,View v,int tint){
     int paper=RelayDialog.isLight(a)?0xfff3f7fb:0xff1c2736;

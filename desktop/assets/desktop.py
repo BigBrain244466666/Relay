@@ -40,7 +40,10 @@ class Bridge:
             return LIBRARY.folder()
         except Exception:
             return {'error':'Could not use this location. Check drive access and free space.'}
-    def separate_audio(self, ident, local, fine, install=False):
+    def stem_progress(self):
+        import stems
+        return stems.progress()
+    def separate_audio(self, ident, local, fine, install=False, fast=False):
         import stems
         from local_music import CATALOG
         from disk_library import LIBRARY
@@ -52,7 +55,7 @@ class Bridge:
                 picked=window.create_file_dialog(webview.FOLDER_DIALOG,allow_multiple=False)
                 if not picked:return {'message':'Cancelled'}
                 folder=pathlib.Path(picked if isinstance(picked,str) else picked[0])
-                return {'message':stems.export(root,source,folder,providers.tool('ffmpeg'),fine,install)}
+                return {'message':stems.export(root,source,folder,providers.tool('ffmpeg'),fine,install,fast)}
         except Exception as exc:
             return {'error':True,'message':str(exc) if isinstance(exc,ValueError) else 'Opening separation files failed: '+str(getattr(exc,'strerror',None) or type(exc).__name__)}
     def speech_setup(self, action):
@@ -111,7 +114,14 @@ class Bridge:
         import release_update
         try: return {'release':release_update.check('Desktop' if os.name=='nt' else 'macOS')}
         except Exception as e: return {'error':str(e)}
-    def install_release(self, version):
+    def automatic_updates(self, enabled=None):
+        flag=root/'automatic-updates.enabled'
+        if enabled is True and not flag.exists():
+            if window.create_confirmation_dialog('Automatic updates','Allow Relay to install verified GitHub releases and restart when idle?'):
+                flag.write_text('enabled')
+        elif enabled is False:flag.unlink(missing_ok=True)
+        return flag.is_file()
+    def install_release(self, version, automatic=False):
         import release_update, threading
         platform='Desktop' if os.name=='nt' else 'macOS'
         target=os.environ.get('RELAY_LAUNCHER_EXE' if os.name=='nt' else 'RELAY_MAC_APP','')
@@ -119,8 +129,13 @@ class Bridge:
             if not target: raise ValueError('Open Relay from its installed app first.')
             release=release_update.check(platform)
             if not release or release['version']!=version: raise ValueError('Release changed; check again.')
-            if not window.create_confirmation_dialog('Relay update', 'Install Relay '+version+' and restart now?'): return {'cancelled':True}
+            if automatic:
+                import stems
+                if not self.automatic_updates() or stems._SLOT.locked():return {'cancelled':True}
+            elif not window.create_confirmation_dialog('Relay update', 'Install Relay '+version+' and restart now?'): return {'cancelled':True}
             stage,ready,helper=release_update.prepare(platform,release,target)
+            if automatic and (not self.automatic_updates() or not window.evaluate_js('Boolean(window.relayIdleForUpdate?.())')):
+                return {'cancelled':True}
             release_update.handoff(platform,stage,ready,helper,target,os.getppid())
             def quit_update():
                 global _quitting
@@ -149,6 +164,8 @@ class Bridge:
             if b['legacy']:message+='\nOlder backup (not linked to a specific executable): '+b['path']+'\nConfirm this is your previous Relay installation.'
             if not window.create_confirmation_dialog('Roll back Relay',message):return {'cancelled':True}
             stage,ready,helper=release_update.prepare_rollback(platform,target,backup_id)
+            if automatic and (not self.automatic_updates() or not window.evaluate_js('Boolean(window.relayIdleForUpdate?.())')):
+                return {'cancelled':True}
             release_update.handoff(platform,stage,ready,helper,target,os.getppid())
             def quit_rollback():
                 global _quitting

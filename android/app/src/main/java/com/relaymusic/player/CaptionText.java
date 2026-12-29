@@ -13,7 +13,7 @@ final class CaptionText {
         return String.format(Locale.ROOT,"[%02d:%02d.%02d]",cs/6000,cs/100%60,cs%100);
     }
     static String key(String word){
-        return word.toLowerCase(Locale.ROOT).replaceAll("[.,!?…:;。，！？]+$","");
+        return word.replace('’',(char)39).replace("​","").replace("♪","").toLowerCase(Locale.ROOT).replaceAll("[.,!?…:;。，！？]+$","");
     }
     static String newWords(String previous,String raw,boolean overlapping,boolean singleFirst){
         String[] a=previous.split(" "),b=raw.split(" ");
@@ -44,6 +44,7 @@ final class CaptionText {
                             .replace("&gt;",">").replace("&#39;","'").replace("&apos;","'").replace("&quot;","\"")
                             .replace("&amp;","&").replaceAll("\\s+"," ").trim();
                         if(part.isEmpty())continue;
+                        if(rolling&&words.length()>0&&key(words.toString()).equals(key(part)))continue;
                         if(words.length()==0)singleFirst=!part.contains(" ");
                         if(words.length()>0)words.append(' ');
                         words.append(part);
@@ -51,8 +52,11 @@ final class CaptionText {
                     String text=words.toString();
                     if(text.isEmpty())break;
                     String raw=text;
-                    if(rolling&&!last.isEmpty()&&start<end+.16)text=newWords(last,raw,start<end,singleFirst);
-                    last=raw;
+                    if(rolling&&!last.isEmpty()&&start<end+.16){
+                        text=newWords(last,raw,start<end,singleFirst);
+                        if(start<end&&raw.contains(" ")&&(" "+key(last)+" ").contains(" "+key(raw)+" "))text="";
+                    }
+                    if(!text.isEmpty())last=raw;
                     if(text.isEmpty()){end=Math.max(end,until);break;}
                     if(end>=0&&start-end>1.2)out.append(mark(end)).append('\n');
                     out.append(mark(start)).append(text).append('\n');end=Math.max(end,until);
