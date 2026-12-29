@@ -1,3 +1,13 @@
+# Relay Music 5.20.2 for Android
+
+Build 666. Install the matching preview over 5.20.1 Preview. Full and Lite keep their separate app IDs. Full includes Now Playing, Discover and the lyric reader. Lite keeps its simpler player.
+
+- Full has a dedicated 56 dp centre button with high-contrast vector play and pause icons. The compact player shares the icons. Both editions update the play state faster.
+- Discover keeps up to 30 suggestions for quick reopening. When Related music, Quick start and prior online consent are enabled, Relay can fetch a first page of metadata in the background on unmetered connections. Saved music can fill the first page while waiting. Use Refresh to regenerate the full mix.
+- Opening timed lyrics snaps to the playing line and follows it. Scroll to browse, tap Go live to return or tap a timed line to seek. Untimed lyrics remain manually scrollable.
+
+Use the Gradle property -PrelayPreview with a debug build for the preview package IDs. An update also requires the same signing key. Signing keys are excluded from this archive.
+
 # Relay Music 5.20.1
 
 Build 665. Full and Lite include optional on-device vocal separation. Choose Full for the updated player and queue. The preview APKs install separately. Keep the old app installed and use Back up music and Restore music backup under Settings → Backup & updates. See CHANGES.md in the Android package.

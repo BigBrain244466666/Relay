@@ -1,3 +1,7 @@
+# Relay Music 5.20.2
+
+[Android playback controls, Discover preloading and live lyrics](docs/releases/5.20.2.md)
+
 # Relay Music 5.20.1
 
 [Phone separation, desktop setup repair, adaptive EQ and player updates](docs/releases/5.20.1.md)
