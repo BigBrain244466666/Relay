@@ -3,6 +3,7 @@ mod audio;
 mod diagnostics;
 mod metadata;
 mod benchmark;
+mod persistence;
 use eframe::egui::{self, Color32, RichText, Vec2, Stroke};
 use relay_core::{Library,Queue,Track};
 use serde::Deserialize;
@@ -39,7 +40,7 @@ fn import_paths(paths:&[PathBuf])->Library{
 struct App {
     lib: Library, results:Vec<usize>, q:Queue, query:String, input:String,
     pending:Option<mpsc::Receiver<(Library,f64)>>, status:String, error:bool, import_warnings:Vec<String>,
-    player:audio::Player, selected:Option<usize>, artwork:Option<egui::TextureHandle>,
+    player:audio::Player, pending_play:Option<(usize,Queue,Instant)>, db:Option<persistence::Store>, selected:Option<usize>, artwork:Option<egui::TextureHandle>,
     diag:diagnostics::Diagnostics,
     artwork_tx:mpsc::Sender<(u64,PathBuf)>,artwork_rx:mpsc::Receiver<(u64,Option<egui::ColorImage>)>,artwork_generation:u64,
     halo:bool,bench:Option<benchmark::Benchmark>,
@@ -54,7 +55,14 @@ impl App {
         let (artwork_tx,requests)=mpsc::channel::<(u64,PathBuf)>();let (responses,artwork_rx)=mpsc::channel();
         let ctx=cc.egui_ctx.clone();
         std::thread::spawn(move||{while let Ok(mut req)=requests.recv(){while let Ok(new)=requests.try_recv(){req=new;}let result=metadata::cover(&req.1);if responses.send((req.0,result)).is_err(){break}ctx.request_repaint();}});
-        Self{lib:Library::default(),results:vec![],q:Queue::default(),query:String::new(),input:String::new(),pending:None,status:"Add files, add a folder, or drop music here.".into(),error:false,import_warnings:vec![],player:audio::Player::new(),selected:None,artwork:None,diag:diagnostics::Diagnostics::new(start,renderer),artwork_tx,artwork_rx,artwork_generation:0,halo:true,bench:None}
+        let mut diag=diagnostics::Diagnostics::new(start,renderer);
+        let (db,lib,status,error)=match persistence::Store::open(){
+            Ok(db)=>match db.load(){Ok(lib)=>(Some(db),lib,"Library restored. Add files or folders.".into(),false),Err(e)=>(None,Library::default(),format!("Library restore failed: {e}"),true)},
+            Err(e)=>(None,Library::default(),format!("Library persistence unavailable: {e}"),true)
+        };
+        diag.track_count=lib.tracks.len();if error{diag.detail("library_database_error",&status);}
+        let results=lib.search("");
+        Self{lib,results,q:Queue::default(),query:String::new(),input:String::new(),pending:None,status,error,import_warnings:vec![],player:audio::Player::new(cc.egui_ctx.clone()),pending_play:None,db,selected:None,artwork:None,diag,artwork_tx,artwork_rx,artwork_generation:0,halo:true,bench:None}
     }
     fn load(&mut self,ctx:&egui::Context,paths:Vec<PathBuf>) {
         if self.bench.is_some(){self.status="Wait for the benchmark to finish or cancel it to import.".into();return}
@@ -73,23 +81,31 @@ impl App {
         self.load(ctx,paths);
     }
     fn pick_files(&mut self,ctx:&egui::Context){
-        let paths=rfd::FileDialog::new().set_title("Choose audio files").add_filter("Audio and Relay manifests",&["mp3","wav","flac","ogg","m4a","aac","opus","audio","json"]).pick_files().unwrap_or_default();
+        let paths=rfd::FileDialog::new().set_title("Choose audio files").add_filter("Audio and Relay manifests",&["mp3","wav","flac","ogg","m4a","aac","opus","audio","webm","mkv","mka","mp4","json"]).pick_files().unwrap_or_default();
         self.load(ctx,paths);
     }
-    fn play(&mut self,index:usize,_ctx:&egui::Context)->bool {
-        if self.bench.is_some(){return false}
+    fn play(&mut self,index:usize,queue:Queue)->bool {
+        if self.bench.is_some()||self.player.opening(){return false}
         let Some(t)=self.lib.tracks.get(index) else{return false};
-        let started=Instant::now();
-        match self.player.open(&t.path) {
+        match self.player.request_open(&t.path){
+            Ok(())=>{self.status=format!("Opening {}�",t.title);self.error=false;self.pending_play=Some((index,queue,Instant::now()));true},
+            Err(e)=>{self.status=e;self.error=true;false}
+        }
+    }
+    fn poll_play(&mut self){
+        let Some((index,queue,started))=self.pending_play.take() else{return};
+        let Some(result)=self.player.take_open_result() else{self.pending_play=Some((index,queue,started));return};
+        let t=&self.lib.tracks[index];
+        match result {
             Ok(stats)=>{
-                self.selected=Some(index);self.status=format!("Playing {}",t.title);self.error=false;
+                self.q=queue;self.selected=Some(index);self.status=format!("Playing {}",t.title);self.error=false;
                 self.diag.event("playback_engine_open_ms",Some(started.elapsed().as_secs_f64()*1000.0));
                 self.diag.event("decode_open_ms",Some(stats.decode_ms));self.diag.event("output_sink_ms",Some(stats.output_ms));self.diag.event("output_reused",Some(if stats.reused{1.0}else{0.0}));
+                self.diag.detail("audio_container",stats.detected);
                 self.artwork=None;self.artwork_generation=self.artwork_generation.wrapping_add(1);
                 let _=self.artwork_tx.send((self.artwork_generation,t.path.clone()));
-                true
             },
-            Err(e)=>{let ext=t.path.extension().and_then(|x|x.to_str()).map(|s|s.to_ascii_lowercase()).filter(|s|matches!(s.as_str(),"mp3"|"wav"|"flac"|"ogg"|"m4a"|"aac"|"opus"|"audio")).unwrap_or_else(||"other".into());self.status=format!("Cannot play {}: {e}",t.title);self.error=true;self.diag.detail("playback_open_error",&format!("stage={} format={} detail={}",e.stage,ext,e.detail));false}
+            Err(e)=>{self.status=format!("Cannot play {}: {e}",t.title);self.error=true;self.diag.detail("playback_open_error",&format!("stage={} detail={}",e.stage,e.detail));}
         }
     }
     fn end_benchmark(&mut self,completed:bool){
@@ -101,8 +117,10 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self,ctx:&egui::Context,_:&mut eframe::Frame) {
         let frame_start=Instant::now();
+        self.player.refresh();self.poll_play();
+        if let Some(e)=self.player.seek_error.take(){self.diag.detail("seek_error",&e);self.status=e;self.error=true;}
         while let Ok((generation,result))=self.artwork_rx.try_recv(){if generation==self.artwork_generation{self.artwork=result.map(|img|ctx.load_texture("current-cover",img,egui::TextureOptions::LINEAR));}}
-        if let Some(ms)=self.player.take_first_pull_ms(){self.diag.event("first_pcm_pull_ms",Some(ms));}
+        if let Some(ms)=self.player.take_first_pull_ms(){self.diag.event("first_pcm_pull_ms",Some(ms));if self.bench.as_ref().map(|b|b.state()=="benchmark_switch").unwrap_or(false){self.diag.event("benchmark_switch_first_pcm_pull_ms",Some(ms));}}
         if let Some(b)=&mut self.bench{
             match b.tick(&mut self.player,&mut self.diag){Ok(true)=>self.end_benchmark(true),Ok(false)=>{},Err(e)=>{self.diag.detail("benchmark_failure",&e);self.end_benchmark(false);self.error=true;self.status=format!("{e} — {}",self.status);}}
         }
@@ -114,6 +132,9 @@ impl eframe::App for App {
                     self.status=format!("Added {added} tracks; {} duplicates; {} total; {} warnings ({ms:.0} ms)",found-added,self.lib.tracks.len(),self.import_warnings.len());
                     self.error=!self.import_warnings.is_empty()||found==0;
                     if found==0&&self.import_warnings.is_empty(){self.status="No supported audio found.".into();}
+                    if let Some(db)=&mut self.db{
+                        if let Err(e)=db.save(&self.lib.tracks){self.error=true;self.status=format!("{}; database save failed: {e}",self.status);self.diag.detail("library_database_error",&e);}
+                    }else{self.error=true;self.status.push_str("; library is session-only (database unavailable)");}
                     self.diag.track_count=self.lib.tracks.len();self.diag.event("import_index_ms",Some(ms));self.diag.event("import_added_tracks",Some(added as f64));self.diag.event("import_warning_count",Some(self.import_warnings.len() as f64));self.pending=None;
                 }
                 Err(mpsc::TryRecvError::Disconnected)=>{self.status="Index worker stopped unexpectedly".into();self.error=true;self.diag.event("import_worker_disconnected",None);self.pending=None;}
@@ -125,25 +146,25 @@ impl eframe::App for App {
             let paths=dropped.into_iter().filter_map(|f|f.path).collect();
             self.load(ctx,paths);
         }
-        if self.bench.is_none()&&self.player.finished() {
+        if self.bench.is_none()&&!self.player.opening()&&self.player.finished() {
             self.player.clear_track();
-            if let Some(i)=self.q.advance(){if !self.play(i,ctx){self.player.stop();}}else{self.player.stop();self.status="Queue complete".into();}
+            let mut q=self.q.clone();if let Some(i)=q.advance(){if !self.play(i,q){self.player.stop();}}else{self.status="Queue complete".into();}
         }
         egui::TopBottomPanel::top("header").show(ctx,|ui|{
-            ui.add_space(8.0);ui.heading(RichText::new("Relay Music").size(26.0));ui.label("Native Rust • Alpha 1.2");
+            ui.add_space(8.0);ui.heading(RichText::new("Relay Music").size(26.0));ui.label("Native Rust • Alpha 1.3");
             ui.horizontal(|ui|{
                 let ready=self.pending.is_none()&&self.bench.is_none();
                 if ui.add_enabled(ready,egui::Button::new("Add folder")).clicked(){self.pick_folder(ctx);}
                 if ui.add_enabled(ready,egui::Button::new("Add files")).clicked(){self.pick_files(ctx);}
                 if ui.add_enabled(self.bench.is_none(),egui::Button::new("Export diagnostics")).clicked(){
-                    if let Some(path)=rfd::FileDialog::new().set_title("Save local diagnostic report").add_filter("JSON",&["json"]).set_file_name("relay-alpha-1.2-diagnostics.json").save_file(){
+                    if let Some(path)=rfd::FileDialog::new().set_title("Save local diagnostic report").add_filter("JSON",&["json"]).set_file_name("relay-alpha-1.3-diagnostics.json").save_file(){
                         match self.diag.export(&path){Ok(())=>{self.status="Diagnostic report saved.".into();self.error=false;},Err(e)=>{self.status=e;self.error=true;}}
                     }
                 }
             });
             ui.horizontal(|ui|{
                 if self.bench.is_some(){if ui.button("Cancel benchmark").clicked(){self.end_benchmark(false);}}
-                else if ui.add_enabled(self.pending.is_none()&&!self.player.playing()&&!self.player.paused(),egui::Button::new("Run 3 min muted benchmark")).clicked(){
+                else if ui.add_enabled(self.pending.is_none()&&!self.player.opening()&&!self.player.playing()&&!self.player.paused(),egui::Button::new("Run 3 min 20 s muted benchmark")).clicked(){
                     self.artwork=None;self.artwork_generation=self.artwork_generation.wrapping_add(1);
                     match benchmark::Benchmark::new(&mut self.player,&mut self.diag){Ok(b)=>{self.bench=Some(b);self.error=false;},Err(e)=>{self.status=e;self.error=true;}}
                 }
@@ -168,11 +189,11 @@ impl eframe::App for App {
             if self.bench.is_some(){ui.label("Benchmark active — transport and volume locked; output muted.");return}
             ui.add_space(6.0);
             ui.horizontal(|ui|{
-                if ui.button("Previous").clicked(){let old=self.q.clone();if let Some(i)=self.q.previous(){if !self.play(i,ctx){self.q=old;}}}
+                if ui.button("Previous").clicked(){let mut q=self.q.clone();if let Some(i)=q.previous(){self.play(i,q);}}
                 if ui.button(if self.player.playing(){"Pause"}else{"Play"}).clicked(){
-                    if !self.player.toggle(){if let Some(i)=self.selected.or_else(||self.results.first().copied()){if self.play(i,ctx){self.q.replace(self.results.clone(),i);}}}
+                    if !self.player.toggle(){if let Some(i)=self.selected.or_else(||self.results.first().copied()){let mut q=Queue::default();q.replace(self.results.clone(),i);self.play(i,q);}}
                 }
-                if ui.button("Next").clicked(){let old=self.q.clone();if let Some(i)=self.q.advance(){if !self.play(i,ctx){self.q=old;}}}
+                if ui.button("Next").clicked(){let mut q=self.q.clone();if let Some(i)=q.advance(){self.play(i,q);}}
                 if ui.button("Stop").clicked(){self.player.stop();self.artwork=None;self.artwork_generation=self.artwork_generation.wrapping_add(1);self.diag.event("playback_stopped",None);}
                 let mut vol=self.player.volume;
                 if ui.add(egui::Slider::new(&mut vol,0.0..=1.0).text("Volume")).changed(){self.player.set_volume(vol);}
@@ -212,19 +233,19 @@ impl eframe::App for App {
             egui::ScrollArea::vertical().show_rows(ui,36.0,self.results.len(),|ui,range|{
                 for row in range {let i=self.results[row];let t=&self.lib.tracks[i];let label=if t.artist.is_empty(){t.title.clone()}else{format!("{}  •  {}",t.title,t.artist)};if ui.selectable_label(self.selected==Some(i),label).clicked(){choose=Some(i);}}
             });
-            if let Some(i)=choose{if self.play(i,ctx){self.q.replace(self.results.clone(),i);}}
+            if let Some(i)=choose{let mut q=Queue::default();q.replace(self.results.clone(),i);self.play(i,q);}
         });
         self.diag.first_frame();
-        let state=if let Some(b)=&self.bench{b.state()}else if self.pending.is_some(){"importing"}else if self.player.playing(){if self.halo{"playback_with_halo"}else{"playback_no_halo"}}else if self.player.paused(){"paused"}else{"idle"};
+        let state=if let Some(b)=&self.bench{b.state()}else if self.player.opening(){"opening"}else if self.pending.is_some(){"importing"}else if self.player.playing(){if self.halo{"playback_with_halo"}else{"playback_no_halo"}}else if self.player.paused(){"paused"}else{"idle"};
         self.diag.sample(state);self.diag.frame(frame_start,state);
-        ctx.request_repaint_after(match state{"playback_with_halo"|"benchmark_halo"=>Duration::from_millis(16),"playback_no_halo"|"benchmark_playback"=>Duration::from_millis(250),"benchmark_idle"|"benchmark_paused"|"importing"=>Duration::from_secs(1),_=>Duration::from_secs(5)});
+        ctx.request_repaint_after(match state{"playback_with_halo"|"benchmark_halo"=>Duration::from_millis(16),"playback_no_halo"|"benchmark_playback"=>Duration::from_millis(250),"benchmark_switch"|"opening"=>Duration::from_millis(100),"benchmark_idle"|"benchmark_paused"|"importing"=>Duration::from_secs(1),_=>Duration::from_secs(5)});
     }
 }
 fn main()->eframe::Result<()>{
     let start=Instant::now();
-    let glow=std::env::args_os().any(|a|a=="--renderer=glow");let renderer_name=if glow{"glow"}else{"wgpu"};
+    let glow=!std::env::args_os().any(|a|a=="--renderer=wgpu");let renderer_name=if glow{"glow"}else{"wgpu"};
     let options=eframe::NativeOptions{renderer:if glow{eframe::Renderer::Glow}else{eframe::Renderer::Wgpu},viewport:egui::ViewportBuilder::default().with_drag_and_drop(true).with_inner_size([1100.0,720.0]).with_min_inner_size([760.0,480.0]),..Default::default()};
-    eframe::run_native("Relay Music — Native Alpha 1.2",options,Box::new(move |cc|Ok(Box::new(App::new(cc,start,renderer_name)))))
+    eframe::run_native("Relay Music — Native Alpha 1.3",options,Box::new(move |cc|Ok(Box::new(App::new(cc,start,renderer_name)))))
 }
 #[cfg(test)]
 mod import_tests {

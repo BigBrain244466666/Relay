@@ -98,7 +98,7 @@ impl Library {
 }
 pub fn is_audio(path: &Path) -> bool {
     path.extension().and_then(|v| v.to_str()).map(|v|
-        matches!(v.to_ascii_lowercase().as_str(), "mp3"|"wav"|"flac"|"ogg"|"m4a"|"aac"|"opus"|"audio"))
+        matches!(v.to_ascii_lowercase().as_str(), "mp3"|"wav"|"flac"|"ogg"|"m4a"|"aac"|"opus"|"audio"|"webm"|"mkv"|"mka"|"mp4"))
         .unwrap_or(false)
 }
 

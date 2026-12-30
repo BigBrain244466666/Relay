@@ -1,3 +1,14 @@
+# Alpha 1.3 update
+
+Glow is now the default memory-first renderer; Run-WGPU.cmd selects WGPU.
+WebM/Matroska (including files named .mp3) use local FFmpeg on PATH, with
+a bounded temporary WAV. Ordinary Rodio-supported formats remain in-process.
+FFmpeg is not redistributed with this source/executable; see docs/ALPHA-1.3.md.
+Library metadata is stored in LOCALAPPDATA/RelayNativeAlpha/library.sqlite,
+independent of the legacy application. Import remains read-only.
+The muted benchmark now includes ten alternating track switches.
+See docs/ALPHA-1.3.md for verified and unverified results.
+
 # Relay Music 6.0 native Rust — alpha.1.2 source prototype
 
 **Alpha 1.2:** stage-specific errors, reusable native audio stream, embedded tag and artwork reader, selectable halo and renderer, automated muted benchmark. See docs/ALPHA-1.2.md for measured Alpha 1.1 findings and testing instructions.
