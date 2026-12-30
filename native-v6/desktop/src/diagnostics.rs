@@ -1,32 +1,44 @@
-//! Local-only diagnostics. No filenames, song titles, or device identifiers in reports.
+//! Local-only diagnostics. Backend error text can contain device information; review before sharing.
 use serde::Serialize;
 use std::{collections::VecDeque,fs::{self,File,OpenOptions},io::Write,path::{Path,PathBuf},time::{Instant,SystemTime,UNIX_EPOCH}};
 const MAX_EVENTS:usize=512;
 const MAX_SAMPLES:usize=3600;
 #[derive(Serialize)]
-struct Event { elapsed_ms:u64, kind:&'static str, value:Option<f64> }
+struct Event { elapsed_ms:u64, kind:&'static str, value:Option<f64>, detail:Option<String> }
 #[derive(Serialize)]
 struct Sample { elapsed_ms:u64, state:&'static str, working_set_bytes:Option<u64>, private_commit_bytes:Option<u64>, cpu_total_machine_percent:Option<f64> }
+#[derive(Serialize)]
+struct FrameSample { state:&'static str, interval_ms:Option<f64>, update_cpu_wall_ms:f64 }
 pub struct Diagnostics {
     start:Instant, last:Instant, prev:Option<(u64,Instant,&'static str)>, events:VecDeque<Event>,
     samples:VecDeque<Sample>, log:Option<File>, pub log_error:Option<String>, logical_cpus:usize,
     pub track_count:usize, pub first_frame_ms:Option<u64>,
+    renderer:&'static str, frames:VecDeque<FrameSample>,last_frame:Option<(Instant,&'static str)>,
 }
 impl Diagnostics {
-    pub fn new(start:Instant)->Self{
+    pub fn new(start:Instant,renderer:&'static str)->Self{
         let log=open_log();
         let (log,log_error)=match log{Ok(f)=>(Some(f),None),Err(e)=>(None,Some(e.to_string()))};
-        let mut d=Self{start,last:Instant::now(),prev:None,events:VecDeque::new(),samples:VecDeque::new(),log,log_error,logical_cpus:std::thread::available_parallelism().map(|n|n.get()).unwrap_or(1),track_count:0,first_frame_ms:None};
+        let mut d=Self{start,last:Instant::now(),prev:None,events:VecDeque::new(),samples:VecDeque::new(),log,log_error,logical_cpus:std::thread::available_parallelism().map(|n|n.get()).unwrap_or(1),track_count:0,first_frame_ms:None,renderer,frames:VecDeque::new(),last_frame:None};
         d.event("app_started",None);d
     }
     fn elapsed(&self)->u64{self.start.elapsed().as_millis().min(u64::MAX as u128) as u64}
     pub fn first_frame(&mut self){if self.first_frame_ms.is_none(){let ms=self.elapsed();self.first_frame_ms=Some(ms);self.event("first_ui_update_ms",Some(ms as f64));}}
     pub fn event(&mut self,kind:&'static str,value:Option<f64>){
-        let e=Event{elapsed_ms:self.elapsed(),kind,value};
+        self.record(kind,value,None);
+    }
+    pub fn detail(&mut self,kind:&'static str,detail:&str){self.record(kind,None,Some(detail.chars().take(512).collect()));}
+    pub fn reset_benchmark_samples(&mut self){
+        self.samples.retain(|s|!s.state.starts_with("benchmark_"));
+        self.frames.retain(|s|!s.state.starts_with("benchmark_"));
+        self.prev=None;self.last_frame=None;
+    }
+    fn record(&mut self,kind:&'static str,value:Option<f64>,detail:Option<String>){
+        let e=Event{elapsed_ms:self.elapsed(),kind,value,detail};
         // Automatic bounded event log; export contains the most recent 512 events.
         if self.events.len()<MAX_EVENTS {
             if let Some(f)=&mut self.log{
-                if let Err(err)=serde_json::to_writer(&mut *f,&e).map_err(std::io::Error::other).and_then(|_|f.write_all(b"\n")).and_then(|_|f.flush()){
+                if let Err(err)=serde_json::to_writer(&mut *f,&e).map_err(std::io::Error::other).and_then(|_|f.write_all(b"\n")){
                     self.log_error=Some(err.to_string());self.log=None;
                 }
             }
@@ -36,7 +48,8 @@ impl Diagnostics {
     }
     pub fn sample(&mut self,state:&'static str){
         let now=Instant::now();
-        if now.duration_since(self.last).as_secs_f64()<1.0{return}
+        let interval=if state=="idle"||state=="paused"{5.0}else{1.0};
+        if now.duration_since(self.last).as_secs_f64()<interval{return}
         self.last=now;
         let (working,private,ticks)=process_stats();
         let mut cpu=None;
@@ -49,6 +62,20 @@ impl Diagnostics {
         if self.samples.len()==MAX_SAMPLES{self.samples.pop_front();}
         self.samples.push_back(Sample{elapsed_ms:self.elapsed(),state,working_set_bytes:working,private_commit_bytes:private,cpu_total_machine_percent:cpu});
     }
+    pub fn frame(&mut self,start:Instant,state:&'static str){
+        let active=matches!(state,"playback_with_halo"|"playback_no_halo"|"benchmark_halo"|"benchmark_playback");
+        if !active{self.last_frame=None;return}
+        let interval_ms=self.last_frame.filter(|(_,s)|*s==state).map(|(p,_)|start.duration_since(p).as_secs_f64()*1000.0);
+        self.last_frame=Some((start,state));
+        if self.frames.len()==10000{self.frames.pop_front();}
+        self.frames.push_back(FrameSample{state,interval_ms,update_cpu_wall_ms:start.elapsed().as_secs_f64()*1000.0});
+    }
+    pub fn automatic_report(&self)->Result<PathBuf,String>{
+        let base=std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+        let dir=base.join("RelayNativeAlpha").join("reports");fs::create_dir_all(&dir).map_err(|e|e.to_string())?;
+        let stamp=SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+        let path=dir.join(format!("benchmark-{stamp}-{}.json",std::process::id()));self.export(&path)?;Ok(path)
+    }
     pub fn display(&self)->String{
         self.samples.back().map(|s|format!("Working set: {} MiB | CPU: {} | {} samples",
             s.working_set_bytes.map(|b|format!("{:.1}",b as f64/1048576.0)).unwrap_or_else(||"n/a".into()),
@@ -56,14 +83,16 @@ impl Diagnostics {
     }
     pub fn export(&self,path:&Path)->Result<(),String>{
         let mut summaries=serde_json::Map::new();
-        for state in ["idle","importing","playback_with_halo","paused"] {
+        for state in ["idle","importing","playback_with_halo","playback_no_halo","paused","benchmark_idle","benchmark_playback","benchmark_halo","benchmark_paused"] {
             let rows:Vec<_>=self.samples.iter().filter(|s|s.state==state).collect();
             summaries.insert(state.to_owned(),serde_json::json!({"sample_count":rows.len(),
                 "working_set_mib":summary(rows.iter().filter_map(|s|s.working_set_bytes.map(|b|b as f64/1048576.0)).collect()),
                 "private_commit_mib":summary(rows.iter().filter_map(|s|s.private_commit_bytes.map(|b|b as f64/1048576.0)).collect()),
-                "cpu_machine_percent":summary(rows.iter().filter_map(|s|s.cpu_total_machine_percent).collect())}));
+                "cpu_machine_percent":summary(rows.iter().filter_map(|s|s.cpu_total_machine_percent).collect()),
+                "ui_update_interval_ms":summary(self.frames.iter().filter(|s|s.state==state).filter_map(|s|s.interval_ms).collect()),
+                "ui_update_work_wall_ms":summary(self.frames.iter().filter(|s|s.state==state).map(|s|s.update_cpu_wall_ms).collect())}));
         }
-        let doc=serde_json::json!({"schema":"relay-native-diagnostics-1","version":env!("CARGO_PKG_VERSION"),"platform":std::env::consts::OS,"logical_cpus":self.logical_cpus,"first_ui_update_ms":self.first_frame_ms,"track_count":self.track_count,"sampling_interval_target_ms":1000,"notes":"Process working set and private commit, CPU normalized by available logical CPUs; first UI update is not first visible frame; rolling last 3600 samples; CPU omitted across observed state changes; no GPU or underrun measurement; includes sampling overhead.","summary_by_state":summaries,"events":self.events,"samples":self.samples});
+        let doc=serde_json::json!({"schema":"relay-native-diagnostics-2","version":env!("CARGO_PKG_VERSION"),"renderer":self.renderer,"platform":std::env::consts::OS,"logical_cpus":self.logical_cpus,"first_ui_update_ms":self.first_frame_ms,"track_count":self.track_count,"audio_underrun_count":null,"notes":"Process working set and private commit, CPU normalized by available logical CPUs; first UI update is not first visible frame; idle/paused sampled at 5 s, active/benchmark at 1 s; rolling last 3600 samples and 10000 active UI update timings; CPU omitted across observed state changes. UI timing is not GPU present timing; first PCM pull is not audible latency; Rodio does not expose hardware underrun counts. Backend error text may contain device information; review before sharing.","summary_by_state":summaries,"events":self.events,"samples":self.samples,"ui_frames":self.frames});
         let mut file=OpenOptions::new().write(true).create_new(true).open(path).map_err(|e|format!("Could not create report (choose a new filename): {e}"))?;
         serde_json::to_writer_pretty(&mut file,&doc).map_err(|e|e.to_string())?;
         file.flush().map_err(|e|e.to_string())

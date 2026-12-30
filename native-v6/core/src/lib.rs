@@ -7,13 +7,15 @@ pub struct Track {
     pub path: PathBuf,
     pub title: String,
     pub artist: String,
+    pub album: String,
     pub search_key: String,
 }
 impl Track {
     pub fn new(id: String, path: PathBuf, title: String, artist: String) -> Self {
         let search_key = format!("{title} {artist}").to_lowercase();
-        Self { id, path, title, artist, search_key }
+        Self { id, path, title, artist, album:String::new(), search_key }
     }
+    pub fn refresh_search(&mut self){self.search_key=format!("{} {} {}",self.title,self.artist,self.album).to_lowercase();}
 }
 #[derive(Default, Debug)]
 pub struct Library {
@@ -100,7 +102,7 @@ pub fn is_audio(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-#[derive(Default)]
+#[derive(Default,Clone)]
 pub struct Queue { items: Vec<usize>, cursor: Option<usize> }
 impl Queue {
     pub fn replace(&mut self, items: Vec<usize>, selected: usize) -> Option<usize> {

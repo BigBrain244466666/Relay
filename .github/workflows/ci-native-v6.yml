@@ -29,9 +29,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +stable build --release --manifest-path native-v6/desktop/Cargo.toml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item native-v6/Run-Glow.cmd native-v6/desktop/target/release/Run-Glow.cmd
       - name: Upload unsigned alpha test executable
         uses: actions/upload-artifact@v4
         with:
-          name: relay-native-windows-alpha-1.1-test
-          path: native-v6/desktop/target/release/relay-native.exe
+          name: relay-native-windows-alpha-1.2-test
+          path: |
+            native-v6/desktop/target/release/relay-native.exe
+            native-v6/desktop/target/release/Run-Glow.cmd
           if-no-files-found: error

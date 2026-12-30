@@ -1,0 +1,57 @@
+//! Read-only tag parsing. Artwork decoding is done on the dedicated worker.
+use lofty::{config::ParseOptions,file::TaggedFileExt,probe::Probe,tag::Accessor};
+use relay_core::Track;
+use std::{io::Cursor,path::Path};
+use eframe::egui::ColorImage;
+const MAX_TAG_FILE:u64=256*1024*1024;
+const MAX_IMAGE:usize=8*1024*1024;
+pub fn enrich(t:&mut Track){
+    if std::fs::metadata(&t.path).map(|m|m.len()>MAX_TAG_FILE).unwrap_or(true){return}
+    let Ok(probe)=Probe::open(&t.path) else{return};
+    let Ok(probe)=probe.options(ParseOptions::new().read_cover_art(false).read_properties(false)).guess_file_type() else{return};
+    let Ok(tagged)=probe.read() else{return};
+    let Some(tag)=tagged.primary_tag().or_else(||tagged.first_tag()) else{return};
+    // Manifest titles and artists are authoritative; local scans use tag text.
+    if t.id==t.path.to_string_lossy().as_ref(){
+        if let Some(v)=tag.title().filter(|v|!v.trim().is_empty()){t.title=v.chars().take(512).collect();}
+    }
+    if t.artist.is_empty() {if let Some(v)=tag.artist(){t.artist=v.chars().take(512).collect();}}
+    if let Some(v)=tag.album(){t.album=v.chars().take(512).collect();}
+    t.refresh_search();
+}
+fn decode(bytes:&[u8])->Option<ColorImage>{
+    if bytes.len()>MAX_IMAGE{return None}
+    let mut reader=image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
+    let mut limits=image::Limits::default();limits.max_image_width=Some(4096);limits.max_image_height=Some(4096);limits.max_alloc=Some(80*1024*1024);reader.limits(limits);
+    let img=reader.decode().ok()?.thumbnail(512,512).to_rgba8();
+    Some(ColorImage::from_rgba_unmultiplied([img.width() as usize,img.height() as usize],img.as_raw()))
+}
+pub fn cover(path:&Path)->Option<ColorImage>{
+    if std::fs::metadata(path).map(|m|m.len()<=MAX_TAG_FILE).unwrap_or(false){
+        if let Ok(probe)=Probe::open(path){
+            if let Ok(probe)=probe.options(ParseOptions::new().read_properties(false)).guess_file_type(){
+                if let Ok(file)=probe.read(){
+                    if let Some(tag)=file.primary_tag().or_else(||file.first_tag()){
+                        for picture in tag.pictures(){if let Some(img)=decode(picture.data()){return Some(img)}}
+                    }
+                }
+            }
+        }
+    }
+    let dir=path.parent()?;
+    for p in [path.with_extension("jpg"),path.with_extension("png"),dir.join("cover.jpg"),dir.join("folder.jpg"),dir.join("cover.png")] {
+        if std::fs::metadata(&p).map(|m|m.len()>MAX_IMAGE as u64).unwrap_or(true){continue}
+        if let Ok(bytes)=std::fs::read(p){if let Some(img)=decode(&bytes){return Some(img)}}
+    }
+    None
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    #[test]fn bad_image_is_not_artwork(){assert!(decode(b"not an image").is_none());}
+    #[test]fn generated_png_decodes(){
+        let mut bytes=Cursor::new(Vec::new());
+        image::DynamicImage::new_rgba8(16,8).write_to(&mut bytes,image::ImageFormat::Png).unwrap();
+        assert_eq!(decode(bytes.get_ref()).unwrap().size,[16,8]);
+    }
+}

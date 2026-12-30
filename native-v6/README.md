@@ -1,4 +1,6 @@
-# Relay Music 6.0 native Rust — alpha.1.1 source prototype
+# Relay Music 6.0 native Rust — alpha.1.2 source prototype
+
+**Alpha 1.2:** stage-specific errors, reusable native audio stream, embedded tag and artwork reader, selectable halo and renderer, automated muted benchmark. See docs/ALPHA-1.2.md for measured Alpha 1.1 findings and testing instructions.
 
 **Alpha 1.1:** native file/folder selectors, drag-and-drop, incremental read-only imports and exportable Windows diagnostics. See docs/ALPHA-1.1.md for the new workflow, verification status and test instructions.
 
