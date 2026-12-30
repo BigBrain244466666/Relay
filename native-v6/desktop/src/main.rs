@@ -88,7 +88,7 @@ impl App {
         if self.bench.is_some()||self.player.opening(){return false}
         let Some(t)=self.lib.tracks.get(index) else{return false};
         match self.player.request_open(&t.path){
-            Ok(())=>{self.status=format!("Opening {}…",t.title);self.error=false;self.pending_play=Some((index,queue,Instant::now()));true},
+            Ok(())=>{self.status=format!("Opening {}...",t.title);self.error=false;self.pending_play=Some((index,queue,Instant::now()));true},
             Err(e)=>{self.status=e;self.error=true;false}
         }
     }
