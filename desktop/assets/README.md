@@ -1,4 +1,4 @@
-# Relay Music 5.21.1
+# Relay Music 5.21.2
 
 The visualizer shows available cover art while larger images load. For local MP3s it can also read an embedded ID3 picture within the first 4 MiB.
 

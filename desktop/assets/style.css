@@ -1078,7 +1078,7 @@ html.relay-light :is(#photoCrop,#nextDialog,#transferLog,#stems){background:line
 html.relay-light #nextDialog.deck520,html.relay-light #transferLog.deck520,html.relay-light #photoCrop.deck520{background:linear-gradient(137deg,rgba(var(--accent-rgb),.13),transparent 60%),#f6fbff!important}
 #stemStatus{font-size:14px;user-select:text}
 
-/* 5.21.1 */
+/* 5.21.2 */
 #settings #speechControls:not([hidden]){display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:12px!important;padding:18px!important}
 #settings #speechControls>*{position:static!important;margin:0!important;transform:none!important;min-width:0!important;width:auto!important;max-width:100%!important;overflow-wrap:anywhere;white-space:normal!important;line-height:1.45}
 #settings #speechControls>button{height:auto!important;min-height:44px;padding:10px 15px!important;align-self:stretch}

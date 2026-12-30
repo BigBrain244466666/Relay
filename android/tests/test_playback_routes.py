@@ -50,6 +50,18 @@ class PlaybackRoutes(unittest.TestCase):
         self.assertIn('tracks.addAll(browse.local)',SOURCE)
         self.assertIn('BrowseIndex next=lib.browse()',SOURCE)
         self.assertNotIn('lib.saved()',SOURCE.split('void render(){')[-1].split('class TrackAdapter')[0])
+    def test_update_foreground_installer(self):
+        updates=(ROOT/'app/src/main/java/com/relaymusic/player/ReleaseUpdates.java').read_text()
+        self.assertIn('Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")',updates)
+        self.assertIn('FLAG_GRANT_READ_URI_PERMISSION',updates)
+        self.assertIn('part.renameTo(file)',updates)
+        self.assertNotIn('InstallJournal.stage(a,r.version,part)',updates)
+        self.assertIn('UpdateIdentity.error',updates)
+        self.assertIn('hexDigest(sha).equals(r.digest)',updates)
+    def test_scroll_top_only(self):
+        scroll=SOURCE.split('private void installScroll()',1)[1].split('private Button lyricsControl',1)[0]
+        self.assertIn('if(y<e.getRawY()){if(!v.canScrollVertically(-1))compactHeader(false,true);}',scroll)
+        self.assertIn('first==0&&!v.canScrollVertically(-1)',scroll)
     def test_preserve_identity(self):
         gradle=(ROOT/'app/build.gradle').read_text()
         self.assertIn("applicationId 'com.relaymusic.player'",gradle)

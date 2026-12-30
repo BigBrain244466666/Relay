@@ -1,4 +1,4 @@
-# Relay Music 5.21.1
+# Relay Music 5.21.2
 
 Android build 668. Full and Lite previews install separately from earlier previews. Keep the existing app and its library. Scroll up or press Back to restore controls while browsing.
 

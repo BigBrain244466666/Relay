@@ -461,7 +461,7 @@ public class MainActivity extends Activity {
             public boolean onTouch(View v,MotionEvent e){
                 if(e.getActionMasked()==MotionEvent.ACTION_DOWN)y=e.getRawY();
                 if(e.getActionMasked()==MotionEvent.ACTION_MOVE&&Math.abs(y-e.getRawY())>dp(25)){
-                    if(y<e.getRawY())compactHeader(false,true);
+                    if(y<e.getRawY()){if(!v.canScrollVertically(-1))compactHeader(false,true);}
                     else if(v.canScrollVertically(1)||v.canScrollVertically(-1))compactHeader(true,true);
                     y=e.getRawY();
                 }
@@ -474,7 +474,7 @@ public class MainActivity extends Activity {
                 if(covers!=null)covers.setFlinging(state==SCROLL_STATE_FLING);
                 syncBeat();
             }
-            public void onScroll(AbsListView v,int first,int count,int total){if(collapsed&&chromeFraction==0f&&first==0&&!v.canScrollVertically(-1)&&v.canScrollVertically(1))compactHeader(false,true);}
+            public void onScroll(AbsListView v,int first,int count,int total){if(collapsed&&chromeFraction==0f&&first==0&&!v.canScrollVertically(-1))compactHeader(false,true);}
         });
     }
     private Button lyricsControl;
