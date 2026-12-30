@@ -1,0 +1,31 @@
+# Relay Music 6.0 native Rust — alpha.1 source prototype
+
+**Status:** authored, not Rust-compiled or run. The current Windows environment has no Rust/Cargo and cannot resolve GitHub. This is not a stable release or replacement for 5.21.2. Keep using 5.21.2 for ordinary listening.
+
+## Run only after toolchain setup
+
+1. Install the official stable Rust toolchain from https://rustup.rs/ (MSVC host), and ensure the Visual Studio Desktop development with C++ workload and Windows SDK are installed.
+2. Open a new PowerShell in this folder, run `rustc --version`, `cargo --version`, and `./Build-Windows.ps1 -Release`. Network access to crates.io is required for the desktop build. Core is dependency-free and can be tested separately with `cargo test --manifest-path core/Cargo.toml --offline`.
+3. Run the reported executable; it will not install itself, register a startup task, or write into the 5.x profile. Start with a **copy** of a small music directory. Paste the directory path and click Open. Volume defaults to 20% in-app; set system volume low separately. No device reconnect guarantee yet.
+
+## Native prototype scope (implementation only; no runtime validation)
+
+- eframe/egui native GPU (wgpu) UI, glass-inspired dark palette, virtualized result list and now-playing panel.
+- Background recursive local file indexing, cached title/artist search keys; search result queue, skip, playback, pause, stop, seek if decoder supports it, and application volume.
+- Rodio/CPAL-backed native output; audio-level meter computed from samples pulled by the output pipeline. Halo is a simplified RMS preview, not the legacy frequency-specific Liquid Halo. Output latency and true waveform synchronization not measured.
+- Optional bounded local sidecar album images, not embedded tag art; no network requests.
+- No user data writes or auto-migration. The prototype has no settings persistence, login, updates, download, synchronization, DSP, statistics, lyrics, AI, Studio or Android integration yet.
+
+## Read-only migration experiment
+
+1. Quit 5.21.2 and make a separate consistent copy of its SQLite DB; do not open a live database with the immutable exporter. If journals exist, resolve them using a proper SQLite backup from a trusted environment.
+2. Pass the copied DB and the original (or backed-up) audio root explicitly. Example: `python tools/export_legacy.py --snapshot D:/backup/library.sqlite --audio-root D:/backup-audio --output D:/alpha-manifest.json --verify`. Output must be outside those input directories. Custom storage paths recorded by 5.x may still point at the original drive; the reader never changes those paths.
+3. Review missing and hash mismatch entries. Open the manifest in the native prototype by pasting its path. It reads references; nothing is copied, moved, or removed. The complete original track metadata is retained in the manifest but only ID/title/artist/path are used by alpha.1.
+
+Browser IndexedDB, localStorage, OPFS, Android preferences and the remaining metadata fields are not yet imported. Do not uninstall 5.x, remove old storage, or treat this manifest as a backup.
+
+## Development isolation
+
+The recovered 5.21.2 source archive is unchanged. This folder is the separate native-v6 working source, not a verified remote Git branch: the ZIP contains no Git history and GitHub DNS was blocked. When connected to the authentic repository, create a branch named native-v6 from the correct verified 5.21.2 commit before importing this folder; do not force-push or replace the release tag.
+
+See docs/PHASE-0.md for verified audit, choices and benchmarks.

@@ -1,0 +1,32 @@
+# Copy into .github/workflows/ on the verified native-v6 repository branch.
+# This assumes the prototype folder is checked in as native-v6/.
+name: Relay native alpha (Windows)
+on:
+  workflow_dispatch:
+  push:
+    branches: [native-v6]
+    paths: ['native-v6/**', '.github/workflows/ci-native-v6.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: rustup toolchain install stable --profile minimal
+      - name: Core tests and benchmark
+        shell: pwsh
+        run: |
+          cargo +stable test --manifest-path native-v6/core/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable run --release --manifest-path native-v6/core/Cargo.toml --example benchmark
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compile native desktop
+        run: cargo +stable build --release --manifest-path native-v6/desktop/Cargo.toml
+      - name: Upload unsigned alpha test executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: relay-native-windows-alpha-test
+          path: native-v6/desktop/target/release/relay-native.exe
+          if-no-files-found: error

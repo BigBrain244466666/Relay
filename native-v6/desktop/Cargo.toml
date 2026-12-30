@@ -1,0 +1,12 @@
+[package]
+name = "relay-native"
+version = "6.0.0-alpha.1"
+edition = "2021"
+
+[dependencies]
+relay-core = { path = "../core" }
+eframe = { version = "=0.31.1", default-features = false, features = ["default_fonts", "wgpu"] }
+rodio = { version = "=0.20.1", features = ["symphonia-all"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
