@@ -1,3 +1,7 @@
+# Relay Music 5.21.1
+
+[Visualizer artwork, playback controls and scrolling](docs/releases/5.21.1.md)
+
 # Relay Music 5.21.0
 
 [Player, library performance, separation and update notes](docs/releases/5.21.0.md)

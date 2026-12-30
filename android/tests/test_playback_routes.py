@@ -3,6 +3,24 @@ import unittest, re, json
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / 'app/src/main/java/com/relaymusic/player/MainActivity.java').read_text()
 class PlaybackRoutes(unittest.TestCase):
+    def test_visible_transport(self):
+        row = SOURCE.split("fullTransport=controls;",1)[1].split("player.addView(controls);",1)[0]
+        self.assertEqual(row.count("transportAction(controls,"),4)
+        actions = ["relay_order", "relay_previous", "nowPlay=transportToggle", "relay_next", "relay_repeat"]
+        offsets = [row.index(name) for name in actions]
+        self.assertEqual(offsets, sorted(offsets))
+        buttons = SOURCE.split("private void transportIcon(",1)[1].split("private void orderStyle",1)[0]
+        self.assertIn("button.setImageResource(resource)",buttons)
+        self.assertIn("LayoutParams(0,dp(52),1f)",buttons)
+        self.assertNotIn("setForeground(",buttons)
+
+    def test_search_stays_outside_collapsed_bands(self):
+        group = SOURCE.split("private void groupControls()",1)[1].split("private void applyChrome",1)[0]
+        self.assertIn("stickyQuery=(View)search.getParent()",group)
+        self.assertIn("child==stickyQuery||child==list",group)
+        self.assertIn("if(visualPage)compactHeader(false,false)",SOURCE)
+        self.assertIn("if(collapsed){compactHeader(false,true);return;}",SOURCE)
+
     def test_default_in_app_video(self):
         self.assertIn('BuildConfig.FULL&&!lib.prefs.getBoolean("externalYouTube",false)', SOURCE)
         self.assertIn('putBoolean("externalYouTube",i==1)', SOURCE)

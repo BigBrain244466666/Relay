@@ -1,3 +1,7 @@
+# Relay Music 5.21.1
+
+The visualizer shows available cover art while larger images load. For local MP3s it can also read an embedded ID3 picture within the first 4 MiB.
+
 # Relay Music 5.21.0
 
 Open the three-dot menu for additional track actions. Fast separation uses a single Demucs model with fewer overlapping sections. Install updates when idle is optional.

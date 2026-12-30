@@ -400,20 +400,60 @@ public class MainActivity extends Activity {
         lastTransport=state;
     }
     private boolean collapsed;
+    private float chromeFraction=1f;
     private android.animation.ValueAnimator headerSlide;
+    private final ArrayList<BrowseBand> chromeBands=new ArrayList<>();
+    private View stickyQuery;
+
+    // Keep each child's own visibility rules. The search bar, list and visual
+    // surfaces stay outside these groups. All groups fold in a single pass.
+    private final class BrowseBand extends LinearLayout{
+        BrowseBand(){super(MainActivity.this);setOrientation(VERTICAL);}
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            super.onMeasure(widthSpec,heightSpec);
+            if(chromeFraction<1f)setMeasuredDimension(getMeasuredWidth(),Math.round(getMeasuredHeight()*chromeFraction));
+        }
+    }
+    private void groupControls(){
+        stickyQuery=(View)search.getParent();
+        BrowseBand band=null;
+        for(int i=0;i<root.getChildCount();){
+            View child=root.getChildAt(i);
+            if(child==stickyQuery||child==list||child==transfers||child==reader||child==spectrum||
+               child==inlineLyric||child==inlineLyricNext){
+                band=null;i++;continue;
+            }
+            root.removeViewAt(i);
+            if(band==null){
+                band=new BrowseBand();chromeBands.add(band);
+                root.addView(band,i++,new LinearLayout.LayoutParams(-1,-2));
+            }
+            band.addView(child);
+        }
+        installScroll();
+    }
+    private void applyChrome(float value){
+        chromeFraction=value;
+        for(BrowseBand band:chromeBands){
+            band.setVisibility(value<=0f?View.GONE:View.VISIBLE);
+            band.setAlpha(value);band.requestLayout();
+        }
+    }
     private void compactHeader(boolean compact,boolean animate){
-        if(compact==collapsed||fullHeader==null)return;
+        if(chromeBands.isEmpty()||compact&&(visualPage||stickyQuery.getVisibility()!=View.VISIBLE||selectingSaved))return;
+        if(compact==collapsed&&(animate||chromeFraction==(compact?0f:1f)))return;
         if(headerSlide!=null)headerSlide.cancel();
-        int height=fullHeader.getHeight();
-        if(height<=0)return;
         collapsed=compact;
-        LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)fullHeader.getLayoutParams();
-        int target=compact?-height:0;
-        if(!animate||!motionAllowed()){lp.topMargin=target;fullHeader.setLayoutParams(lp);fullHeader.setAlpha(compact?0:1);return;}
-        headerSlide=android.animation.ValueAnimator.ofInt(lp.topMargin,target);
-        headerSlide.setDuration(155);
-        headerSlide.addUpdateListener(v->{lp.topMargin=(Integer)v.getAnimatedValue();fullHeader.setAlpha(Math.max(0f,1+lp.topMargin/(float)height));fullHeader.setLayoutParams(lp);});
+        float target=compact?0f:1f;
+        if(!animate||!motionAllowed()){applyChrome(target);return;}
+        headerSlide=android.animation.ValueAnimator.ofFloat(chromeFraction,target);
+        headerSlide.setDuration(175);
+        headerSlide.addUpdateListener(frame->applyChrome((Float)frame.getAnimatedValue()));
         headerSlide.start();
+    }
+    @Override public void onBackPressed(){
+        if(collapsed){compactHeader(false,true);return;}
+        super.onBackPressed();
     }
     private void installScroll(){
         list.setOnTouchListener(new View.OnTouchListener(){
@@ -421,7 +461,9 @@ public class MainActivity extends Activity {
             public boolean onTouch(View v,MotionEvent e){
                 if(e.getActionMasked()==MotionEvent.ACTION_DOWN)y=e.getRawY();
                 if(e.getActionMasked()==MotionEvent.ACTION_MOVE&&Math.abs(y-e.getRawY())>dp(25)){
-                    if(y<e.getRawY())compactHeader(false,true);else if(v.canScrollVertically(-1))compactHeader(true,true);y=e.getRawY();
+                    if(y<e.getRawY())compactHeader(false,true);
+                    else if(v.canScrollVertically(1)||v.canScrollVertically(-1))compactHeader(true,true);
+                    y=e.getRawY();
                 }
                 return false;
             }
@@ -429,23 +471,42 @@ public class MainActivity extends Activity {
         list.setOnScrollListener(new AbsListView.OnScrollListener(){
             public void onScrollStateChanged(AbsListView v,int state){
                 listInMotion=state!=SCROLL_STATE_IDLE;
-                covers.setFlinging(state==SCROLL_STATE_FLING);
+                if(covers!=null)covers.setFlinging(state==SCROLL_STATE_FLING);
                 syncBeat();
             }
-            public void onScroll(AbsListView v,int first,int count,int total){if(collapsed&&first==0&&!v.canScrollVertically(-1))compactHeader(false,true);}
+            public void onScroll(AbsListView v,int first,int count,int total){if(collapsed&&chromeFraction==0f&&first==0&&!v.canScrollVertically(-1)&&v.canScrollVertically(1))compactHeader(false,true);}
         });
     }
-    private Button orderButton,lyricsControl;
+    private Button lyricsControl;
+    private ImageButton orderButton,repeatButton;
     private ArrayList<String> natural,randomized;
-    private void transportIcon(Button b,int id,int color){
-        android.graphics.drawable.Drawable icon=getDrawable(id).mutate();
-        icon.setTint(color);b.setText("");b.setForegroundGravity(Gravity.CENTER);b.setForeground(icon);
+
+    private void transportIcon(ImageButton button,int resource,int color){
+        button.setImageResource(resource);
+        button.setImageTintList(android.content.res.ColorStateList.valueOf(color));
+    }
+    private ImageButton transportAction(LinearLayout controls,int resource,String label,Runnable action){
+        ImageButton button=transportButton(resource,label,action);
+        controls.addView(button,new LinearLayout.LayoutParams(0,dp(52),1f));
+        return button;
+    }
+    private ImageButton transportButton(int resource,String label,Runnable action){
+        ImageButton button=new ImageButton(this);
+        button.setPadding(dp(6),dp(6),dp(6),dp(6));
+        button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        button.setMinimumWidth(0);button.setMinimumHeight(0);
+        button.setStateListAnimator(null);button.setBackgroundTintList(null);
+        button.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x3395dbd9),null,fullShape(Color.WHITE,24)));
+        transportIcon(button,resource,TEXT);button.setContentDescription(label);
+        button.setOnClickListener(v->action.run());
+        return button;
     }
     private void orderStyle(){
         if(orderButton==null)return;
         boolean on=randomized!=null;
         transportIcon(orderButton,on?R.drawable.relay_shuffle:R.drawable.relay_order,on?themedAccent:TEXT);
-        orderButton.setContentDescription(on?"Restore normal order":"Shuffle upcoming songs");
+        orderButton.setSelected(on);orderButton.setContentDescription(on?"Restore normal order":"Shuffle upcoming songs");
     }
     private void toggleOrder(){
         ArrayList<String> q=queueIds();
@@ -502,17 +563,22 @@ public class MainActivity extends Activity {
         status=text("Standalone music • PC sync is optional.",12,SLATE);status.setPadding(dp(4),dp(3),dp(4),dp(3));status.setMaxLines(1);status.setEllipsize(android.text.TextUtils.TruncateAt.END);status.setOnClickListener(v->new RelayDialog(this).setTitle("Status").setMessage(status.getText()).setPositiveButton("Done",null).show());root.addView(status);downloadQueueButton=btn("Downloads",this::showDownloads);downloadQueueButton.setVisibility(View.GONE);root.addView(downloadQueueButton);transferMeter=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);transferMeter.setMax(1000);transferMeter.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));transferMeter.setVisibility(View.GONE);root.addView(transferMeter,new LinearLayout.LayoutParams(-1,dp(7)));
         transfers=new ListView(this);transfers.setDivider(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));transfers.setDividerHeight(dp(8));
         transfers.setAdapter(transferRows);transfers.setVisibility(View.GONE);root.addView(transfers,new LinearLayout.LayoutParams(-1,0,1));
-        list=trackViewport();installScroll();list.setDivider(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));list.setDividerHeight(dp(6));list.setCacheColorHint(Color.TRANSPARENT);list.setSelector(android.R.color.transparent);adapter=new TrackAdapter();list.setAdapter(adapter);root.addView(list,new LinearLayout.LayoutParams(-1,0,1));addResultControls();largeNowTitle=heading("Nothing playing",25);largeNowTitle.setGravity(Gravity.START);largeNowTitle.setMaxLines(2);largeNowTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);largeNowTitle.setPadding(dp(8),dp(4),dp(8),dp(4));largeNowTitle.setVisibility(View.GONE);fullArtist=text("",15,SLATE);fullArtist.setGravity(Gravity.START);fullArtist.setMaxLines(2);fullArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);fullArtist.setVisibility(View.GONE);spectrum=new RelaySpectrum(this,lib);spectrum.onLightChanged(()->{if(visualPage&&root.getBackground()!=null)root.getBackground().invalidateSelf();if(inlineLyric!=null){float beat=visualPage&&!lib.prefs.getBoolean("reduceMotion",false)&&android.animation.ValueAnimator.areAnimatorsEnabled()?spectrum.lightPulse():0;inlineLyric.setScaleX(1f+.023f*beat);inlineLyric.setScaleY(1f+.023f*beat);}});spectrum.setClipBounds(null);installSwipes();root.addView(spectrum,new LinearLayout.LayoutParams(-1,0,1));inlineLyric=text("",22,lightAppearance?TEXT:Color.WHITE);inlineLyric.setTypeface(LYRIC_HEAVY);inlineLyric.setLetterSpacing(-.02f);inlineLyric.setShadowLayer(lightAppearance?0:dp(3),0,dp(1),0x88000000);inlineLyric.setGravity(Gravity.CENTER);inlineLyric.setMaxLines(4);inlineLyric.setEllipsize(android.text.TextUtils.TruncateAt.END);inlineLyric.setPadding(dp(12),dp(10),dp(12),dp(8));inlineLyric.setVisibility(View.GONE);root.addView(inlineLyric,new LinearLayout.LayoutParams(-1,-2));inlineLyricNext=text("",13,SLATE);inlineLyricNext.setGravity(Gravity.CENTER);inlineLyricNext.setMaxLines(1);inlineLyricNext.setEllipsize(android.text.TextUtils.TruncateAt.END);inlineLyricNext.setPadding(dp(10),0,dp(10),dp(5));inlineLyricNext.setVisibility(View.GONE);root.addView(inlineLyricNext,new LinearLayout.LayoutParams(-1,-2));setupReader();
-        player=col();inset(player,8);player.setBackground(glassSurface(22));LinearLayout identity=row();fullIdentity=identity;fullArt=new ImageView(this);fullArt.setScaleType(ImageView.ScaleType.CENTER_CROP);fullArt.setOnClickListener(v->{if(!visualPage)toggleVisual();readLyrics(true);});fullArt.setBackground(fullShape(palette(0xff30443e,0xffdbe9e3),11));fullArt.setClipToOutline(true);fullArt.setImageResource(R.drawable.relay_icon);identity.addView(fullArt,new LinearLayout.LayoutParams(dp(50),dp(50)));LinearLayout details=col();details.setPadding(dp(10),0,dp(6),0);now=heading("Nothing playing",16);now.setMaxLines(2);now.setEllipsize(android.text.TextUtils.TruncateAt.END);details.addView(now);clock=text("0:00 / 0:00",12,SLATE);identity.addView(details,new LinearLayout.LayoutParams(0,-2,1));miniPlay=transportToggle(24);identity.addView(miniPlay,new LinearLayout.LayoutParams(dp(48),dp(48)));Button miniNext=fullButton("⏭",()->command("next",0),false);miniNext.setTextSize(20);miniNext.setContentDescription("Next track");identity.addView(miniNext,new LinearLayout.LayoutParams(dp(48),dp(48)));identity.setOnClickListener(v->{if(!visualPage)toggleVisual();});player.addView(identity);
+        list=trackViewport();list.setDivider(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));list.setDividerHeight(dp(6));list.setCacheColorHint(Color.TRANSPARENT);list.setSelector(android.R.color.transparent);adapter=new TrackAdapter();list.setAdapter(adapter);root.addView(list,new LinearLayout.LayoutParams(-1,0,1));addResultControls();largeNowTitle=heading("Nothing playing",25);largeNowTitle.setGravity(Gravity.START);largeNowTitle.setMaxLines(2);largeNowTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);largeNowTitle.setPadding(dp(8),dp(4),dp(8),dp(4));largeNowTitle.setVisibility(View.GONE);fullArtist=text("",15,SLATE);fullArtist.setGravity(Gravity.START);fullArtist.setMaxLines(2);fullArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);fullArtist.setVisibility(View.GONE);spectrum=new RelaySpectrum(this,lib);spectrum.useCovers(covers);spectrum.onLightChanged(()->{if(visualPage&&root.getBackground()!=null)root.getBackground().invalidateSelf();if(inlineLyric!=null){float beat=visualPage&&!lib.prefs.getBoolean("reduceMotion",false)&&android.animation.ValueAnimator.areAnimatorsEnabled()?spectrum.lightPulse():0;inlineLyric.setScaleX(1f+.023f*beat);inlineLyric.setScaleY(1f+.023f*beat);}});spectrum.setClipBounds(null);installSwipes();root.addView(spectrum,new LinearLayout.LayoutParams(-1,0,1));inlineLyric=text("",22,lightAppearance?TEXT:Color.WHITE);inlineLyric.setTypeface(LYRIC_HEAVY);inlineLyric.setLetterSpacing(-.02f);inlineLyric.setShadowLayer(lightAppearance?0:dp(3),0,dp(1),0x88000000);inlineLyric.setGravity(Gravity.CENTER);inlineLyric.setMaxLines(4);inlineLyric.setEllipsize(android.text.TextUtils.TruncateAt.END);inlineLyric.setPadding(dp(12),dp(10),dp(12),dp(8));inlineLyric.setVisibility(View.GONE);root.addView(inlineLyric,new LinearLayout.LayoutParams(-1,-2));inlineLyricNext=text("",13,SLATE);inlineLyricNext.setGravity(Gravity.CENTER);inlineLyricNext.setMaxLines(1);inlineLyricNext.setEllipsize(android.text.TextUtils.TruncateAt.END);inlineLyricNext.setPadding(dp(10),0,dp(10),dp(5));inlineLyricNext.setVisibility(View.GONE);root.addView(inlineLyricNext,new LinearLayout.LayoutParams(-1,-2));setupReader();
+        player=col();inset(player,8);player.setBackground(glassSurface(22));LinearLayout identity=row();fullIdentity=identity;fullArt=new ImageView(this);fullArt.setScaleType(ImageView.ScaleType.CENTER_CROP);fullArt.setOnClickListener(v->{if(!visualPage)toggleVisual();readLyrics(true);});fullArt.setBackground(fullShape(palette(0xff30443e,0xffdbe9e3),11));fullArt.setClipToOutline(true);fullArt.setImageResource(R.drawable.relay_icon);identity.addView(fullArt,new LinearLayout.LayoutParams(dp(50),dp(50)));LinearLayout details=col();details.setPadding(dp(10),0,dp(6),0);now=heading("Nothing playing",16);now.setMaxLines(2);now.setEllipsize(android.text.TextUtils.TruncateAt.END);details.addView(now);clock=text("0:00 / 0:00",12,SLATE);identity.addView(details,new LinearLayout.LayoutParams(0,-2,1));miniPlay=transportToggle(24);identity.addView(miniPlay,new LinearLayout.LayoutParams(dp(48),dp(48)));ImageButton miniNext=transportButton(R.drawable.relay_next,"Next track",()->command("next",0));identity.addView(miniNext,new LinearLayout.LayoutParams(dp(48),dp(48)));identity.setOnClickListener(v->{if(!visualPage)toggleVisual();});player.addView(identity);
         player.addView(largeNowTitle);fullArtist.setPadding(dp(8),0,dp(8),dp(3));player.addView(fullArtist);
         clock.setGravity(Gravity.START);
         seek=new SeekBar(this);seek.setMax(1000);seek.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));seek.setThumbTintList(android.content.res.ColorStateList.valueOf(MINT));seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int v,boolean user){}public void onStartTrackingTouch(SeekBar s){dragging=true;}public void onStopTrackingTouch(SeekBar s){dragging=false;command("seek",TimelineMath.target(PlaybackService.duration,s.getProgress(),s.getMax()));}});player.addView(seek,new LinearLayout.LayoutParams(-1,dp(32)));clockRow=row();clockRow.setPadding(dp(12),0,dp(12),dp(4));
         clockRow.addView(clock,new LinearLayout.LayoutParams(0,-2,1));endClock=text("",12,SLATE);
-        clockRow.addView(endClock);player.addView(clockRow);LinearLayout controls=row();fullTransport=controls;orderButton=fullButton("⇉",this::toggleOrder,false);weighted(controls,orderButton);orderStyle();Button prev=fullButton("⏮",()->command("previous",0),false);prev.setContentDescription("Previous track");transportIcon(prev,R.drawable.relay_previous,TEXT);weighted(controls,prev); nowPlay=transportToggle(30);
+        clockRow.addView(endClock);player.addView(clockRow);LinearLayout controls=row();fullTransport=controls;
         controls.setBaselineAligned(false);
+        orderButton=transportAction(controls,R.drawable.relay_order,"Shuffle upcoming songs",this::toggleOrder);
+        orderStyle();
+        transportAction(controls,R.drawable.relay_previous,"Previous track",()->command("previous",0));
+        nowPlay=transportToggle(30);
         controls.addView(nowPlay,new LinearLayout.LayoutParams(dp(56),dp(56)));
-        Button next=fullButton("⏭",()->command("next",0),false);next.setContentDescription("Next track");transportIcon(next,R.drawable.relay_next,TEXT);weighted(controls,next);repeat=fullButton("↻",this::toggleRepeat,false);weighted(controls,repeat);updateRepeat();
-        for(int j=0;j<controls.getChildCount();j++){if(controls.getChildAt(j)==nowPlay)continue;Button b=(Button)controls.getChildAt(j);b.setPadding(0,0,0,0);b.setSingleLine(true);b.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);}
+        transportAction(controls,R.drawable.relay_next,"Next track",()->command("next",0));
+        repeatButton=transportAction(controls,R.drawable.relay_repeat,"Repeat one",this::toggleRepeat);
+        updateRepeat();
         player.addView(controls);fullStudioToggle=fullButton("More  ▾",this::mobilePlayerMore,false);LinearLayout.LayoutParams moreSpace=new LinearLayout.LayoutParams(-1,-2);moreSpace.topMargin=dp(8);moreSpace.bottomMargin=dp(8);nowOptions=row();nowOptions.setGravity(Gravity.CENTER);
         Button shuffle=fullButton("Lyrics",()->readLyrics(!readingLyrics),false);lyricsControl=shuffle;
         Button upNext=fullButton("Up next",this::nextPage,false);
@@ -838,9 +904,9 @@ public class MainActivity extends Activity {
         LinearLayout actions=row();weighted(actions,btn("Sync",this::syncAudio));weighted(actions,btn("Connect",this::wifiDialog));weighted(actions,btn("Nearby",this::receiveDialog));weighted(actions,btn("Storage",this::storageDialog));root.addView(actions);
         LinearLayout tabs=row();weighted(tabs,btn("Offline",()->{searchGeneration++;groupField=groupValue="";tab="saved";visualPage=false;updateVisual();render();}));weighted(tabs,btn("Groups",this::organize));weighted(tabs,btn("PC shares",this::browseShares));weighted(tabs,btn("Discover",()->{visualPage=false;updateVisual();if(BuildConfig.FULL)discover();else{tab="search";render();search.requestFocus();}}));root.addView(tabs);
         LinearLayout query=row();query.setBackground(glassSurface(16));search=new EditText(this);search.setBackgroundColor(Color.TRANSPARENT);search.setPadding(dp(12),dp(8),dp(4),dp(8));search.setTextColor(TEXT);search.setHintTextColor(MUTED);search.setSingleLine();search.setHint("Search music on your PC");weighted(query,search);query.addView(btn("Go",this::find));root.addView(query);if(BuildConfig.FULL){discoveryLabel=text("For you • search for music or tap a suggestion",12,MUTED);root.addView(discoveryLabel);discovery=row();root.addView(discovery);recommendations();}search.setOnEditorActionListener((v,a,event)->{find();return true;});status=text("Offline library • Receive USB, Bluetooth or Wi-Fi music.",13,MUTED);status.setPadding(0,dp(6),0,dp(8));root.addView(status);downloadQueueButton=btn("Downloads",this::showDownloads);downloadQueueButton.setVisibility(View.GONE);root.addView(downloadQueueButton);transferMeter=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);transferMeter.setMax(1000);transferMeter.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));transferMeter.setVisibility(View.GONE);root.addView(transferMeter,new LinearLayout.LayoutParams(-1,dp(8)));
-        list=trackViewport();list.setDivider(null);list.setCacheColorHint(Color.TRANSPARENT);adapter=new TrackAdapter();list.setAdapter(adapter);root.addView(list,new LinearLayout.LayoutParams(-1,0,1));addResultControls();if(BuildConfig.FULL){spectrum=new RelaySpectrum(this,lib);spectrum.onLightChanged(()->{if(visualPage&&root.getBackground()!=null)root.getBackground().invalidateSelf();});spectrum.setVisibility(View.GONE);spectrum.setClipBounds(null);installSwipes();root.addView(spectrum,new LinearLayout.LayoutParams(-1,0,1));LinearLayout extra=row();weighted(extra,btn("Now playing",this::toggleVisual));weighted(extra,btn("Favorites",()->{visualPage=false;updateVisual();searchGeneration++;tab="favorites";render();}));weighted(extra,btn("Recent",()->{visualPage=false;updateVisual();searchGeneration++;tab="recent";render();}));weighted(extra,btn("Mini",this::miniPlayer));root.addView(extra);}root.addView(btn("Import audio files",this::importFile));
+        list=trackViewport();list.setDivider(null);list.setCacheColorHint(Color.TRANSPARENT);adapter=new TrackAdapter();list.setAdapter(adapter);root.addView(list,new LinearLayout.LayoutParams(-1,0,1));addResultControls();if(BuildConfig.FULL){spectrum=new RelaySpectrum(this,lib);spectrum.useCovers(covers);spectrum.onLightChanged(()->{if(visualPage&&root.getBackground()!=null)root.getBackground().invalidateSelf();});spectrum.setVisibility(View.GONE);spectrum.setClipBounds(null);installSwipes();root.addView(spectrum,new LinearLayout.LayoutParams(-1,0,1));LinearLayout extra=row();weighted(extra,btn("Now playing",this::toggleVisual));weighted(extra,btn("Favorites",()->{visualPage=false;updateVisual();searchGeneration++;tab="favorites";render();}));weighted(extra,btn("Recent",()->{visualPage=false;updateVisual();searchGeneration++;tab="recent";render();}));weighted(extra,btn("Mini",this::miniPlayer));root.addView(extra);}root.addView(btn("Import audio files",this::importFile));
         player=col();player.setPadding(dp(12),dp(8),dp(12),dp(8));player.setBackground(glassSurface(20));now=text("Nothing playing",21,TEXT);player.addView(now);clock=text("0:00 / 0:00",12,MUTED);player.addView(clock);seek=new SeekBar(this);seek.setMax(1000);seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int v,boolean user){}public void onStartTrackingTouch(SeekBar s){dragging=true;}public void onStopTrackingTouch(SeekBar s){dragging=false;command("seek",TimelineMath.target(PlaybackService.duration,s.getProgress(),s.getMax()));}});player.addView(seek);LinearLayout controls=row();weighted(controls,btn("−30s",()->command("back",0)));play=btn("Play",()->command("toggle",0));weighted(controls,play);weighted(controls,btn("+30s",()->command("forward",0)));weighted(controls,btn("Stop",()->command("stop",0)));repeat=btn("Repeat",this::toggleRepeat);repeat.setTextSize(11);repeat.setPadding(0,0,0,0);weighted(controls,repeat);player.addView(controls);updateRepeat();if(BuildConfig.FULL){LinearLayout volume=row();TextView vl=text("Volume "+lib.prefs.getInt("volumePercent",100)+"%",12,MUTED);volume.addView(vl);SeekBar gain=new SeekBar(this);gain.setMax(200);gain.setProgress(lib.prefs.getInt("volumePercent",100));volume.addView(gain,new LinearLayout.LayoutParams(0,-2,1));gain.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){vl.setText("Volume "+p+"%");if(user){lib.prefs.edit().putInt("volumePercent",p).apply();command("volume",p);}}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});player.addView(volume);}root.addView(player);render();}
-        Button updateBadge=BuildConfig.FULL?fullButton("↑",()->{},false):btn("↑",()->{});updateBadge.setContentDescription("Update available");updateBadge.setSingleLine(true);updateBadge.setPadding(0,0,0,0);updateBadge.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);if(BuildConfig.FULL){fullHeader.addView(updateBadge,fullHeader.getChildCount()-1,new LinearLayout.LayoutParams(dp(60),dp(44)));}else{LinearLayout header=(LinearLayout)root.getChildAt(0);header.addView(updateBadge,new LinearLayout.LayoutParams(dp(60),-2));}releaseUpdates=new ReleaseUpdates(this,updateBadge);
+        Button updateBadge=BuildConfig.FULL?fullButton("↑",()->{},false):btn("↑",()->{});updateBadge.setContentDescription("Update available");updateBadge.setSingleLine(true);updateBadge.setPadding(0,0,0,0);updateBadge.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);if(BuildConfig.FULL){fullHeader.addView(updateBadge,fullHeader.getChildCount()-1,new LinearLayout.LayoutParams(dp(60),dp(44)));}else{LinearLayout header=(LinearLayout)root.getChildAt(0);header.addView(updateBadge,new LinearLayout.LayoutParams(dp(60),-2));}releaseUpdates=new ReleaseUpdates(this,updateBadge);groupControls();
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},1);
         if(state==null)handleIncoming(getIntent());
     }
@@ -955,7 +1021,17 @@ public class MainActivity extends Activity {
     void startStandalone(JSONObject r,ArrayList<String> upcoming){if(!CoverArt.connected(this)){note("Internet required to stream this track");return;}final int generation=++onlineGeneration;note("Resolving audio on this phone…");playbackIO.execute(()->{try{if(closed||generation!=onlineGeneration)return;String id=videoId(r);JSONObject media=Standalone.resolve(this,id);Intent i=new Intent(this,PlaybackService.class).setAction("stream").putExtra("id","yt-"+id).putExtra("title",r.optString("title","Online audio")).putExtra("artist",r.optString("artist")).putExtra("url",media.getString("url")).putExtra("headers",media.getJSONObject("headers").toString()).putExtra("direct",true).putExtra("durationMs",TimelineMath.millis(media.optDouble("duration",r.optDouble("duration",0))));ui.post(()->{if(!closed&&generation==onlineGeneration){lib.rememberRemote(r,id,true);if(upcoming!=null)i.putStringArrayListExtra("queue",upcoming);startForegroundService(i);note("Streaming directly • no PC or offline file");}});}catch(Exception e){if(generation==onlineGeneration)error(e);}});}
     private volatile int onlineGeneration=0;
     void toggleRepeat(){boolean on=!lib.prefs.getBoolean("repeatOne",false);lib.prefs.edit().putBoolean("repeatOne",on).apply();command("repeat",on?1:0);updateRepeat();}
-    void updateRepeat(){if(repeat==null)return;boolean on=lib.prefs.getBoolean("repeatOne",false);if(BuildConfig.FULL)transportIcon(repeat,on?R.drawable.relay_repeat_one:R.drawable.relay_repeat,on?themedAccent:TEXT);else repeat.setText(on?"↻1 ON":"↻1 OFF");repeat.setTextColor(on?(BuildConfig.FULL?themedAccent:ACCENT):TEXT);repeat.setContentDescription(on?"Repeat one on":"Repeat one off");}
+    void updateRepeat(){
+        boolean on=lib.prefs.getBoolean("repeatOne",false);
+        String label=on?"Repeat one on":"Repeat one off";
+        if(BuildConfig.FULL){
+            if(repeatButton==null)return;
+            transportIcon(repeatButton,on?R.drawable.relay_repeat_one:R.drawable.relay_repeat,on?themedAccent:TEXT);
+            repeatButton.setContentDescription(label);repeatButton.setSelected(on);
+        }else if(repeat!=null){
+            repeat.setText(on?"↻1 ON":"↻1 OFF");repeat.setTextColor(on?ACCENT:TEXT);repeat.setContentDescription(label);
+        }
+    }
     void start(String id){onlineGeneration++;Intent i=new Intent(this,PlaybackService.class).setAction("play").putExtra("id",id);if(BuildConfig.FULL){ArrayList<String> q=new ArrayList<>();for(JSONObject t:adapter.rows)if(indexed(t.optString("id")))q.add(t.optString("id"));i.putStringArrayListExtra("queue",q);}startForegroundService(i);}
     void command(String a,int p){if(readingLyrics&&"seek".equals(a)){followVerse=true;snapVerse=true;liveVerse.setText("● Live");}if("stop".equals(a))onlineGeneration++;if(PlaybackService.currentId.isEmpty())return;startService(new Intent(this,PlaybackService.class).setAction(a).putExtra("position",p));}
     void storageDialog(){
@@ -1079,12 +1155,12 @@ public class MainActivity extends Activity {
     void syncAudio(){if(SyncService.running){note(SyncService.message);return;}if(busy){note("Finish the current operation first");return;}if(lib.prefs.getString("host","").isEmpty()){wifiDialog();return;}startForegroundService(new Intent(this,SyncService.class));note("Sync started • keep Relay connected");}
 
     void saveShare(JSONObject r){enqueueDownload(r.optString("id",r.optString("key")),r.optString("title","Shared audio"),()->{receive(r,"/api/audio-share?key="+r.getString("key"),null,true);note("Saved offline • "+r.optString("title"));});}
-    void find(){if(BuildConfig.FULL&&localTab()){librarySearch.setText(search.getText().toString());render();return;}if(BuildConfig.FULL){((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);search.clearFocus();}String q=search.getText().toString().trim();if(q.isEmpty())return;if(q.length()>200){note("Search must be 200 characters or less");return;}if(BuildConfig.FULL&&!CoverArt.connected(this)){groupField=groupValue="";showFullLibrary("all");librarySearch.setText(q);note("Offline • searching music on this phone");return;}runDiscovery(q,false);}
+    void find(){compactHeader(false,false);if(BuildConfig.FULL&&localTab()){librarySearch.setText(search.getText().toString());render();return;}if(BuildConfig.FULL){((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);search.clearFocus();}String q=search.getText().toString().trim();if(q.isEmpty())return;if(q.length()>200){note("Search must be 200 characters or less");return;}if(BuildConfig.FULL&&!CoverArt.connected(this)){groupField=groupValue="";showFullLibrary("all");librarySearch.setText(q);note("Offline • searching music on this phone");return;}runDiscovery(q,false);}
     private String activeSearchQuery="";private int requestedSearchLimit=60;private boolean loadingMoreResults=false,canLoadMoreResults=false;private Button moreResults;private int resultPage=0; private LinearLayout resultControls; private Button prevResults,nextResults,selectResults,bulkRemove;private LinearLayout savedActions;private Button savedAll,savedGroup,savedDelete;private TextView savedCount;private boolean selectingSaved=false;private final LinkedHashSet<String> selectedSaved=new LinkedHashSet<>(); private TextView resultPageText;
     void addResultControls(){resultControls=row();prevResults=btn("‹",()->moveResultPage(-1));nextResults=btn("›",()->moveResultPage(1));resultPageText=text("",12,MUTED);resultPageText.setGravity(Gravity.CENTER);weighted(resultControls,prevResults);weighted(resultControls,resultPageText);weighted(resultControls,nextResults);selectResults=btn("Select",this::selectMultipleResults);weighted(resultControls,selectResults);moreResults=btn("Load more",this::loadMoreResults);weighted(resultControls,moreResults);root.addView(resultControls);resultControls.setVisibility(View.GONE);bulkRemove=btn("Select songs",()->{selectingSaved=!selectingSaved;if(!selectingSaved)selectedSaved.clear();render();});root.addView(bulkRemove);bulkRemove.setVisibility(View.GONE);savedActions=col();LinearLayout top=row();savedCount=text("0 selected",13,MUTED);weighted(top,savedCount);savedAll=btn("Select all",()->{for(JSONObject t:adapter.rows){String id=t.optString("id");if(savedEligible(id))selectedSaved.add(id);}render();});weighted(top,savedAll);weighted(top,btn("Clear",()->{selectedSaved.clear();render();}));savedActions.addView(top);LinearLayout bottom=row();savedGroup=btn("Add to…",()->bulkGroupType(new ArrayList<>(selectedSaved)));weighted(bottom,savedGroup);savedDelete=btn("Remove",()->confirmRemoval(new ArrayList<>(selectedSaved)));weighted(bottom,savedDelete);savedActions.addView(bottom);root.addView(savedActions);savedActions.setVisibility(View.GONE);}
     boolean savedEligible(String id){DownloadItem job=downloadItems.get(id);return indexed(id)&&!DeviceMusic.isDevice(id)&&(job==null||job.finished);}
     boolean savedSelectionPage(){return !visualPage&&(tab.equals("saved")||tab.equals("all"));}
-    void refreshSavedSelection(){if(bulkRemove==null||savedActions==null)return;boolean page=savedSelectionPage();if(!page){selectingSaved=false;selectedSaved.clear();}selectedSaved.removeIf(id->!savedEligible(id));bulkRemove.setVisibility(page&&!browse.saved.isEmpty()?View.VISIBLE:View.GONE);bulkRemove.setText(selectingSaved?"Done selecting":"Select songs");savedActions.setVisibility(page&&selectingSaved?View.VISIBLE:View.GONE);long selectedBytes=0;for(String id:selectedSaved)selectedBytes+=browse.lengths.getOrDefault(id,0L);savedCount.setText(selectedSaved.size()+" selected · "+mb(selectedBytes));savedGroup.setEnabled(!selectedSaved.isEmpty());savedDelete.setEnabled(!selectedSaved.isEmpty());}
+    void refreshSavedSelection(){if(selectingSaved)compactHeader(false,false);if(bulkRemove==null||savedActions==null)return;boolean page=savedSelectionPage();if(!page){selectingSaved=false;selectedSaved.clear();}selectedSaved.removeIf(id->!savedEligible(id));bulkRemove.setVisibility(page&&!browse.saved.isEmpty()?View.VISIBLE:View.GONE);bulkRemove.setText(selectingSaved?"Done selecting":"Select songs");savedActions.setVisibility(page&&selectingSaved?View.VISIBLE:View.GONE);long selectedBytes=0;for(String id:selectedSaved)selectedBytes+=browse.lengths.getOrDefault(id,0L);savedCount.setText(selectedSaved.size()+" selected · "+mb(selectedBytes));savedGroup.setEnabled(!selectedSaved.isEmpty());savedDelete.setEnabled(!selectedSaved.isEmpty());}
     void savedTrackMore(String id){ArrayList<String> actions=new ArrayList<>(Arrays.asList(lib.get(id).optBoolean("favorite")?"Remove favorite":"Favorite","Add to playlist","Move to folder","Edit track details"));if(!DeviceMusic.isDevice(id))actions.add("Remove saved audio");if(!videoId(lib.get(id)).isEmpty()){actions.add("Stream online");if(BuildConfig.FULL)actions.add("Repair / download complete song");}if(BuildConfig.FULL){actions.add("Play next");actions.add("Add to queue");}actions.add("Separate vocals & instrumental");new RelayDialog(this).setTitle(lib.get(id).optString("title","Song")).setItems(actions.toArray(new String[0]),(d,i)->{String action=actions.get(i);if(action.equals("Separate vocals & instrumental")){splitSong(id);return;}if(action.equals("Play next")||action.equals("Add to queue")){enqueue520(id,action.equals("Play next"));return;}if(i==0){lib.patch(id,"favorite",!lib.get(id).optBoolean("favorite"));render();}else if(i==1)chooseGroup("playlists",id);else if(i==2)chooseGroup("folder",id);else if(i==3)editDetails(id);else if(action.equals("Remove saved audio"))confirmRemoval(Collections.singletonList(id));else if(action.equals("Stream online"))playOnline(lib.get(id),false);else saveStandalone(lib.get(id));}).setNegativeButton("Close",null).show();}
     void bulkGroupType(ArrayList<String> ids){if(ids.isEmpty())return;new RelayDialog(this).setTitle("Organize "+ids.size()+" songs").setItems(new String[]{"Add to playlist","Move to folder"},(d,i)->bulkChooseGroup(i==0?"playlists":"folder",ids)).setNegativeButton("Cancel",null).show();}
     void bulkChooseGroup(String field,ArrayList<String> ids){ArrayList<String> names=new ArrayList<>(groupNames(field));if(field.equals("folder"))names.add(0,"No folder");names.add("+ Create new");new RelayDialog(this).setTitle(field.equals("folder")?"Move to folder":"Add to playlist").setItems(names.toArray(new String[0]),(d,i)->{if(i==names.size()-1){EditText input=new EditText(this);input.setSingleLine(true);new RelayDialog(this).setTitle("Create group").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Create",(a,b)->{String name=input.getText().toString().trim();if(name.isEmpty()||name.length()>80||name.contains(",")){note("Use 1–80 characters without commas");return;}TreeSet<String> groups=groupNames(field);groups.add(name);lib.prefs.edit().putStringSet("groups:"+field,groups).apply();applyBulkGroup(field,name,ids);}).show();}else applyBulkGroup(field,field.equals("folder")&&i==0?"":names.get(i),ids);}).setNegativeButton("Cancel",null).show();}
@@ -1472,7 +1548,7 @@ public class MainActivity extends Activity {
         });
         transition520.start();
     }
-    void finishTheme(int color){themedAccent=lightAppearance?lightTint(color):color;color=themedAccent;tintFull(root,color);updateBadge();if(fullHeader!=null)fullHeader.setBackground(glassSurface(21));refreshPlayerBackground();if(inlineLyric!=null){inlineLyric.setTextColor(lightAppearance?TEXT:Color.WHITE);inlineLyric.setShadowLayer(lightAppearance?0:dp(3),0,dp(1),0x88000000);}if(seek!=null){seek.setProgressTintList(android.content.res.ColorStateList.valueOf(color));seek.setThumbTintList(android.content.res.ColorStateList.valueOf(color));}if(meter!=null)meter.setProgressTintList(android.content.res.ColorStateList.valueOf(color));if(nowPlay!=null){styleTransport(nowPlay);styleTransport(miniPlay);}updateRepeat();updateFullPage();if(adapter!=null)adapter.notifyDataSetChanged();}
+    void finishTheme(int color){themedAccent=lightAppearance?lightTint(color):color;color=themedAccent;tintFull(root,color);updateBadge();if(fullHeader!=null)fullHeader.setBackground(glassSurface(21));refreshPlayerBackground();if(inlineLyric!=null){inlineLyric.setTextColor(lightAppearance?TEXT:Color.WHITE);inlineLyric.setShadowLayer(lightAppearance?0:dp(3),0,dp(1),0x88000000);}if(seek!=null){seek.setProgressTintList(android.content.res.ColorStateList.valueOf(color));seek.setThumbTintList(android.content.res.ColorStateList.valueOf(color));}if(meter!=null)meter.setProgressTintList(android.content.res.ColorStateList.valueOf(color));if(nowPlay!=null){styleTransport(nowPlay);styleTransport(miniPlay);orderStyle();}updateRepeat();updateFullPage();if(adapter!=null)adapter.notifyDataSetChanged();}
     void themeTrack(String id){if(id.isEmpty()){themedColor=INK;applyTrackTheme(MINT);return;}int cached=CoverArt.trackAccent(lib,null,id);themedColor=lightAppearance?blend(Color.WHITE,cached,.15f):Color.rgb(14+Color.red(cached)/6,20+Color.green(cached)/6,27+Color.blue(cached)/6);applyTrackTheme(blend(cached,Color.WHITE,.33f));searchIO.execute(()->{android.graphics.Bitmap b=CoverArt.loadFor(lib,id);int c=CoverArt.trackAccent(lib,b,id);int dark=Color.rgb(14+Color.red(c)/6,20+Color.green(c)/6,27+Color.blue(c)/6);ui.post(()->{if(!closed&&id.equals(PlaybackService.currentId)){themedColor=lightAppearance?blend(Color.WHITE,c,.15f):dark;applyTrackTheme(blend(c,Color.WHITE,.33f));updateSystemBars();}});});}
     boolean localTab(){return tab.equals("all")||tab.equals("local")||tab.equals("saved")||tab.equals("favorites")||tab.equals("recent");}
     void rememberSearch(String q){if(!MusicDiscovery.query(q))return;try{JSONArray prior=new JSONArray(lib.prefs.getString("recentQueries","[]"));JSONArray next=new JSONArray();next.put(q);for(int i=0;i<prior.length()&&next.length()<8;i++)if(!q.equalsIgnoreCase(prior.optString(i)))next.put(prior.optString(i));lib.prefs.edit().putString("recentQueries",next.toString()).apply();recommendations();}catch(Exception ignored){}}
@@ -1492,7 +1568,7 @@ public class MainActivity extends Activity {
         view.setVerticalFadingEdgeEnabled(false);
         return view;
     }
-    void updateVisual(){boolean changed=visualTransitionPage!=visualPage;visualTransitionPage=visualPage;refreshSavedSelection();if(resultControls!=null)resultControls.setVisibility(!visualPage&&(tab.equals("search")||tab.equals("discover"))&&remote.length()>0?View.VISIBLE:View.GONE);if(spectrum==null)return;root.setClipChildren(!visualPage);root.setClipToPadding(!visualPage);if(!visualPage){readingLyrics=false;spectrum.animate().cancel();spectrum.setTranslationX(0);}if(BuildConfig.FULL)updateFullPage();list.setVisibility(visualPage?View.GONE:View.VISIBLE);spectrum.setVisibility(visualPage&&!readingLyrics?View.VISIBLE:View.GONE);if(visualPage&&!readingLyrics&&visible&&!isInPictureInPictureMode())spectrum.start();else spectrum.stop();syncBeat();if(BuildConfig.FULL)updateFullPage();if(BuildConfig.FULL&&changed&&!visualPage)refreshTransfers();if(changed&&BuildConfig.FULL&&root!=null){root.animate().cancel();root.setTranslationY(0);root.setAlpha(1);if(!lib.prefs.getBoolean("reduceMotion",false)&&android.animation.ValueAnimator.areAnimatorsEnabled()&&!isInPictureInPictureMode()){root.setAlpha(.55f);root.animate().alpha(1).setDuration(230).start();}}}
+    void updateVisual(){if(visualPage)compactHeader(false,false);boolean changed=visualTransitionPage!=visualPage;visualTransitionPage=visualPage;refreshSavedSelection();if(resultControls!=null)resultControls.setVisibility(!visualPage&&(tab.equals("search")||tab.equals("discover"))&&remote.length()>0?View.VISIBLE:View.GONE);if(spectrum==null)return;root.setClipChildren(!visualPage);root.setClipToPadding(!visualPage);if(!visualPage){readingLyrics=false;spectrum.animate().cancel();spectrum.setTranslationX(0);}if(BuildConfig.FULL)updateFullPage();list.setVisibility(visualPage?View.GONE:View.VISIBLE);spectrum.setVisibility(visualPage&&!readingLyrics?View.VISIBLE:View.GONE);if(visualPage&&!readingLyrics&&visible&&!isInPictureInPictureMode())spectrum.start();else spectrum.stop();syncBeat();if(BuildConfig.FULL)updateFullPage();if(BuildConfig.FULL&&changed&&!visualPage)refreshTransfers();if(changed&&BuildConfig.FULL&&root!=null){root.animate().cancel();root.setTranslationY(0);root.setAlpha(1);if(!lib.prefs.getBoolean("reduceMotion",false)&&android.animation.ValueAnimator.areAnimatorsEnabled()&&!isInPictureInPictureMode()){root.setAlpha(.55f);root.animate().alpha(1).setDuration(230).start();}}}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==57){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)bluetoothSetup();else note("Bluetooth permission denied");}if(request==56){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)directDialog();else note("Wi-Fi Direct permission denied");}if(request==53){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)scanDeviceMusic();else note("Music permission denied");}}
     void miniPlayer(){if(!BuildConfig.FULL)return;if(!getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)){note("This phone does not support picture-in-picture. Use the playback notification.");return;}if(PlaybackService.currentId.isEmpty()){note("Play a track first");return;}try{visualPage=true;updateVisual();enterPictureInPictureMode(new PictureInPictureParams.Builder().setAspectRatio(new android.util.Rational(16,9)).build());}catch(Exception e){error(e);}}
     @Override public void onPictureInPictureModeChanged(boolean pip,android.content.res.Configuration config){super.onPictureInPictureModeChanged(pip,config);if(spectrum==null)return;if(BuildConfig.FULL){visualPage=true;updateVisual();return;}for(int i=0;i<root.getChildCount();i++){View v=root.getChildAt(i);if(v!=spectrum)v.setVisibility(pip?View.GONE:View.VISIBLE);}if(!pip){transferMeter.setVisibility(SyncService.running?View.VISIBLE:View.GONE);visualPage=true;updateVisual();}else {spectrum.setVisibility(View.VISIBLE);spectrum.stop();}}
@@ -1512,7 +1588,7 @@ public class MainActivity extends Activity {
         float x=event.getRawX(),y=event.getRawY();
         if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
             downRawX=x;downRawY=y;int[] pos=new int[2];player.getLocationOnScreen(pos);
-            opening=!visualPage&&y>=pos[1]&&!PlaybackService.currentId.isEmpty();
+            opening=!collapsed&&!visualPage&&y>=pos[1]&&!PlaybackService.currentId.isEmpty();
             closing=visualPage&&y<pos[1]&&(!readingLyrics||verses==null||!verses.canScrollVertically(-1));
         }else if(event.getActionMasked()==MotionEvent.ACTION_CANCEL||event.getPointerCount()>1)opening=closing=false;
         else if(event.getActionMasked()==MotionEvent.ACTION_UP&&(opening||closing)){

@@ -14,3 +14,23 @@ vm.runInContext('loadVisualArtwork(t,1,accept)',c);const stale=requests.at(-1);c
 vm.runInContext('loadVisualArtwork(t,2,accept)',c);requests.at(-1).finish(1280,720);assert.match(accepted[1],/maxresdefault/);
 c.navigator.onLine=false;vm.runInContext('loadVisualArtwork(t,2,accept)',c);requests.at(-1).finish(320,180);assert.equal(accepted[2],t.art);
 console.log('HD artwork selection, placeholder rejection, fallback, offline source and stale-track guard passed');
+// A delayed HD request must neither gate the thumbnail nor replace the next track.
+const start=s.indexOf('function refreshVisualArt(');
+vm.runInContext(s.slice(start,s.indexOf('\n}',start)+2),c);
+const cover={replaceChildren(img){this.image=img}};
+c.$=id=>id==='visualCover'?cover:{};
+c.current=t;c.navigator.onLine=true;
+const open=()=>vm.runInContext('refreshVisualArt(current)',c);
+open();
+const [thumb,hd]=requests.slice(-2);
+assert.equal(thumb.url,t.art);thumb.finish(320,180);assert.equal(cover.image,thumb);
+hd.finish(1280,720);assert.equal(cover.image,hd);
+open();
+const [lateThumb,earlyHD]=requests.slice(-2);
+earlyHD.finish(1280,720);lateThumb.finish(320,180);assert.equal(cover.image,earlyHD);
+open();
+const [oldPreview,oldHD]=requests.slice(-2);
+c.current={id:'local-1',art:'data:image/png;base64,abc'};open();
+const local=requests.at(-1);local.finish(192,192);oldPreview.finish(320,180);oldHD.finish(1280,720);
+assert.equal(cover.image,local);
+console.log('Progressive cover and rapid track changes passed');

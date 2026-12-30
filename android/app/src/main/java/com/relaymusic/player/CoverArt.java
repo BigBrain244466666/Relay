@@ -59,6 +59,7 @@ final class CoverArt {
         });
         deferred.clear();
     }
+    Bitmap preview(String id){return cache.get(id);}
     void bindRow(ImageView view,String id){
         if(closed)return;
         deferred.remove(view);
