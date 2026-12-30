@@ -294,7 +294,8 @@ jobs:
           if-no-files-found: error
   release:
     name: Publish version release
-    if: startsWith(github.ref, 'refs/tags/v')    needs: [desktop, android, macos, windows-identity]
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [desktop, android, macos, windows-identity]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -332,8 +333,9 @@ jobs:
 
   web-prepare:
     name: Prepare web edition (opt-in)
-    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.RELAY_PAGES == 'true' }}
-    if: ${{ startsWith(github.ref, 'refs/tags/v') && vars.RELAY_PAGES == 'true' }}    runs-on: ubuntu-latest
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && vars.RELAY_PAGES == 'true' }}
+    needs: [release]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: read
