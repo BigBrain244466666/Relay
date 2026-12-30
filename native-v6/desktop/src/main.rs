@@ -199,7 +199,7 @@ impl eframe::App for App {
             if show_halo {
                 let level=if self.player.playing(){self.player.level()}else{0.0};
                 for i in (1..7).rev(){let a=20+i*4; p.circle_stroke(center,radius+level*size*0.14,Stroke::new(i as f32*3.0,Color32::from_rgba_unmultiplied(138,120,255,a)));}
-                p.circle_stroke(center,radius+level*size*0.14,Stroke::new(3.0,Color32::from_rgb(204,192,255)));
+                p.circle_stroke(center,radius+level*size*0.14,Stroke::new(3.0_f32,Color32::from_rgb(204,192,255)));
                 ui.label("Audio-level halo • timing not calibrated");
             }
             if self.bench.is_some(){ui.label("Generated test signal (muted)");}else if let Some(t)=self.selected.and_then(|i|self.lib.tracks.get(i)){ui.heading(&t.title);ui.label(&t.artist);ui.label(&t.album);}
@@ -245,3 +245,4 @@ mod import_tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
+
