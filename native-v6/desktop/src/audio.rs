@@ -47,6 +47,7 @@ impl Player {
     pub fn stop(&mut self){if let Some(s)=self.sink.take(){s.stop();}self.stream=None;self.duration=0.0;self.meter.store(0,Ordering::Relaxed);}
     pub fn toggle(&self)->bool{if let Some(s)=&self.sink{if s.is_paused(){s.play()}else{s.pause()}true}else{false}}
     pub fn playing(&self)->bool{self.sink.as_ref().map(|s|!s.is_paused()&&!s.empty()).unwrap_or(false)}
+    pub fn paused(&self)->bool{self.sink.as_ref().map(|s|s.is_paused()&&!s.empty()).unwrap_or(false)}
     pub fn finished(&self)->bool{self.sink.as_ref().map(Sink::empty).unwrap_or(false)}
     pub fn set_volume(&mut self,value:f32){self.volume=value.clamp(0.0,1.0);if let Some(s)=&self.sink{s.set_volume(self.volume)}}
     pub fn position(&self)->f32{self.sink.as_ref().map(|s|s.get_pos().as_secs_f32()).unwrap_or(0.0)}

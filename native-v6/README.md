@@ -1,4 +1,6 @@
-# Relay Music 6.0 native Rust — alpha.1 source prototype
+# Relay Music 6.0 native Rust — alpha.1.1 source prototype
+
+**Alpha 1.1:** native file/folder selectors, drag-and-drop, incremental read-only imports and exportable Windows diagnostics. See docs/ALPHA-1.1.md for the new workflow, verification status and test instructions.
 
 **Status:** authored, not Rust-compiled or run. The current Windows environment has no Rust/Cargo and cannot resolve GitHub. This is not a stable release or replacement for 5.21.2. Keep using 5.21.2 for ordinary listening.
 

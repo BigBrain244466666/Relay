@@ -1,9 +1,10 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod audio;
+mod diagnostics;
 use eframe::egui::{self, Color32, RichText, Vec2, Stroke};
 use relay_core::{Library,Queue,Track};
 use serde::Deserialize;
-use std::{path::{Path,PathBuf}, sync::mpsc, time::Duration};
+use std::{path::{Path,PathBuf}, sync::mpsc, time::{Duration,Instant}};
 
 #[derive(Deserialize)]
 struct Manifest { schema: String, tracks: Vec<Imported> }
@@ -17,42 +18,64 @@ fn read_manifest(path:&Path)->Result<Library,String> {
     let mut lib=Library::default();
     for row in m.tracks {
         if !row.path.is_absolute() || !row.path.is_file() {lib.warnings.push(format!("Missing {}",row.id));continue}
-        lib.tracks.push(Track::new(row.id,row.path,row.title,row.artist));
+        match row.path.canonicalize(){Ok(path)=>lib.tracks.push(Track::new(row.id,path,row.title,row.artist)),Err(e)=>lib.warnings.push(format!("Unavailable {}: {e}",row.id))}
     }
     Ok(lib)
 }
+fn import_paths(paths:&[PathBuf])->Library{
+    let mut lib=Library::default();
+    let mut audio=Vec::new();
+    for path in paths{
+        if path.extension().and_then(|s|s.to_str()).map(|s|s.eq_ignore_ascii_case("json")).unwrap_or(false)&&path.is_file(){
+            match read_manifest(path){Ok(m)=>{lib.merge(m);},Err(e)=>lib.warnings.push(format!("Manifest {}: {e}",path.display()))}
+        }else{audio.push(path.clone());}
+    }
+    lib.merge(Library::from_paths(&audio));lib
+}
 struct App {
     lib: Library, results:Vec<usize>, q:Queue, query:String, input:String,
-    pending:Option<mpsc::Receiver<Result<Library,String>>>, status:String,
+    pending:Option<mpsc::Receiver<(Library,f64)>>, status:String, error:bool, import_warnings:Vec<String>,
     player:audio::Player, selected:Option<usize>, artwork:Option<egui::TextureHandle>,
+    diag:diagnostics::Diagnostics,
 }
 impl App {
-    fn new(cc:&eframe::CreationContext<'_>)->Self {
+    fn new(cc:&eframe::CreationContext<'_>,start:Instant)->Self {
         let mut v=egui::Visuals::dark();
         v.panel_fill=Color32::from_rgb(14,19,34);
         v.window_fill=Color32::from_rgb(22,29,47);
         v.selection.bg_fill=Color32::from_rgb(72,66,135);
         cc.egui_ctx.set_visuals(v);
-        Self{lib:Library::default(),results:vec![],q:Queue::default(),query:String::new(),input:String::new(),pending:None,status:"Choose a music folder or exported Relay manifest".into(),player:audio::Player::new(),selected:None,artwork:None}
+        Self{lib:Library::default(),results:vec![],q:Queue::default(),query:String::new(),input:String::new(),pending:None,status:"Add files, add a folder, or drop music here.".into(),error:false,import_warnings:vec![],player:audio::Player::new(),selected:None,artwork:None,diag:diagnostics::Diagnostics::new(start)}
     }
-    fn load(&mut self,ctx:&egui::Context) {
-        let path=PathBuf::from(self.input.trim().trim_matches('"'));
-        if self.input.trim().is_empty(){return}
+    fn load(&mut self,ctx:&egui::Context,paths:Vec<PathBuf>) {
+        if self.pending.is_some(){self.status="An import is already running; try again when it finishes.".into();self.error=true;return}
+        if paths.is_empty(){self.status="No files selected.".into();self.error=false;self.diag.event("selection_cancelled",None);return}
+        self.diag.event("import_started",Some(paths.len() as f64));
         let (tx,rx)=mpsc::channel(); let ctx=ctx.clone();
-        self.pending=Some(rx); self.status="Indexing…".into();
+        self.pending=Some(rx); self.status="Indexing files…".into();self.error=false;self.import_warnings.clear();
         std::thread::spawn(move|| {
-            let result=if path.is_file(){read_manifest(&path)}else{Library::scan(&path).map_err(|e|e.to_string())};
-            let _=tx.send(result);ctx.request_repaint();
+            let start=Instant::now();let result=import_paths(&paths);
+            let _=tx.send((result,start.elapsed().as_secs_f64()*1000.0));ctx.request_repaint();
         });
+    }
+    fn pick_folder(&mut self,ctx:&egui::Context){
+        let paths=rfd::FileDialog::new().set_title("Choose a music folder").pick_folder().into_iter().collect();
+        self.load(ctx,paths);
+    }
+    fn pick_files(&mut self,ctx:&egui::Context){
+        let paths=rfd::FileDialog::new().set_title("Choose audio files").add_filter("Audio and Relay manifests",&["mp3","wav","flac","ogg","m4a","aac","opus","audio","json"]).pick_files().unwrap_or_default();
+        self.load(ctx,paths);
     }
     fn play(&mut self,index:usize,ctx:&egui::Context) {
         let Some(t)=self.lib.tracks.get(index) else{return};
+        let started=Instant::now();
         match self.player.open(&t.path) {
             Ok(())=>{
-                self.selected=Some(index);self.status=format!("Playing {}",t.title);
+                self.selected=Some(index);self.status=format!("Playing {}",t.title);self.error=false;
+                self.diag.event("playback_engine_open_ms",Some(started.elapsed().as_secs_f64()*1000.0));
                 self.artwork=cover(ctx,&t.path);
             },
-            Err(e)=>{self.status=e;self.selected=None;self.artwork=None;}
+            Err(e)=>{self.status=e;self.error=true;self.selected=None;self.artwork=None;self.diag.event("playback_open_error",None);}
         }
     }
 }
@@ -74,22 +97,53 @@ impl eframe::App for App {
     fn update(&mut self,ctx:&egui::Context,_:&mut eframe::Frame) {
         if let Some(rx)=&self.pending {
             match rx.try_recv() {
-                Ok(Ok(lib))=>{self.player.stop();self.selected=None;self.artwork=None;self.q=Queue::default();self.lib=lib;self.results=self.lib.search(&self.query);self.status=format!("{} tracks • {} warnings",self.lib.tracks.len(),self.lib.warnings.len());self.pending=None;}
-                Ok(Err(e))=>{self.status=e;self.pending=None;}
-                Err(mpsc::TryRecvError::Disconnected)=>{self.status="Index worker stopped".into();self.pending=None;}
+                Ok((mut lib,ms))=>{
+                    let found=lib.tracks.len();self.import_warnings=std::mem::take(&mut lib.warnings);
+                    let added=self.lib.merge(lib);self.results=self.lib.search(&self.query);
+                    self.status=format!("Added {added} tracks; {} duplicates; {} total; {} warnings ({ms:.0} ms)",found-added,self.lib.tracks.len(),self.import_warnings.len());
+                    self.error=!self.import_warnings.is_empty()||found==0;
+                    if found==0&&self.import_warnings.is_empty(){self.status="No supported audio found.".into();}
+                    self.diag.track_count=self.lib.tracks.len();self.diag.event("import_index_ms",Some(ms));self.diag.event("import_added_tracks",Some(added as f64));self.diag.event("import_warning_count",Some(self.import_warnings.len() as f64));self.pending=None;
+                }
+                Err(mpsc::TryRecvError::Disconnected)=>{self.status="Index worker stopped unexpectedly".into();self.error=true;self.diag.event("import_worker_disconnected",None);self.pending=None;}
                 Err(mpsc::TryRecvError::Empty)=>{}
             }
+        }
+        let dropped=ctx.input(|i|i.raw.dropped_files.clone());
+        if !dropped.is_empty(){
+            let paths=dropped.into_iter().filter_map(|f|f.path).collect();
+            self.load(ctx,paths);
         }
         if self.player.finished() {
             self.player.stop();
             if let Some(i)=self.q.advance(){self.play(i,ctx)}else{self.status="Queue complete".into();}
         }
         egui::TopBottomPanel::top("header").show(ctx,|ui|{
-            ui.add_space(8.0);ui.heading(RichText::new("Relay Music").size(26.0));ui.label("Native Rust • Alpha 1");
+            ui.add_space(8.0);ui.heading(RichText::new("Relay Music").size(26.0));ui.label("Native Rust • Alpha 1.1");
             ui.horizontal(|ui|{
-                ui.add(egui::TextEdit::singleline(&mut self.input).hint_text("Music folder or migration manifest.json").desired_width(420.0));
-                if ui.add_enabled(self.pending.is_none(),egui::Button::new("Open")).clicked(){self.load(ctx);}
-            });ui.small(&self.status);ui.add_space(6.0);
+                let ready=self.pending.is_none();
+                if ui.add_enabled(ready,egui::Button::new("Add folder")).clicked(){self.pick_folder(ctx);}
+                if ui.add_enabled(ready,egui::Button::new("Add files")).clicked(){self.pick_files(ctx);}
+                if ui.button("Export diagnostics").clicked(){
+                    if let Some(path)=rfd::FileDialog::new().set_title("Save local diagnostic report").add_filter("JSON",&["json"]).set_file_name("relay-alpha-1.1-diagnostics.json").save_file(){
+                        match self.diag.export(&path){Ok(())=>{self.status="Diagnostic report saved.".into();self.error=false;},Err(e)=>{self.status=e;self.error=true;}}
+                    }
+                }
+            });
+            ui.horizontal(|ui|{
+                let response=ui.add(egui::TextEdit::singleline(&mut self.input).hint_text("Or paste a folder, audio file, or manifest path").desired_width((ui.available_width()-110.0).max(100.0)));
+                let enter=response.lost_focus()&&ui.input(|i|i.key_pressed(egui::Key::Enter));
+                if ui.add_enabled(self.pending.is_none(),egui::Button::new("Open path")).clicked() || (enter&&self.pending.is_none()){
+                    let path=self.input.trim().trim_matches('"').to_string();
+                    if path.is_empty(){self.pick_folder(ctx);}else{self.load(ctx,vec![PathBuf::from(path)]);}
+                }
+            });
+            if self.error{ui.colored_label(Color32::from_rgb(255,170,130),&self.status);}else{ui.label(&self.status);}
+            if self.pending.is_some(){ui.spinner();}
+            if !self.import_warnings.is_empty(){ui.collapsing("Import details",|ui|{egui::ScrollArea::vertical().max_height(125.0).show(ui,|ui|{for w in &self.import_warnings{ui.small(w);}});});}
+            ui.small(self.diag.display());
+            if let Some(e)=&self.diag.log_error{ui.small(format!("Automatic event logging unavailable: {e}"));}
+            ui.add_space(6.0);
         });
         egui::TopBottomPanel::bottom("transport").show(ctx,|ui|{
             ui.add_space(6.0);
@@ -99,7 +153,7 @@ impl eframe::App for App {
                     if !self.player.toggle(){if let Some(i)=self.selected.or_else(||self.results.first().copied()){self.q.replace(self.results.clone(),i);self.play(i,ctx)}}
                 }
                 if ui.button("Next").clicked(){if let Some(i)=self.q.advance(){self.play(i,ctx)}}
-                if ui.button("Stop").clicked(){self.player.stop();}
+                if ui.button("Stop").clicked(){self.player.stop();self.diag.event("playback_stopped",None);}
                 let mut vol=self.player.volume;
                 if ui.add(egui::Slider::new(&mut vol,0.0..=1.0).text("Volume")).changed(){self.player.set_volume(vol);}
             });
@@ -107,7 +161,7 @@ impl eframe::App for App {
             if duration>0.0 {
                 let mut value=pos.min(duration);
                 let response=ui.add(egui::Slider::new(&mut value,0.0..=duration).text("Seconds"));
-                if response.drag_stopped() || (response.changed()&&!response.dragged()){if let Err(e)=self.player.seek(value){self.status=e;}}
+                if response.drag_stopped() || (response.changed()&&!response.dragged()){if let Err(e)=self.player.seek(value){self.status=e;self.error=true;self.diag.event("seek_error",None);}}
             } else {ui.label(format!("{pos:.0} s"));}
             ui.add_space(6.0);
         });
@@ -129,7 +183,7 @@ impl eframe::App for App {
         });
         egui::CentralPanel::default().show(ctx,|ui|{
             ui.heading("Library");
-            if ui.add(egui::TextEdit::singleline(&mut self.query).hint_text("Search tracks").desired_width(f32::INFINITY)).changed(){self.results=self.lib.search(&self.query);}
+            if ui.add(egui::TextEdit::singleline(&mut self.query).hint_text("Search tracks").desired_width(f32::INFINITY)).changed(){let start=Instant::now();self.results=self.lib.search(&self.query);self.diag.event("search_ms",Some(start.elapsed().as_secs_f64()*1000.0));}
             ui.small(format!("{} results",self.results.len()));
             let mut choose=None;
             egui::ScrollArea::vertical().show_rows(ui,36.0,self.results.len(),|ui,range|{
@@ -137,10 +191,32 @@ impl eframe::App for App {
             });
             if let Some(i)=choose{self.q.replace(self.results.clone(),i);self.play(i,ctx);}
         });
-        if self.player.playing(){ctx.request_repaint_after(Duration::from_millis(16));}
+        self.diag.first_frame();
+        self.diag.sample(if self.pending.is_some(){"importing"}else if self.player.playing(){"playback_with_halo"}else if self.player.paused(){"paused"}else{"idle"});
+        ctx.request_repaint_after(if self.player.playing(){Duration::from_millis(16)}else{Duration::from_secs(1)});
     }
 }
 fn main()->eframe::Result<()>{
-    let options=eframe::NativeOptions{renderer:eframe::Renderer::Wgpu,viewport:egui::ViewportBuilder::default().with_inner_size([1100.0,720.0]).with_min_inner_size([760.0,480.0]),..Default::default()};
-    eframe::run_native("Relay Music — Native Alpha",options,Box::new(|cc|Ok(Box::new(App::new(cc)))))
+    let start=Instant::now();
+    let options=eframe::NativeOptions{renderer:eframe::Renderer::Wgpu,viewport:egui::ViewportBuilder::default().with_drag_and_drop(true).with_inner_size([1100.0,720.0]).with_min_inner_size([760.0,480.0]),..Default::default()};
+    eframe::run_native("Relay Music — Native Alpha 1.1",options,Box::new(move |cc|Ok(Box::new(App::new(cc,start)))))
+}
+#[cfg(test)]
+mod import_tests {
+    use super::*;
+    #[test]
+    fn file_and_manifest_are_distinct_inputs() {
+        let dir=std::env::temp_dir().join(format!("relay-alpha-import-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        std::fs::create_dir(&dir).unwrap();
+        let audio=dir.join("fixture.wav");
+        std::fs::write(&audio,b"fixture only").unwrap();
+        let manifest=dir.join("manifest.json");
+        std::fs::write(&manifest,serde_json::to_vec(&serde_json::json!({"schema":"relay-v5-readonly-1","tracks":[{"id":"original-id","title":"Original","artist":"Creator","path":audio}]})).unwrap()).unwrap();
+        let lib=import_paths(&[manifest,audio.clone(),dir.join("bad.mp3")]);
+        assert_eq!(lib.tracks.len(),1);
+        assert_eq!(lib.tracks[0].id,"original-id");
+        assert_eq!(lib.warnings.len(),1);
+        assert_eq!(std::fs::read(audio).unwrap(),b"fixture only");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

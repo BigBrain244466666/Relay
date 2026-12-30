@@ -21,6 +21,37 @@ pub struct Library {
     pub warnings: Vec<String>,
 }
 impl Library {
+    /// Add explicit file or directory inputs without moving or copying audio.
+    pub fn from_paths(paths: &[PathBuf]) -> Self {
+        let mut out=Self::default();
+        for path in paths {
+            if path.is_dir() {
+                match Self::scan(path) {
+                    Ok(mut lib)=>{if lib.tracks.is_empty(){out.warnings.push(format!("No supported audio found in {}",path.display()));} out.tracks.append(&mut lib.tracks);out.warnings.append(&mut lib.warnings);}
+                    Err(e)=>out.warnings.push(format!("{}: {e}",path.display())),
+                }
+            } else if path.is_file() && is_audio(path) {
+                match path.canonicalize() {
+                    Ok(path)=>{
+                        let title=path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                        out.tracks.push(Track::new(path.to_string_lossy().into_owned(),path,title,String::new()));
+                    }
+                    Err(e)=>out.warnings.push(format!("{}: {e}",path.display())),
+                }
+            } else {out.warnings.push(format!("Not a supported audio file or folder: {}",path.display()));}
+        }
+        let mut seen=HashSet::new();
+        out.tracks.retain(|t|seen.insert(t.path.clone()));
+        out
+    }
+    /// Append only: existing positional track indices and active queue remain valid.
+    pub fn merge(&mut self, incoming: Self) -> usize {
+        let mut seen: HashSet<PathBuf>=self.tracks.iter().map(|t|t.path.clone()).collect();
+        let before=self.tracks.len();
+        for t in incoming.tracks {if seen.insert(t.path.clone()){self.tracks.push(t);}}
+        self.warnings.extend(incoming.warnings);
+        self.tracks.len()-before
+    }
     pub fn scan(root: &Path) -> std::io::Result<Self> {
         if !root.is_dir() { return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput,"Choose a directory")); }
         let mut out = Self::default();
@@ -63,7 +94,7 @@ impl Library {
             words.iter().all(|word| t.search_key.contains(word)).then_some(i)).collect()
     }
 }
-fn is_audio(path: &Path) -> bool {
+pub fn is_audio(path: &Path) -> bool {
     path.extension().and_then(|v| v.to_str()).map(|v|
         matches!(v.to_ascii_lowercase().as_str(), "mp3"|"wav"|"flac"|"ogg"|"m4a"|"aac"|"opus"|"audio"))
         .unwrap_or(false)
@@ -110,5 +141,24 @@ mod tests {
         let mut q = Queue::default();
         assert_eq!(q.replace(vec![1], 9), None);
         assert_eq!(q.advance(), None);
+    }
+    #[test] fn folder_files_mixed_duplicates_and_invalid_paths() {
+        use std::time::{SystemTime,UNIX_EPOCH};
+        let root=std::env::temp_dir().join(format!("relay-import-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+        let nested=root.join("nested");
+        fs::create_dir_all(&nested).unwrap();
+        let a=root.join("a.MP3");let b=nested.join("B.wav");
+        fs::write(&a,b"fixture").unwrap();fs::write(&b,b"fixture").unwrap();
+        let unsupported=root.join("note.txt"); fs::write(&unsupported,b"fixture").unwrap();
+        let lib=Library::from_paths(&[a.clone(),root.clone(),b.clone(),unsupported,root.join("missing.mp3")]);
+        assert_eq!(lib.tracks.len(),2);
+        assert_eq!(lib.warnings.len(),2);
+        let mut existing=Library::from_paths(&[b.clone()]);
+        let old=existing.tracks[0].path.clone();
+        assert_eq!(existing.merge(lib),1);
+        assert_eq!(existing.tracks[0].path,old);
+        assert_eq!(existing.search("a").len(),1);
+        assert_eq!(fs::read(a).unwrap(),b"fixture");
+        fs::remove_dir_all(root).unwrap();
     }
 }

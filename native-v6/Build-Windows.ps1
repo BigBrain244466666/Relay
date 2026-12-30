@@ -9,6 +9,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Core tests failed' }
 cargo run --manifest-path core/Cargo.toml --release --example benchmark
 if ($LASTEXITCODE -ne 0) { throw 'Benchmark failed' }
 $buildArgs=@('build','--manifest-path','desktop/Cargo.toml')
+cargo test --manifest-path desktop/Cargo.toml
+if ($LASTEXITCODE -ne 0) { throw 'Desktop tests failed' }
 if ($Release) { $buildArgs += '--release' }
 & cargo @buildArgs
 if ($LASTEXITCODE -ne 0) { throw 'Desktop compilation failed' }
