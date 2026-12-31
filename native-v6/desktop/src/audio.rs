@@ -1,6 +1,7 @@
 //! Native output prototype. No system endpoint-volume writes.
+use crate::streaming::{self, Cancel, StreamSource, Stats};
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink, Source};
-use std::{fs::File,io::{BufReader,BufRead},path::Path,sync::{Arc,atomic::{AtomicU32,AtomicU64,Ordering}},time::{Duration,Instant}};
+use std::{fs::File,io::{BufReader,BufRead},path::{Path,PathBuf},sync::{Arc,atomic::{AtomicU32,AtomicU64,Ordering}},time::{Duration,Instant}};
 
 fn container_hint(b:&[u8])->&'static str{
     if b.starts_with(b"ID3"){"id3"}
@@ -40,114 +41,186 @@ impl<S:Source<Item=f32>> Source for Meter<S>{
     fn try_seek(&mut self,pos:Duration)->Result<(),rodio::source::SeekError>{self.inner.try_seek(pos)?;self.sum=0.0;self.count=0;self.peak=0.0;Ok(())}
 }
 #[derive(Debug)]
-pub struct OpenError {pub stage:&'static str,pub detail:String}
-impl std::fmt::Display for OpenError{fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result{write!(f,"{}: {}",self.stage,self.detail)}}
+pub struct OpenError { pub stage: &'static str, pub detail: String }
+impl std::fmt::Display for OpenError {
+    fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result { write!(f,"{}: {}",self.stage,self.detail) }
+}
+fn error(stage: &'static str, detail: impl Into<String>) -> OpenError { OpenError { stage, detail:detail.into() } }
 #[derive(Debug)]
-pub struct OpenStats {pub decode_ms:f64,pub output_ms:f64,pub reused:bool,pub detected:&'static str}
+pub struct OpenStats {
+    pub decode_ms:f64, pub output_ms:f64, pub reused:bool, pub detected:&'static str,
+    pub prefetched:bool, pub streamed:bool,
+}
+enum AudioSource { Native(Decoder<BufReader<File>>), Stream(StreamSource) }
+struct Prepared {
+    source:AudioSource, duration:Option<Duration>, detected:&'static str, offset:f32,
+}
+fn prepare(path:&Path, offset:f32, known:Option<Duration>, request:&Cancel) -> Result<Prepared, OpenError> {
+    if streaming::cancelled(request) { return Err(error("cancelled","Open superseded")); }
+    let file=File::open(path).map_err(|e|error("file_open",e.to_string()))?;
+    let mut reader=BufReader::new(file);
+    let hint=reader.fill_buf().map(container_hint).map_err(|e|error("file_read",e.to_string()))?;
+    // Always route EBML and Ogg Opus by actual content; use the native decoder for
+    // everything it can handle, with FFmpeg streaming as the compatibility fallback.
+    let native_error = if offset==0.0 && !matches!(hint,"ebml_webm_or_mkv"|"ogg_opus") {
+        match Decoder::new(reader) {
+            Ok(decoder)=> {
+                let duration=decoder.total_duration();
+                return Ok(Prepared{source:AudioSource::Native(decoder),duration,detected:hint,offset:0.0});
+            }
+            Err(e)=>Some(e.to_string()),
+        }
+    } else { None };
+    let duration=known.or_else(||streaming::probe(path,request));
+    let src=StreamSource::start(path,offset,duration,request)
+        .map_err(|e|error("stream_decoder",format!("container={hint}; {}{e}",native_error.map(|n|format!("native={n}; ")).unwrap_or_default())))?;
+    Ok(Prepared{source:AudioSource::Stream(src),duration,detected:hint,offset})
+}
+struct Prefetch {
+    path:PathBuf, token:Cancel, rx:std::sync::mpsc::Receiver<Result<Prepared,OpenError>>,
+}
+impl Drop for Prefetch { fn drop(&mut self) { streaming::cancel(&self.token); } }
 struct Engine {
-    sink:Option<Sink>, output:Option<(OutputStream,OutputStreamHandle)>, meter:Arc<AtomicU32>,first_pull:Arc<AtomicU64>,
-    pub volume:f32, pub duration:f32,
-    decoded_temp:Option<tempfile::TempDir>,
+    sink:Option<Sink>, output:Option<(OutputStream,OutputStreamHandle)>,
+    meter:Arc<AtomicU32>, first_pull:Arc<AtomicU64>, volume:f32, duration:f32,
+    source_path:Option<PathBuf>, known_duration:Option<Duration>,
+    stream:Option<Arc<Stats>>, offset:f32, starvation_total:u64,
+    prefetch:Option<Prefetch>, retired:Vec<Arc<Stats>>,
 }
 impl Engine {
-    pub fn new()->Self{Self{sink:None,output:None,meter:Arc::new(AtomicU32::new(0)),first_pull:Arc::new(AtomicU64::new(0)),volume:0.20,duration:0.0,decoded_temp:None}}
-    pub fn open(&mut self,path:&Path)->Result<OpenStats,OpenError>{
+    fn new()->Self { Self {
+        sink:None,output:None,meter:Arc::new(AtomicU32::new(0)),first_pull:Arc::new(AtomicU64::new(0)),
+        volume:0.20,duration:0.0,source_path:None,known_duration:None,stream:None,offset:0.0,
+        starvation_total:0,prefetch:None,retired:vec![],
+    }}
+    fn prefetch(&mut self,path:PathBuf) {
+        if self.prefetch.as_ref().map(|p|p.path==path).unwrap_or(false) { return; }
+        self.prefetch=None;
+        let token=streaming::cancel_token(); let worker_token=token.clone();
+        let (tx,rx)=std::sync::mpsc::channel(); let p=path.clone();
+        std::thread::spawn(move|| { let _=tx.send(prepare(&p,0.0,None,&worker_token)); });
+        self.prefetch=Some(Prefetch{path,token,rx});
+    }
+    fn open(&mut self,path:&Path,request:&Cancel)->Result<OpenStats,OpenError> {
         let started=Instant::now();
-        // Keep the current sink alive until the new source AND output sink are ready.
-        let (decoder, decoded_temp, detected)=decode_path(path)?;
-        let duration=decoder.total_duration().map(|d|d.as_secs_f32()).unwrap_or(0.0);
+        let cached=self.prefetch.take().and_then(|p| {
+            if p.path.as_path()==path { p.rx.try_recv().ok().and_then(Result::ok) } else { None }
+        });
+        let prefetched=cached.is_some();
+        let prepared=match cached { Some(p)=>p, None=>prepare(path,0.0,None,request)? };
+        self.install(path,prepared,started,prefetched,false,request)
+    }
+    fn install(&mut self,path:&Path,prepared:Prepared,started:Instant,prefetched:bool,paused:bool,request:&Cancel)->Result<OpenStats,OpenError> {
+        if streaming::cancelled(request) { return Err(error("cancelled","Open superseded")); }
         let decode_ms=started.elapsed().as_secs_f64()*1000.0;
         let output_start=Instant::now();
         let cached=self.output.as_ref().and_then(|(_,h)|Sink::try_new(h).ok());
         let reused=cached.is_some();
-        let (sink,replacement)=match cached{
+        let (sink,replacement)=match cached {
             Some(s)=>(s,None),
             None=>{
-                let (stream,handle)=OutputStream::try_default().map_err(|e|OpenError{stage:"output_stream",detail:e.to_string()})?;
-                let sink=Sink::try_new(&handle).map_err(|e|OpenError{stage:"output_sink",detail:e.to_string()})?;
+                let (stream,handle)=OutputStream::try_default().map_err(|e|error("output_stream",e.to_string()))?;
+                let sink=Sink::try_new(&handle).map_err(|e|error("output_sink",e.to_string()))?;
                 (sink,Some((stream,handle)))
             }
         };
-        sink.pause();
-        sink.set_volume(self.volume.clamp(0.0,1.0));
-        let shared=Arc::new(AtomicU32::new(0));
-        let first_pull=Arc::new(AtomicU64::new(0));
-        sink.append(Meter{inner:decoder.convert_samples::<f32>(),shared:shared.clone(),first_pull:first_pull.clone(),started,seen:false,sum:0.0,count:0,peak:0.0});
+        if streaming::cancelled(request) { return Err(error("cancelled","Open superseded")); }
+        sink.pause(); sink.set_volume(self.volume.clamp(0.0,1.0));
+        let shared=Arc::new(AtomicU32::new(0)); let first_pull=Arc::new(AtomicU64::new(0));
+        let Prepared{source,duration,detected,offset}=prepared;
+        let stream_stats=match source {
+            AudioSource::Native(decoder)=>{
+                sink.append(Meter{inner:decoder.convert_samples::<f32>(),shared:shared.clone(),first_pull:first_pull.clone(),started,seen:false,sum:0.0,count:0,peak:0.0});
+                None
+            }
+            AudioSource::Stream(src)=>{
+                let stats=src.stats.clone();
+                sink.append(Meter{inner:src,shared:shared.clone(),first_pull:first_pull.clone(),started,seen:false,sum:0.0,count:0,peak:0.0});
+                Some(stats)
+            }
+        };
+        // Do not stop the previous track until the replacement is ready.
         self.clear_track();
-        self.decoded_temp=decoded_temp;
         if replacement.is_some(){self.output=replacement;}
-        sink.play();
-        self.meter=shared;self.first_pull=first_pull;self.duration=duration;self.sink=Some(sink);
-        Ok(OpenStats{decode_ms,output_ms:output_start.elapsed().as_secs_f64()*1000.0,reused,detected})
+        let streamed=stream_stats.is_some();
+        self.stream=stream_stats; self.source_path=Some(path.to_owned()); self.known_duration=duration;
+        self.offset=offset; self.duration=duration.map(|d|d.as_secs_f32()).unwrap_or(0.0);
+        if !paused { sink.play(); }
+        self.meter=shared; self.first_pull=first_pull; self.sink=Some(sink);
+        Ok(OpenStats{decode_ms,output_ms:output_start.elapsed().as_secs_f64()*1000.0,reused,detected,prefetched,streamed})
     }
-    pub fn clear_track(&mut self){if let Some(s)=self.sink.take(){s.stop();}self.decoded_temp=None;self.duration=0.0;self.meter.store(0,Ordering::Relaxed);self.first_pull.store(0,Ordering::Relaxed);}
-    pub fn stop(&mut self){self.clear_track();self.output=None;}
-    pub fn take_first_pull_ms(&self)->Option<f64>{let x=self.first_pull.swap(0,Ordering::Relaxed);if x==0{None}else{Some((x-1) as f64/1000.0)}}
-    pub fn pause(&self){if let Some(s)=&self.sink{s.pause()}}
-    pub fn toggle(&self)->bool{if let Some(s)=&self.sink{if s.is_paused(){s.play()}else{s.pause()}true}else{false}}
-    pub fn playing(&self)->bool{self.sink.as_ref().map(|s|!s.is_paused()&&!s.empty()).unwrap_or(false)}
-    pub fn paused(&self)->bool{self.sink.as_ref().map(|s|s.is_paused()&&!s.empty()).unwrap_or(false)}
-    pub fn finished(&self)->bool{self.sink.as_ref().map(Sink::empty).unwrap_or(false)}
-    pub fn set_volume(&mut self,value:f32){self.volume=value.clamp(0.0,1.0);if let Some(s)=&self.sink{s.set_volume(self.volume)}}
-    pub fn position(&self)->f32{self.sink.as_ref().map(|s|s.get_pos().as_secs_f32()).unwrap_or(0.0)}
-    pub fn seek(&self,seconds:f32)->Result<(),String>{self.sink.as_ref().ok_or("Nothing playing")?.try_seek(Duration::from_secs_f32(seconds.max(0.0))).map_err(|e|e.to_string())}
-    pub fn level(&self)->f32{f32::from_bits(self.meter.load(Ordering::Relaxed)).clamp(0.0,1.0)}
-}
-// The filename is never used as a codec hint. Route EBML before Rodio can
-// misidentify its bytes as an ADTS stream. FFmpeg is an optional local executable.
-fn decode_path(path:&Path)->Result<(Decoder<BufReader<File>>,Option<tempfile::TempDir>, &'static str),OpenError>{
-    let file=File::open(path).map_err(|e|OpenError{stage:"file_open",detail:e.to_string()})?;
-    let mut reader=BufReader::new(file);
-    let hint=reader.fill_buf().map(container_hint).map_err(|e|OpenError{stage:"file_read",detail:e.to_string()})?;
-    if !matches!(hint,"ebml_webm_or_mkv"|"ogg_opus") {
-        match Decoder::new(reader){
-            Ok(decoder)=>return Ok((decoder,None,hint)),
-            Err(e)=>return Err(OpenError{stage:"decoder",detail:format!("container_hint={hint}: {e}")}),
+    fn clear_track(&mut self) {
+        self.retired.retain(|s|!s.finished.load(Ordering::Acquire));
+        if let Some(stats)=self.stream.take(){
+            stats.stop();
+            self.starvation_total=self.starvation_total.saturating_add(stats.starvation_frames.load(Ordering::Relaxed));
+            self.retired.push(stats);
         }
+        if let Some(s)=self.sink.take(){s.stop();}
+        self.source_path=None;self.known_duration=None;self.offset=0.0;self.duration=0.0;
+        self.meter.store(0,Ordering::Relaxed);self.first_pull.store(0,Ordering::Relaxed);
     }
-    let dir=tempfile::tempdir().map_err(|e|OpenError{stage:"webm_temp",detail:e.to_string()})?;
-    let output=dir.path().join("decoded.wav");
-    let program=std::env::var_os("PATH").and_then(|paths|std::env::split_paths(&paths).filter(|p|p.is_absolute()).map(|p|p.join(if cfg!(windows){"ffmpeg.exe"}else{"ffmpeg"})).find(|p|p.is_file()))
-        .ok_or_else(||OpenError{stage:"webm_decoder",detail:format!("{hint} detected; FFmpeg was not found on PATH")})?;
-    let mut cmd=std::process::Command::new(program);
-    // No shell, no network protocols, no writes to input. Cap output at 512 MiB.
-    cmd.args(["-nostdin","-hide_banner","-loglevel","error","-protocol_whitelist","file,pipe","-i"])
-        .arg(path).args(["-map","0:a:0","-vn","-ac","2","-ar","48000","-c:a","pcm_s16le","-fs","536870912","-f","wav","-n"]).arg(&output);
-    #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
-    let log=dir.path().join("ffmpeg.log");
-    let stderr=File::create(&log).map_err(|e|OpenError{stage:"webm_temp",detail:e.to_string()})?;
-    cmd.stdout(std::process::Stdio::null()).stderr(stderr);
-    let mut child=cmd.spawn().map_err(|e|OpenError{stage:"webm_decoder",detail:format!("{hint} detected; FFmpeg must be available on PATH: {e}")})?;
-    let deadline=Instant::now()+Duration::from_secs(90);
-    let status=loop{
-        match child.try_wait(){
-            Ok(Some(status))=>break status,
-            Ok(None) if Instant::now()<deadline=>std::thread::sleep(Duration::from_millis(20)),
-            Ok(None)=>{let _=child.kill();let _=child.wait();return Err(OpenError{stage:"webm_decoder",detail:"FFmpeg exceeded 90-second decoding timeout".into()})},
-            Err(e)=>{let _=child.kill();let _=child.wait();return Err(OpenError{stage:"webm_decoder",detail:e.to_string()})},
+    fn stop(&mut self){self.prefetch=None;self.clear_track();self.output=None;}
+    fn remove_fixture(&mut self,p:PathBuf){
+        let until=Instant::now()+Duration::from_secs(2);
+        loop {
+            match std::fs::remove_file(&p){
+                Ok(())=>break,
+                Err(e) if e.kind()==std::io::ErrorKind::NotFound=>break,
+                Err(_) if Instant::now()<until=>std::thread::sleep(Duration::from_millis(20)),
+                Err(_)=>break,
+            }
         }
-    };
-    if !status.success(){
-        use std::io::Read;
-        let mut bytes=Vec::new();
-        if let Ok(f)=File::open(&log){let _=f.take(4096).read_to_end(&mut bytes);}
-        return Err(OpenError{stage:"webm_decoder",detail:format!("FFmpeg {status}: {}",String::from_utf8_lossy(&bytes).chars().take(400).collect::<String>())})
+        self.retired.retain(|s|!s.finished.load(Ordering::Acquire));
     }
-    let file=File::open(&output).map_err(|e|OpenError{stage:"webm_pcm",detail:e.to_string()})?;
-    if file.metadata().map(|m|m.len()>=536000000).unwrap_or(true){return Err(OpenError{stage:"webm_pcm",detail:"Decoded audio exceeds the alpha 512 MiB limit".into()})}
-    let decoder=Decoder::new(BufReader::new(file)).map_err(|e|OpenError{stage:"webm_pcm",detail:e.to_string()})?;
-    Ok((decoder,Some(dir),hint))
+    fn starvation(&self)->u64{self.starvation_total.saturating_add(self.stream.as_ref().map(|s|s.starvation_frames.load(Ordering::Relaxed)).unwrap_or(0))}
+    fn take_stream_error(&mut self)->Option<String>{
+        self.stream.as_ref().and_then(|s|s.error.lock().ok().and_then(|mut e|e.take()))
+    }
+    fn take_first_pull_ms(&self)->Option<f64>{let x=self.first_pull.swap(0,Ordering::Relaxed);if x==0{None}else{Some((x-1) as f64/1000.0)}}
+    fn pause(&self){if let Some(s)=&self.sink{s.pause()}}
+    fn toggle(&self){if let Some(s)=&self.sink{if s.is_paused(){s.play()}else{s.pause()}}}
+    fn playing(&self)->bool{self.sink.as_ref().map(|s|!s.is_paused()&&!s.empty()).unwrap_or(false)}
+    fn paused(&self)->bool{self.sink.as_ref().map(|s|s.is_paused()&&!s.empty()).unwrap_or(false)}
+    fn finished(&self)->bool{self.sink.as_ref().map(Sink::empty).unwrap_or(false)}
+    fn set_volume(&mut self,value:f32){self.volume=value.clamp(0.0,1.0);if let Some(s)=&self.sink{s.set_volume(self.volume)}}
+    fn position(&self)->f32{
+        if let Some(s)=&self.stream {self.offset+s.consumed_samples.load(Ordering::Relaxed) as f32/(streaming::RATE as f32*streaming::CHANNELS as f32)}
+        else{self.sink.as_ref().map(|s|s.get_pos().as_secs_f32()).unwrap_or(0.0)}
+    }
+    fn seek(&mut self,seconds:f32,request:&Cancel)->Result<f64,String>{
+        let started=Instant::now();
+        if !seconds.is_finite(){return Err("Invalid seek position".into())}
+        let pos=if self.duration>0.0{seconds.clamp(0.0,(self.duration-0.05).max(0.0))}else{seconds.max(0.0)};
+        if self.stream.is_some(){
+            let path=self.source_path.clone().ok_or("Nothing playing")?;
+            let paused=self.paused();
+            let prepared=prepare(&path,pos,self.known_duration,request).map_err(|e|e.to_string())?;
+            // At zero, retain the same backend for a streamed format.
+            self.install(&path,prepared,started,false,paused,request).map_err(|e|e.to_string())?;
+        }else{
+            if streaming::cancelled(request){return Err("Cancelled".into())}
+            self.sink.as_ref().ok_or("Nothing playing")?.try_seek(Duration::from_secs_f32(pos)).map_err(|e|e.to_string())?;
+        }
+        Ok(started.elapsed().as_secs_f64()*1000.0)
+    }
+    fn level(&self)->f32{f32::from_bits(self.meter.load(Ordering::Relaxed)).clamp(0.0,1.0)}
 }
+impl Drop for Engine {fn drop(&mut self){self.stop();}}
 
 #[derive(Clone,Default)]
-struct Snapshot { playing:bool, paused:bool, finished:bool, position:f32, duration:f32, level:f32 }
-enum Command { Open(std::path::PathBuf), Clear, Stop, Pause, Toggle, Volume(f32), Seek(f32), Remove(std::path::PathBuf) }
-enum Response { Open(Result<OpenStats,OpenError>), SeekError(String) }
+struct Snapshot { generation:u64, playing:bool, paused:bool, finished:bool, position:f32, duration:f32, level:f32, starvation:u64 }
+enum Command {
+    Open(u64,PathBuf,Cancel), Prefetch(PathBuf), Clear(u64), Stop(u64), Pause, Toggle, Volume(f32),
+    Seek(u64,f32,Cancel), Remove(PathBuf), Shutdown
+}
+enum Response { Open(u64,Result<OpenStats,OpenError>), Seek(u64,Result<f64,String>), StreamError(u64,String) }
 pub struct Player {
     tx:std::sync::mpsc::Sender<Command>, rx:std::sync::mpsc::Receiver<Response>,
     shared:Arc<std::sync::Mutex<Snapshot>>, cached:Snapshot,
     pull:Arc<AtomicU64>, opening:bool, result:Option<Result<OpenStats,OpenError>>,
-    pub volume:f32, pub duration:f32, pub seek_error:Option<String>,
+    generation:u64, request:Cancel, seeking:bool, seek_result:Option<Result<f64,String>>,worker:Option<std::thread::JoinHandle<()>>,
+    pub volume:f32, pub duration:f32, pub seek_error:Option<String>, pub stream_error:Option<String>,
 }
 impl Player {
     pub fn new(ctx:eframe::egui::Context)->Self{
@@ -156,9 +229,8 @@ impl Player {
         let shared=Arc::new(std::sync::Mutex::new(Snapshot::default()));
         let worker_shared=shared.clone();
         let pull=Arc::new(AtomicU64::new(0));let worker_pull=pull.clone();
-        std::thread::spawn(move||{
-            // CPAL OutputStream never crosses a thread boundary.
-            let mut engine=Engine::new();
+        let worker=std::thread::spawn(move||{
+            let mut engine=Engine::new();let mut generation=0;
             loop {
                 let cmd=if engine.sink.is_some(){match commands.recv_timeout(Duration::from_millis(if engine.playing(){50}else{250})){
                     Ok(c)=>Some(c),Err(std::sync::mpsc::RecvTimeoutError::Timeout)=>None,Err(_)=>break
@@ -167,87 +239,153 @@ impl Player {
                 }}else{match commands.recv(){Ok(c)=>Some(c),Err(_)=>break}};
                 let mut response=None; let notify=cmd.is_some();
                 match cmd {
-                    Some(Command::Open(path))=>{worker_pull.store(0,Ordering::Relaxed);response=Some(Response::Open(engine.open(&path)))},
-                    Some(Command::Clear)=>engine.clear_track(),
-                    Some(Command::Stop)=>engine.stop(),
+                    Some(Command::Open(id,path,token))=>{if !streaming::cancelled(&token){
+                        worker_pull.store(0,Ordering::Relaxed);let result=engine.open(&path,&token);generation=id;
+                        response=Some(Response::Open(id,result));
+                    }},
+                    Some(Command::Prefetch(path))=>engine.prefetch(path),
+                    Some(Command::Clear(id))=>{engine.clear_track();generation=id;},
+                    Some(Command::Stop(id))=>{engine.stop();generation=id;},
                     Some(Command::Pause)=>engine.pause(),
-                    Some(Command::Toggle)=>{engine.toggle();},
+                    Some(Command::Toggle)=>engine.toggle(),
                     Some(Command::Volume(v))=>engine.set_volume(v),
-                    Some(Command::Seek(v))=>if let Err(e)=engine.seek(v){response=Some(Response::SeekError(e))},
-                    Some(Command::Remove(p))=>{let _=std::fs::remove_file(p);},
+                    Some(Command::Seek(id,v,token))=>{if !streaming::cancelled(&token){let result=engine.seek(v,&token);generation=id;response=Some(Response::Seek(id,result));}},
+                    Some(Command::Remove(p))=>engine.remove_fixture(p),
+                    Some(Command::Shutdown)=>break,
                     None=>{}
                 }
                 if let Some(ms)=engine.take_first_pull_ms(){worker_pull.store((ms*1000.0) as u64+1,Ordering::Relaxed);}
-                let snap=Snapshot{playing:engine.playing(),paused:engine.paused(),finished:engine.finished(),position:engine.position(),duration:engine.duration,level:engine.level()};
+                if let Some(e)=engine.take_stream_error(){let _=responses.send(Response::StreamError(generation,e));ctx.request_repaint();}
+                let snap=Snapshot{generation,playing:engine.playing(),paused:engine.paused(),finished:engine.finished(),position:engine.position(),duration:engine.duration,level:engine.level(),starvation:engine.starvation()};
                 let finished=snap.finished;
                 if let Ok(mut state)=worker_shared.lock(){*state=snap;}
                 if let Some(r)=response{if responses.send(r).is_err(){break}}
                 if notify||finished||worker_pull.load(Ordering::Relaxed)!=0{ctx.request_repaint();}
             }
+            engine.stop();
+            let deadline=Instant::now()+Duration::from_secs(1);
+            while engine.retired.iter().any(|s|!s.finished.load(Ordering::Acquire))&&Instant::now()<deadline{
+                std::thread::sleep(Duration::from_millis(10));
+            }
         });
-        Self{tx,rx,shared,cached:Snapshot::default(),pull,opening:false,result:None,volume:0.20,duration:0.0,seek_error:None}
+        Self{tx,rx,shared,cached:Snapshot::default(),pull,opening:false,result:None,generation:0,request:streaming::cancel_token(),seeking:false,seek_result:None,worker:Some(worker),volume:0.20,duration:0.0,seek_error:None,stream_error:None}
+    }
+    fn next_request(&mut self)->u64 {
+        streaming::cancel(&self.request);self.request=streaming::cancel_token();
+        self.generation=self.generation.wrapping_add(1);self.opening=false;self.seeking=false;
+        self.result=None;self.seek_result=None;self.generation
     }
     pub fn refresh(&mut self){
         loop{match self.rx.try_recv(){
-            Ok(Response::Open(result))=>{self.opening=false;self.result=Some(result)},
-            Ok(Response::SeekError(e))=>self.seek_error=Some(e),
+            Ok(Response::Open(id,result)) if id==self.generation=>{self.opening=false;self.result=Some(result)},
+            Ok(Response::Seek(id,result)) if id==self.generation=>{self.seeking=false;if let Err(e)=&result{self.seek_error=Some(e.clone())}self.seek_result=Some(result)},
+            Ok(Response::StreamError(id,e)) if id==self.generation=>self.stream_error=Some(e),
+            Ok(_)=>{},
             Err(std::sync::mpsc::TryRecvError::Empty)=>break,
-            Err(std::sync::mpsc::TryRecvError::Disconnected)=>{if self.opening{self.opening=false;self.result=Some(Err(OpenError{stage:"audio_worker",detail:"Audio worker disconnected".into()}));}break},
+            Err(std::sync::mpsc::TryRecvError::Disconnected)=>{
+                if self.opening{self.opening=false;self.result=Some(Err(error("audio_worker","Audio worker disconnected")));}
+                if self.seeking{self.seeking=false;self.seek_result=Some(Err("Audio worker disconnected".into()));}break
+            },
         }}
-        if let Ok(s)=self.shared.lock(){self.cached=s.clone();self.duration=s.duration;}
+        if let Ok(s)=self.shared.lock(){if s.generation==self.generation {self.cached=s.clone();self.duration=s.duration;} else {self.cached.starvation=s.starvation;}}
     }
     pub fn request_open(&mut self,path:&Path)->Result<(),String>{
-        if self.opening{return Err("Audio open already pending".into())}
-        self.result=None;self.pull.store(0,Ordering::Relaxed);
-        self.tx.send(Command::Open(path.to_owned())).map_err(|e|e.to_string())?;
+        let id=self.next_request();self.pull.store(0,Ordering::Relaxed);
+        self.tx.send(Command::Open(id,path.to_owned(),self.request.clone())).map_err(|e|e.to_string())?;
         self.opening=true;Ok(())
     }
+    pub fn prefetch(&self,path:&Path){let _=self.tx.send(Command::Prefetch(path.to_owned()));}
     pub fn opening(&self)->bool{self.opening}
+    pub fn seeking(&self)->bool{self.seeking}
     pub fn take_open_result(&mut self)->Option<Result<OpenStats,OpenError>>{self.result.take()}
-    pub fn clear_track(&mut self){let _=self.tx.send(Command::Clear);self.cached=Snapshot::default();self.duration=0.0;}
-    pub fn stop(&mut self){let _=self.tx.send(Command::Stop);self.cached=Snapshot::default();self.duration=0.0;}
-    pub fn remove_after_stop(&self,p:std::path::PathBuf){let _=self.tx.send(Command::Remove(p));}
+    pub fn take_seek_result(&mut self)->Option<Result<f64,String>>{self.seek_result.take()}
+    pub fn clear_track(&mut self){let id=self.next_request();let _=self.tx.send(Command::Clear(id));self.cached.playing=false;self.cached.paused=false;self.cached.finished=false;self.cached.position=0.0;self.duration=0.0;}
+    pub fn stop(&mut self){let id=self.next_request();let _=self.tx.send(Command::Stop(id));self.cached.playing=false;self.cached.paused=false;self.cached.finished=false;self.cached.position=0.0;self.duration=0.0;}
+    pub fn remove_after_stop(&self,p:PathBuf){let _=self.tx.send(Command::Remove(p));}
     pub fn pause(&self){let _=self.tx.send(Command::Pause);}
     pub fn toggle(&self)->bool{if self.playing()||self.paused(){self.tx.send(Command::Toggle).is_ok()}else{false}}
     pub fn playing(&self)->bool{self.cached.playing}
     pub fn paused(&self)->bool{self.cached.paused}
-    pub fn finished(&self)->bool{self.cached.finished}
+    pub fn finished(&self)->bool{!self.opening&&!self.seeking&&self.cached.finished}
     pub fn position(&self)->f32{self.cached.position}
     pub fn level(&self)->f32{self.cached.level}
+    pub fn starvation_frames(&self)->u64{self.cached.starvation}
     pub fn set_volume(&mut self,v:f32){self.volume=v.clamp(0.0,1.0);let _=self.tx.send(Command::Volume(self.volume));}
-    pub fn seek(&self,v:f32)->Result<(),String>{self.tx.send(Command::Seek(v)).map_err(|e|e.to_string())}
+    pub fn seek(&mut self,v:f32)->Result<(),String>{
+        if self.opening{return Err("Wait for the track to open".into())}
+        let id=self.next_request();self.tx.send(Command::Seek(id,v,self.request.clone())).map_err(|e|e.to_string())?;
+        self.seeking=true;Ok(())
+    }
     pub fn take_first_pull_ms(&self)->Option<f64>{let x=self.pull.swap(0,Ordering::Relaxed);(x!=0).then(||(x-1) as f64/1000.0)}
 }
+impl Drop for Player {
+    fn drop(&mut self){
+        streaming::cancel(&self.request);let _=self.tx.send(Command::Shutdown);
+        if let Some(worker)=self.worker.take(){
+            let until=Instant::now()+Duration::from_millis(1400);
+            while !worker.is_finished()&&Instant::now()<until{std::thread::sleep(Duration::from_millis(10));}
+            if worker.is_finished(){let _=worker.join();}
+        }
+    }
+}
+
 #[cfg(test)]
-mod tests{
+mod tests {
     use super::*;
     #[test]fn container_signatures(){
-        assert_eq!(container_hint(b"RIFF0000WAVE"),"wave");
-        assert_eq!(container_hint(b"0000ftyp"),"mp4");
+        assert_eq!(container_hint(b"RIFF0000WAVE"),"wave");assert_eq!(container_hint(b"0000ftyp"),"mp4");
         assert_eq!(container_hint(&[0x1a,0x45,0xdf,0xa3]),"ebml_webm_or_mkv");
-        assert_eq!(container_hint(&[0xff,0xf1]),"aac_adts");
-        assert_eq!(container_hint(b""),"unknown");
+        assert_eq!(container_hint(&[0xff,0xf1]),"aac_adts");assert_eq!(container_hint(b""),"unknown");
         assert_eq!(container_hint(b"OggS....OpusHead"),"ogg_opus");
     }
     #[test]fn missing_file_has_explicit_stage(){
         let dir=tempfile::tempdir().unwrap();
-        let err=decode_path(&dir.path().join("missing.mp3")).err().unwrap();
-        assert_eq!(err.stage,"file_open");
+        assert_eq!(prepare(&dir.path().join("missing.mp3"),0.0,None,&streaming::cancel_token()).err().unwrap().stage,"file_open");
     }
-    #[test]fn mislabeled_webm_opus_decodes(){
-        let dir=tempfile::tempdir().unwrap();
-        let p=dir.path().join("fixture.mp3");
-        let mut cmd=std::process::Command::new("ffmpeg");
-        cmd.args(["-nostdin","-hide_banner","-loglevel","error","-f","lavfi","-i","anullsrc=r=48000:cl=mono","-t","0.25","-c:a","libopus","-f","webm"]).arg(&p);
-        match cmd.output(){
-            Ok(out)=>assert!(out.status.success(),"fixture generation failed: {}",String::from_utf8_lossy(&out.stderr)),
-            Err(e) if e.kind()==std::io::ErrorKind::NotFound && std::env::var_os("RELAY_REQUIRE_FFMPEG").is_none()=>{eprintln!("SKIP: local FFmpeg unavailable");return},
-            Err(e)=>panic!("FFmpeg required: {e}")
-        }
-        let (mut src,temp,hint)=decode_path(&p).unwrap();
-        assert_eq!(hint,"ebml_webm_or_mkv");assert!(temp.is_some());assert_eq!(src.sample_rate(),48000);
-        assert!(src.next().is_some());drop(src);drop(temp);
-        assert!(std::fs::read(&p).unwrap().starts_with(&[0x1a,0x45,0xdf,0xa3]));
+    #[test]fn cancelled_open_has_explicit_stage(){
+        let t=streaming::cancel_token();streaming::cancel(&t);
+        assert_eq!(prepare(Path::new("missing.mp3"),0.0,None,&t).err().unwrap().stage,"cancelled");
+    }
+    #[test]fn mislabeled_webm_opus_streams_and_seeks(){
+        let Some(ffmpeg)=streaming::tool("ffmpeg") else {
+            assert!(std::env::var_os("RELAY_REQUIRE_FFMPEG").is_none(),"FFmpeg required");return;
+        };
+        let dir=tempfile::tempdir().unwrap();let p=dir.path().join("fixture.mp3");
+        let out=std::process::Command::new(ffmpeg).args(["-nostdin","-hide_banner","-loglevel","error","-f","lavfi","-i","anullsrc=r=48000:cl=mono","-t","7200","-c:a","libopus","-f","webm"]).arg(&p).output().unwrap();
+        assert!(out.status.success(),"{}",String::from_utf8_lossy(&out.stderr));
+        let original=std::fs::read(&p).unwrap();
+        let t=streaming::cancel_token();
+        let prepared=prepare(&p,0.0,None,&t).unwrap();assert_eq!(prepared.detected,"ebml_webm_or_mkv");
+        let duration=prepared.duration;assert!(duration.unwrap().as_secs_f64()>7199.0);
+        let AudioSource::Stream(mut src)=prepared.source else{panic!("expected stream")};
+        assert_eq!(src.sample_rate(),48000);assert!(src.next().is_some());
+        let stats=src.stats.clone();drop(src);
+        let deadline=Instant::now()+Duration::from_secs(3);
+        while !stats.finished.load(Ordering::Acquire)&&Instant::now()<deadline{std::thread::sleep(Duration::from_millis(10));}
+        assert!(stats.finished.load(Ordering::Acquire),"FFmpeg process failed to stop");
+        let seek=prepare(&p,7100.0,duration,&t).unwrap();assert_eq!(seek.offset,7100.0);
+        let AudioSource::Stream(mut src)=seek.source else{panic!("expected stream")};
+        assert!(src.next().is_some());let stats=src.stats.clone();drop(src);
+        let deadline=Instant::now()+Duration::from_secs(3);
+        while !stats.finished.load(Ordering::Acquire)&&Instant::now()<deadline{std::thread::sleep(Duration::from_millis(10));}
+        assert!(stats.finished.load(Ordering::Acquire));
+        assert_eq!(std::fs::read(&p).unwrap(),original);
+    }
+    #[test]fn newer_requests_cancel_old_generation_without_audio_device(){
+        let mut player=Player::new(eframe::egui::Context::default());
+        player.request_open(Path::new("missing-first.mp3")).unwrap();
+        let previous=player.request.clone();
+        player.request_open(Path::new("missing-second.mp3")).unwrap();
+        assert!(streaming::cancelled(&previous));
+        let deadline=Instant::now()+Duration::from_secs(2);
+        let result=loop{
+            player.refresh();
+            if let Some(r)=player.take_open_result(){break r}
+            assert!(Instant::now()<deadline,"latest response timed out");
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        assert_eq!(result.err().unwrap().stage,"file_open");
+        player.stop();assert!(!player.opening());
     }
 
 }

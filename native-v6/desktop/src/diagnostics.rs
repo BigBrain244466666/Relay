@@ -63,7 +63,7 @@ impl Diagnostics {
         self.samples.push_back(Sample{elapsed_ms:self.elapsed(),state,working_set_bytes:working,private_commit_bytes:private,cpu_total_machine_percent:cpu});
     }
     pub fn frame(&mut self,start:Instant,state:&'static str){
-        let active=matches!(state,"playback_with_halo"|"playback_no_halo"|"benchmark_halo"|"benchmark_playback"|"benchmark_switch");
+        let active=matches!(state,"playback_with_halo"|"playback_no_halo"|"benchmark_halo"|"benchmark_playback"|"benchmark_switch"|"benchmark_seek");
         if !active{self.last_frame=None;return}
         let interval_ms=self.last_frame.filter(|(_,s)|*s==state).map(|(p,_)|start.duration_since(p).as_secs_f64()*1000.0);
         self.last_frame=Some((start,state));
@@ -83,7 +83,7 @@ impl Diagnostics {
     }
     pub fn export(&self,path:&Path)->Result<(),String>{
         let mut summaries=serde_json::Map::new();
-        for state in ["idle","importing","playback_with_halo","playback_no_halo","paused","benchmark_idle","benchmark_playback","benchmark_halo","benchmark_paused"] {
+        for state in ["idle","importing","playback_with_halo","playback_no_halo","paused","benchmark_idle","benchmark_playback","benchmark_halo","benchmark_paused","benchmark_switch","benchmark_seek","opening"] {
             let rows:Vec<_>=self.samples.iter().filter(|s|s.state==state).collect();
             summaries.insert(state.to_owned(),serde_json::json!({"sample_count":rows.len(),
                 "working_set_mib":summary(rows.iter().filter_map(|s|s.working_set_bytes.map(|b|b as f64/1048576.0)).collect()),
@@ -92,7 +92,7 @@ impl Diagnostics {
                 "ui_update_interval_ms":summary(self.frames.iter().filter(|s|s.state==state).filter_map(|s|s.interval_ms).collect()),
                 "ui_update_work_wall_ms":summary(self.frames.iter().filter(|s|s.state==state).map(|s|s.update_cpu_wall_ms).collect())}));
         }
-        let doc=serde_json::json!({"schema":"relay-native-diagnostics-3","version":env!("CARGO_PKG_VERSION"),"renderer":self.renderer,"platform":std::env::consts::OS,"logical_cpus":self.logical_cpus,"first_ui_update_ms":self.first_frame_ms,"track_count":self.track_count,"audio_underrun_count":null,"notes":"Process working set and private commit, CPU normalized by available logical CPUs; first UI update is not first visible frame; idle/paused sampled at 5 s, active/benchmark at 1 s; rolling last 3600 samples and 10000 active UI update timings; CPU omitted across observed state changes. UI timing is not GPU present timing; first PCM pull is not audible latency; Rodio does not expose hardware underrun counts. Backend error text may contain device information; review before sharing.","summary_by_state":summaries,"events":self.events,"samples":self.samples,"ui_frames":self.frames});
+        let doc=serde_json::json!({"schema":"relay-native-diagnostics-4","version":env!("CARGO_PKG_VERSION"),"renderer":self.renderer,"platform":std::env::consts::OS,"logical_cpus":self.logical_cpus,"first_ui_update_ms":self.first_frame_ms,"track_count":self.track_count,"audio_underrun_count":null,"notes":"Process working set and private commit, CPU normalized by available logical CPUs; first UI update is not first visible frame; idle/paused sampled at 5 s, active/benchmark at 1 s; rolling last 3600 samples and 10000 active UI update timings; CPU omitted across observed state changes. UI timing is not GPU present timing; first PCM pull is not audible latency; Rodio does not expose hardware underrun counts. stream_starvation_frames counts software-inserted silence frames only for the FFmpeg PCM source; not device underruns. Child-process memory and CPU are not included in Relay process counters. Backend error text may contain device information; review before sharing.","summary_by_state":summaries,"events":self.events,"samples":self.samples,"ui_frames":self.frames});
         let mut file=OpenOptions::new().write(true).create_new(true).open(path).map_err(|e|format!("Could not create report (choose a new filename): {e}"))?;
         serde_json::to_writer_pretty(&mut file,&doc).map_err(|e|e.to_string())?;
         file.flush().map_err(|e|e.to_string())

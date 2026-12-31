@@ -1,3 +1,12 @@
+# Alpha 1.4 update
+
+- Bounded WebM/Opus and fallback decoding from FFmpeg stdout, without a whole-track PCM file.
+- Glow remains default; Run-WGPU.cmd selects WGPU.
+- On a new machine, use Setup-Codecs.ps1 or Setup-Codecs.cmd to check and optionally install FFmpeg/FFprobe. Already installed codecs are reused. No third-party binary is bundled.
+- SQLite persistence and read-only imports are unchanged.
+- The normal muted benchmark remains 3 minutes 20 seconds. Optional stress test adds a separate 100-switch and 20-seek run with generated WAV and compressed Opus files.
+- See docs/ALPHA-1.4.md for test results, limitations and instructions.
+
 # Alpha 1.3 update
 
 Glow is now the default memory-first renderer; Run-WGPU.cmd selects WGPU.

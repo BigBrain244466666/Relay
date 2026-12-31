@@ -17,5 +17,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Desktop compilation failed' }
 $profile=if($Release){'release'}else{'debug'}
 $exe=Join-Path $PSScriptRoot "desktop\target\$profile\relay-native.exe"
 if (-not (Test-Path -LiteralPath $exe)) {throw 'Expected executable missing'}
+foreach ($name in @('Run-Glow.cmd','Run-WGPU.cmd','Setup-Codecs.ps1','Setup-Codecs.cmd')) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Split-Path -Parent $exe)
+}
 Get-FileHash -LiteralPath $exe -Algorithm SHA256
 Write-Output "Executable: $exe"
