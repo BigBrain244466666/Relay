@@ -568,7 +568,7 @@ func startCobalt(base string) (*process, string, error) {
 	return p, url, nil
 }
 func start() error {
-	base := filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMigrationAlpha", "native")
+	base := filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayRendererAlpha", "native")
 	if os.Getenv("LOCALAPPDATA") == "" {
 		return fmt.Errorf("LOCALAPPDATA not found")
 	}
@@ -691,7 +691,7 @@ func main() {
 	// Portable migration build: never replace the installed 5.21.2 launcher.
     _ = os.Setenv("RELAY_MIGRATION_ALPHA", "1")
     if os.Getenv("LOCALAPPDATA") == "" { alert("LOCALAPPDATA not found"); return }
-    _ = os.Setenv("RELAY_MUSIC_DIR", filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMigrationAlpha", "music"))
+    _ = os.Setenv("RELAY_MUSIC_DIR", filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayRendererAlpha", "music"))
     launcher, _ := os.Executable()
     helper := filepath.Join(filepath.Dir(launcher), "relay-rust-audio.exe")
     if exists(helper) && os.Getenv("RELAY_RUST_ANALYSIS") != "0" {
@@ -699,7 +699,7 @@ func main() {
         _ = os.Setenv("RELAY_RUST_ANALYSIS", "1")
     }
     if !exists(helper) { _ = os.Setenv("RELAY_RUST_ANALYSIS", "0") }
-	base := filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMigrationAlpha", "native")
+	base := filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayRendererAlpha", "native")
 	_ = os.MkdirAll(base, 0700)
 	logPath := filepath.Join(base, "relay.log")
 	if stat, e := os.Stat(logPath); e == nil && stat.Size() > 4_000_000 {
