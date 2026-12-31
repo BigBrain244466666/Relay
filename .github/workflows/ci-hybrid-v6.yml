@@ -1,0 +1,57 @@
+name: Relay Hybrid alpha (Windows)
+on:
+  workflow_dispatch:
+  push:
+    branches: [hybrid-v6]
+    paths: ['hybrid-v6/**', '.github/workflows/ci-hybrid-v6.yml', '.gitattributes']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal
+      - name: Codec dependencies
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue) -or -not (Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          ./hybrid-v6/Setup-Codecs.ps1 -CheckOnly
+      - name: Frontend, encoding and device-free contracts
+        shell: pwsh
+        run: |
+          node --check hybrid-v6/frontend/hybrid.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location hybrid-v6/tools
+          python -u -m unittest -v test_hybrid_contract test_export_legacy test_alpha20_session test_alpha14_streaming test_alpha21_duration
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+      - name: Core tests
+        run: cargo +stable test --manifest-path hybrid-v6/core/Cargo.toml
+      - name: Hybrid Rust tests
+        env:
+          RELAY_REQUIRE_FFMPEG: '1'
+        run: cargo +stable test --manifest-path hybrid-v6/src-tauri/Cargo.toml
+      - name: Release build
+        run: cargo +stable build --release --manifest-path hybrid-v6/src-tauri/Cargo.toml
+      - name: Stage executable and codec setup
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force hybrid-artifact | Out-Null
+          Copy-Item hybrid-v6/src-tauri/target/release/relay-hybrid.exe hybrid-artifact/
+          Copy-Item hybrid-v6/Setup-Codecs.ps1,hybrid-v6/Setup-Codecs.cmd,hybrid-v6/README.md hybrid-artifact/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relay-hybrid-windows-alpha-2.2-test
+          path: hybrid-artifact/
+          if-no-files-found: error

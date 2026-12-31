@@ -1,0 +1,8 @@
+/* Hybrid-only compatibility. Original stylesheet is untouched. */
+[hidden]{display:none!important}
+.hybrid-visual main,.hybrid-visual nav,.hybrid-visual .player{display:none!important}
+.hybrid-visual #visualDialog{display:block}
+.hybrid-options{display:flex;flex-wrap:wrap;gap:0.65rem;margin-bottom:1rem}
+.track-actions select{max-width:9rem}
+.track-actions button.active,.transport button.active{color:var(--accent)}
+.cover img,.visual-cover img{width:100%;height:100%;object-fit:cover;border-radius:inherit}

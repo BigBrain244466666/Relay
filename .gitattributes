@@ -1,2 +1,10 @@
 
 native-v6/desktop/assets/*.svg text eol=lf
+
+# Preserve exact original frontend asset bytes, including LF.
+hybrid-v6/reference/** -text
+hybrid-v6/frontend/style.css -text
+hybrid-v6/frontend/*.svg -text
+hybrid-v6/frontend/*.png -text
+hybrid-v6/frontend/*.ico -text
+hybrid-v6/src-tauri/icons/*.ico -text

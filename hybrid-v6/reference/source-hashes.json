@@ -1,0 +1,12 @@
+{
+  "app.js": "188d629117eaef0ab1afcdf7b302ca9a05093e525c37cf8e2c8e1092b37f4627",
+  "icon-192.png": "0c7dfdba0b85e511ed4f68cf6d7f6a0043f15b8908f801bd4871150ca44be587",
+  "icon-512.png": "a90dd83f36b7f96105103234f27f374bd80bc29b5b1c2afe10e65bcae4862eb4",
+  "icon.svg": "368cbc5f0752579f5dd5306692f735f319c4a459352f4ff6cc9da27754434875",
+  "index.html": "b1de4219bd3a5c5d152fb5faaccc8dfbf1b0c4d0a24fdacff6edec20f26e0fad",
+  "manifest.webmanifest": "6efd220c4b853a25d63d421022e7f909be9917eaa2aa53653303afc63365d26d",
+  "relay.ico": "2ac1192fcf528a634214d7efd14d94a3aa6fc3e5ba3dff94618bbf1c1e166830",
+  "release-ui.js": "01eff388e0953408b3485fa5da2b4763d52f0be44cd3a1bed887c21902c60216",
+  "release.json": "d2cf1944906dabfd7d90eeed7327587a228e2cf846d5b5d3770bb2ae1b0c3337",
+  "style.css": "2756be9f70772feb7168dd3da95ba8f750b51dcccb1c527c86a7fcf20938be70"
+}
