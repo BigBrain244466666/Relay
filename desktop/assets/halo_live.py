@@ -97,12 +97,12 @@ def command(action,token='',seq=0,values=None):
     if not isinstance(token,str) or not 1<=len(token)<=64:return {'ok':False,'error':'Invalid session'}
     try:
         with _lock:
-            if action in ('start','start-direct'):
+            if action in ('start','start-direct','start-direct-lights','start-integrated'):
                 if _active is not None:_active.stop();_active=None
                 if not exe or not pathlib.Path(exe).is_file():return {'ok':False,'error':'Native live renderer not installed alongside Relay'}
-                if action=='start-direct':
+                if action in ('start-direct','start-direct-lights','start-integrated'):
                     secret=secrets.token_urlsafe(32)
-                    _active=Session(token,[exe,'--direct'],secret)
+                    _active=Session(token,[exe,'--integrated' if action=='start-integrated' else '--direct']+(['--lights'] if action=='start-direct-lights' else []),secret)
                     if not _active.ready.wait(5) or not 0<_active.port<65536:
                         _active.stop();_active=None;return {'ok':False,'error':'Direct renderer startup failed'}
                     return {'ok':True,'pid':_active.p.pid,'port':_active.port,'token':secret}
