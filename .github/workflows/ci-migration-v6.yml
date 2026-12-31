@@ -1,0 +1,83 @@
+name: Relay Migration alpha 2.3 (Windows)
+on:
+  workflow_dispatch:
+  push:
+    branches: [migration-v6]
+    paths: ['desktop/**', 'migration-v6/**', '.github/workflows/ci-migration-v6.yml', '.gitattributes']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      GO111MODULE: 'off'
+      CGO_ENABLED: '0'
+      RELAY_REQUIRE_FFMPEG: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Rust and codecs
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue) -or !(Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          ffmpeg -version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify legacy assets and run original JavaScript regression scripts
+        shell: pwsh
+        run: |
+          python migration-v6/verify_frontend.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem desktop -Filter 'test-*.cjs' | ForEach-Object {
+            node $_.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Failed: $($_.Name)" }
+          }
+      - name: Python adapter and original library tests
+        shell: pwsh
+        run: |
+          $env:RELAY_MUSIC_DIR = Join-Path $env:RUNNER_TEMP 'relay-migration-tests'
+          Push-Location desktop/assets
+          python -m unittest -v test_track_level test_migration_audio test_disk_library
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+      - name: Rust core and audio tests
+        shell: pwsh
+        run: |
+          cargo +stable test --manifest-path migration-v6/core/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable test --manifest-path migration-v6/audio/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable build --release --manifest-path migration-v6/audio/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python migration-v6/test_real_helper.py migration-v6/audio/target/release/relay-rust-audio.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Go regression and original desktop host
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force migration-artifact | Out-Null
+          Push-Location desktop
+          go test ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go build -trimpath -ldflags="-s -w -H=windowsgui" -o ../migration-artifact/RelayMigration623.exe .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          Copy-Item migration-v6/audio/target/release/relay-rust-audio.exe migration-artifact/
+          Copy-Item migration-v6/README.md,migration-v6/Measure-Tree.ps1 migration-artifact/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relay-migration-windows-alpha-2.3-test
+          path: migration-artifact/
+          if-no-files-found: error

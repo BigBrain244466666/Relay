@@ -1,7 +1,7 @@
 """Windows shell identity and per-user Start menu registration."""
 import os, pathlib, ctypes, uuid
 from ctypes import wintypes
-APP_ID = "RelayMusic.Desktop.Player"
+APP_ID = "RelayMusic.MigrationAlpha.Player" if os.environ.get("RELAY_MIGRATION_ALPHA") == "1" else "RelayMusic.Desktop.Player"
 
 class GUID(ctypes.Structure):
     _fields_ = [('bytes', ctypes.c_ubyte * 16)]
@@ -79,6 +79,7 @@ def _register_start_shortcut(launcher, folder):
     finally:release(link)
 
 def register_start_shortcut(launcher, folder=None):
+    if os.environ.get("RELAY_MIGRATION_ALPHA") == "1": return None
     # before_show may run on a worker thread; initialize COM on that thread.
     ole=ctypes.WinDLL('ole32'); ole.CoInitializeEx.argtypes=[ctypes.c_void_p,ctypes.c_uint32];ole.CoInitializeEx.restype=ctypes.c_long
     hr=ole.CoInitializeEx(None,2)

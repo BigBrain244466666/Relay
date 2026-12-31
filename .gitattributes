@@ -1,0 +1,13 @@
+desktop/assets/app.js -text
+desktop/assets/cobalt-ffmpeg.js -text
+desktop/assets/cobalt-internal.js -text
+desktop/assets/icon-192.png -text
+desktop/assets/icon-512.png -text
+desktop/assets/icon.svg -text
+desktop/assets/index.html -text
+desktop/assets/manifest.webmanifest -text
+desktop/assets/relay.ico -text
+desktop/assets/release-ui.js -text
+desktop/assets/release.json -text
+desktop/assets/style.css -text
+desktop/assets/sw.js -text

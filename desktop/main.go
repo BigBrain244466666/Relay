@@ -568,13 +568,13 @@ func startCobalt(base string) (*process, string, error) {
 	return p, url, nil
 }
 func start() error {
-	base := filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMusic", "native")
+	base := filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMigrationAlpha", "native")
 	if os.Getenv("LOCALAPPDATA") == "" {
 		return fmt.Errorf("LOCALAPPDATA not found")
 	}
 	app := filepath.Join(base, "app")
 	if relayReady() {
-		return write(filepath.Join(base, "show-window"), []byte("show"))
+		return fmt.Errorf("Quit the running Relay before starting Migration Alpha; both use the same localhost port.")
 	}
 	if jsonHealth(relayURL+"/api/health") != nil {
 		return fmt.Errorf("An older Relay server is running. Right-click the Relay tray icon and choose Quit Relay, then reopen this EXE. Your music files will not be removed.")
@@ -606,7 +606,7 @@ func start() error {
 			return fmt.Errorf("Desktop window dependency installation failed: %v", e)
 		}
 	}
-	mode := "auto"
+	mode := "skip"
 	separateServer := false
 	for _, arg := range os.Args[1:] {
 		switch arg {
@@ -615,7 +615,7 @@ func start() error {
 		case "--skip-update":
 			mode = "skip"
 		case "--rollback-engine":
-			mode = "rollback"
+			mode = "skip"
 		}
 	}
 	startupStage(3, "Checking for media engine updates")
@@ -688,13 +688,18 @@ func start() error {
 	}
 }
 func main() {
-	if handedOff, e := installDesktop(); e != nil {
-		alert(e.Error())
-		return
-	} else if handedOff {
-		return
-	}
-	base := filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMusic", "native")
+	// Portable migration build: never replace the installed 5.21.2 launcher.
+    _ = os.Setenv("RELAY_MIGRATION_ALPHA", "1")
+    if os.Getenv("LOCALAPPDATA") == "" { alert("LOCALAPPDATA not found"); return }
+    _ = os.Setenv("RELAY_MUSIC_DIR", filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMigrationAlpha", "music"))
+    launcher, _ := os.Executable()
+    helper := filepath.Join(filepath.Dir(launcher), "relay-rust-audio.exe")
+    if exists(helper) && os.Getenv("RELAY_RUST_ANALYSIS") != "0" {
+        _ = os.Setenv("RELAY_RUST_AUDIO", helper)
+        _ = os.Setenv("RELAY_RUST_ANALYSIS", "1")
+    }
+    if !exists(helper) { _ = os.Setenv("RELAY_RUST_ANALYSIS", "0") }
+	base := filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMigrationAlpha", "native")
 	_ = os.MkdirAll(base, 0700)
 	logPath := filepath.Join(base, "relay.log")
 	if stat, e := os.Stat(logPath); e == nil && stat.Size() > 4_000_000 {

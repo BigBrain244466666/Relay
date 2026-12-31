@@ -1,0 +1,15 @@
+{
+  "desktop/assets/app.js": "898c3fd56245f5fb635e343f759a7c8ab27db48d245d0abce9a0e925b444f0fc",
+  "desktop/assets/cobalt-ffmpeg.js": "e7ccbd04ab76ea52b604baa81416e4bdee5641e970949c058c48928297765053",
+  "desktop/assets/cobalt-internal.js": "ba3993938b6df70b96d0a00b25dc7677cbcbef96599ad07adeccb1ae74042575",
+  "desktop/assets/icon-192.png": "0c7dfdba0b85e511ed4f68cf6d7f6a0043f15b8908f801bd4871150ca44be587",
+  "desktop/assets/icon-512.png": "a90dd83f36b7f96105103234f27f374bd80bc29b5b1c2afe10e65bcae4862eb4",
+  "desktop/assets/icon.svg": "bcd1642dc2fe0bd3679f25196f9c7fb1188096bb13678e2f6364e93f2712d751",
+  "desktop/assets/index.html": "b697901800898e9cf184ff940272fc909916aa0d9d3b98c9521d2a1096a7d52d",
+  "desktop/assets/manifest.webmanifest": "649468d831ed43692a2efd627917382a0b7cd163e2759e930db761247951e1f0",
+  "desktop/assets/relay.ico": "2ac1192fcf528a634214d7efd14d94a3aa6fc3e5ba3dff94618bbf1c1e166830",
+  "desktop/assets/release-ui.js": "7995599a7ddb43cb41f0bd9cbf991779332519e0ab7b573b190f006fea702bf7",
+  "desktop/assets/release.json": "5fbaa43631ad25df97f4162efcfb28ad6145a71be25ef15ae3cd160d2177de05",
+  "desktop/assets/style.css": "d8c0cbd72b3e57caced44b335f28a3725a8297b24979475a1853923eeedf8f6f",
+  "desktop/assets/sw.js": "e61b561ab990d7a6d7f08846575fd4d9ce070cf453bc35658793a8e69756ef7b"
+}

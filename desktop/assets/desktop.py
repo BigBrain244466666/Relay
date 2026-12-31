@@ -111,10 +111,12 @@ class Bridge:
             user.SendMessageW(int(window.native.Handle.ToInt64()),0xA1,hits[edge],((pt.y&0xffff)<<16)|(pt.x&0xffff))
         window.native.BeginInvoke(Action(resize));return True
     def check_release(self):
+        if os.environ.get('RELAY_MIGRATION_ALPHA') == '1': return {'error':'Migration Alpha uses separate test builds.'}
         import release_update
         try: return {'release':release_update.check('Desktop' if os.name=='nt' else 'macOS')}
         except Exception as e: return {'error':str(e)}
     def automatic_updates(self, enabled=None):
+        if os.environ.get('RELAY_MIGRATION_ALPHA') == '1': return False
         flag=root/'automatic-updates.enabled'
         if enabled is True and not flag.exists():
             if window.create_confirmation_dialog('Automatic updates','Allow Relay to install verified GitHub releases and restart when idle?'):
@@ -122,6 +124,7 @@ class Bridge:
         elif enabled is False:flag.unlink(missing_ok=True)
         return flag.is_file()
     def install_release(self, version, automatic=False):
+        if os.environ.get('RELAY_MIGRATION_ALPHA') == '1': return {'error':'Migration Alpha uses separate test builds.'}
         import release_update, threading
         platform='Desktop' if os.name=='nt' else 'macOS'
         target=os.environ.get('RELAY_LAUNCHER_EXE' if os.name=='nt' else 'RELAY_MAC_APP','')
@@ -145,6 +148,7 @@ class Bridge:
             return {'ok':True}
         except Exception as e: return {'error':str(e)}
     def rollback_status(self):
+        if os.environ.get('RELAY_MIGRATION_ALPHA') == '1': return {'backup':None}
         import release_update
         platform='Desktop' if os.name=='nt' else 'macOS'
         target=os.environ.get('RELAY_LAUNCHER_EXE' if os.name=='nt' else 'RELAY_MAC_APP','')
@@ -153,6 +157,7 @@ class Bridge:
             return {'backup':choices[0] if choices else None}
         except Exception as e:return {'error':str(e)}
     def rollback_release(self, backup_id):
+        if os.environ.get('RELAY_MIGRATION_ALPHA') == '1': return {'error':'Migration Alpha uses separate test builds.'}
         import release_update, threading
         platform='Desktop' if os.name=='nt' else 'macOS'
         target=os.environ.get('RELAY_LAUNCHER_EXE' if os.name=='nt' else 'RELAY_MAC_APP','')
