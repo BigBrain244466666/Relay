@@ -888,8 +888,8 @@ if(readingLyrics()){
  if(!audio.paused)visualFrame=requestAnimationFrame(visualTick);
  return
 }
-if(!audio.paused&&visualLastDraw>=0&&now-visualLastDraw<Math.max(audio===directAudio?.25:0,visualFramePeriod,prefs.visualFPS?1/prefs.visualFPS:0)-.002){visualFrame=requestAnimationFrame(visualTick);return}visualLastDraw=now;const realDt=raveLast?Math.max(0,now-raveLast):.016,dt=Math.min(.07,realDt);raveLast=now;const calm=raveReduced(),nativeOff=typeof relay25ShouldSkip!=='undefined'&&relay25ShouldSkip(calm),c=nativeOff?$('visualCanvas'):raveStageCanvas($('visualCanvas'),calm),cw=c.clientWidth,ch=c.clientHeight,dpi=visualPixelScale(cw,ch,Math.min(1,devicePixelRatio||1)),w=nativeOff?1:visualBackingDimension(cw*dpi),h=nativeOff?1:visualBackingDimension(ch*dpi);if(c.width!==w||c.height!==h){c.width=w;c.height=h}const hybrid=nativeOff?null:raveHybridStates.get(c),g=nativeOff||hybrid?null:raveContext(c);const candidate=audio===localAudio&&visualAnalyser&&visualContext.state==='running'&&!audio.paused&&!audio.ended;const audible=candidate?captureAudibleSpectrum(visualContext,visualAnalyser,performance.now(),visualOffsetMs):null;const live=!!audible;let bass=0,treble=0,mid=0,rawBass=0,motionBass=0,motionOther=0;if(live){visualFreq=audible.bytes;visualMotionFreq=audible.db;const sr=visualContext.sampleRate,fft=visualAnalyser.fftSize;rawBass=raveBand(visualFreq,sr,fft,35,170);motionBass=calm?motionPeak(visualMotionFreq,sr,fft,35,170):Math.max(motionPeak(visualMotionFreq,sr,fft,35,125),.40*motionPeak(visualMotionFreq,sr,fft,126,170));motionOther=motionPeak(visualMotionFreq,sr,fft,200,9000);bass=adaptiveBass(rawBass,dt);{if(!bassSection)bassSection={};bass=sectionLevel(bassSection,motionBass,dt,.085);}mid=raveBand(visualFreq,sr,fft,200,1800);treble=adaptiveTreble(raveBand(visualFreq,sr,fft,1800,9000),dt);
-if(calm){mid=sectionSpectrum(displayRanges[48],mid,dt);treble=sectionSpectrum(displayRanges[49],raveBand(visualFreq,sr,fft,1800,9000),dt);}const meanDecay=Math.pow(.97,dt*60);visualMean=visualMean*meanDecay+bass*(1-meanDecay);const hit=Math.max(0,(bass-visualEnergy-.009)*1.5,(motionBass-previousAbsoluteBass-.006)*2.5);previousAbsoluteBass=motionBass;visualBeat=Math.max(Math.min(1,hit*4.0)*(calm?1:raveClamp((motionBass-.15)/.16)),visualBeat*Math.pow(.84,dt*60));visualEnergy=bass;}else{visualBeat=visualEnergy=visualMean=0;raveWaves=[]}const lerp=1-Math.exp(-dt*8);const bassTarget=calm?Math.max(bass*.88,Math.min(1,motionBass*1.65)):bassDrive(motionBass,bass,motionOther);raveBass+=(bassTarget-raveBass)*(1-Math.exp(-dt*(calm?(bassTarget>raveBass?55:12):(bassTarget>raveBass?96:19))));raveMid+=(mid-raveMid)*lerp;raveHigh+=(treble-raveHigh)*lerp;if(!live){raveBass=raveMid=raveHigh=0}else if(!calm)ravePhase+=dt*(.28+raveMid*.4+raveBass*.8);raveWaves=raveWaves.filter(v=>now-v<1.45);const motion=heavyMotionStep(heavyMotion,motionBass,bass,dt,!!live&&!calm,motionOther);if(!calm)raveBass=Math.max(raveBass,motion.pulse*.93);const pulse=live&&!raveMotionDisabled()?(calm?Math.min(.88,visualBeat*.55+raveBass*.22+raveHigh*.11):Math.min(1.5,motion.pulse*haloIntensity())):0;raveSetStyle(d,'--pulse',pulse.toFixed(3));raveSetStyle(d,'--lyric-beat',(live&&!calm?Math.min(1,motion.pulse):0).toFixed(3));const lightTarget=live&&!calm?Math.min(1,motion.section*.22+motion.pulse*.95):0;ambientPulse=live&&!calm?ambientPulse+(lightTarget-ambientPulse)*(1-Math.exp(-dt*(lightTarget>ambientPulse?65:8))):0;raveSetStyle(d,'--cover-pulse',(live&&!calm?Math.min(1,motion.pulse)*haloIntensity():0).toFixed(3));raveSetStyle(d,'--heavy-x',(motion.x*haloIntensity()).toFixed(3)+'%');raveSetStyle(d,'--heavy-y',(motion.y*haloIntensity()).toFixed(3)+'%');raveSetStyle(d,'--heavy-angle',(motion.angle*haloIntensity()).toFixed(3)+'deg');if(live&&!calm){if(!haloDisplayFreq){haloDisplayFreq=new Float32Array(512);haloRanges=Array.from({length:512},()=>({}));}for(let i=0;i<haloDisplayFreq.length;i++){const f=Math.min(visualMotionFreq.length-1,i*48000/visualContext.sampleRate*visualAnalyser.fftSize/2048),k=Math.floor(f),v0=Math.max(0,Math.min(255,(visualMotionFreq[k]+85)*255/73)),v1=Math.max(0,Math.min(255,(visualMotionFreq[Math.min(k+1,visualMotionFreq.length-1)]+85)*255/73)),v=255*sectionSpectrum(haloRanges[i],(v0+(v1-v0)*(f-k))/255,dt);haloDisplayFreq[i]+=(v-haloDisplayFreq[i])*(1-Math.exp(-dt*(v>haloDisplayFreq[i]?55:15)));}}else{haloDisplayFreq=null;haloRanges=null;if(!live)bassSection=null;}if(live&&!calm&&haloDisplayFreq){if(!haloFiltered)haloFiltered=new Float32Array(512);(typeof relay24FastContour!=='undefined'&&relay24FastContour?relay24DominantFast:haloDominant)(haloDisplayFreq,haloFiltered)}const stageStart=relayRenderDiagnostic?performance.now():0;const drawFreq=(calm?visualFreq:live?haloFiltered:haloDisplayFreq)||visualFreq;if(typeof relay25Send!=='undefined'&&relay25Session&&!calm)relay25Send(drawFreq,live);if(!nativeOff){if(hybrid&&!hybrid.lost)raveHybridDraw(hybrid,w,h,live,visualColor,drawFreq,Math.min(w,h)/2);else if(g)drawRaveStage(g,w,h,now,live,calm,visualColor,drawFreq,Math.min(w,h)/2);}const stageMs=relayRenderDiagnostic?performance.now()-stageStart:0;if(typeof relay24Probe!=='undefined'&&relay24Probe){try{relay24Record(started,realDt,stageMs,w,h,live,calm)}catch(e){console.warn('Alpha 2.4 probe stopped',e);relay24Stop()}}const lightStart=relayRenderDiagnostic?performance.now():0;if(!live||motion.pulseAge===0||now-raveBackgroundAt>.083){drawRaveLights($('raveLights'),now,live,calm,visualColor);raveBackgroundAt=now;}if(relayRenderDiagnostic){try{relayFrameMetric(started,realDt,stageMs,performance.now()-lightStart,w,h)}catch(error){console.warn("Relay diagnostic sample failed; playback continues",error);relayRenderDiagnostic.current=null;}}if(now-visualUiAt>.10||!live){visualUiAt=now;const statusText=live?'LIVE AUDIO · '+(calm?spectrumNames[currentStyle()==='rave'?'classic':currentStyle()]:'Relay Liquid Halo spectrum'):audio===directAudio&&!audio.paused?'Online direct audio · Spectrum unavailable for external streams':audio.paused?'Paused · visualizer resting':'Waiting for local audio';if($('visualStatus').textContent!==statusText)$('visualStatus').textContent=statusText;updateVisualTransport();}if(!audio.paused){const cost=performance.now()-started;if(cost>13){visualSlowFrames++;visualFastFrames=0}else if(cost<7){visualFastFrames++;visualSlowFrames=Math.max(0,visualSlowFrames-1)}else{visualSlowFrames=Math.max(0,visualSlowFrames-1);visualFastFrames=0}if(visualSlowFrames>=8){visualFramePeriod=1/30;visualSlowFrames=0}else if(visualFastFrames>=45){visualFramePeriod=0;visualFastFrames=0}visualFrame=requestAnimationFrame(visualTick)}}
+if(!audio.paused&&visualLastDraw>=0&&now-visualLastDraw<Math.max(audio===directAudio?.25:0,visualFramePeriod,prefs.visualFPS?1/prefs.visualFPS:0)-.002){visualFrame=requestAnimationFrame(visualTick);return}visualLastDraw=now;const realDt=raveLast?Math.max(0,now-raveLast):.016,dt=Math.min(.07,realDt);raveLast=now;const calm=raveReduced(),nativeOff=typeof relay25ShouldSkip!=='undefined'&&relay25ShouldSkip(calm),nativeQuiet=nativeOff&&relay26Quiet,c=nativeOff?$('visualCanvas'):raveStageCanvas($('visualCanvas'),calm),cw=c.clientWidth,ch=c.clientHeight,dpi=visualPixelScale(cw,ch,Math.min(1,devicePixelRatio||1)),w=nativeOff?1:visualBackingDimension(cw*dpi),h=nativeOff?1:visualBackingDimension(ch*dpi);if(c.width!==w||c.height!==h){c.width=w;c.height=h}const hybrid=nativeOff?null:raveHybridStates.get(c),g=nativeOff||hybrid?null:raveContext(c);const candidate=audio===localAudio&&visualAnalyser&&visualContext.state==='running'&&!audio.paused&&!audio.ended;const audible=candidate?captureAudibleSpectrum(visualContext,visualAnalyser,performance.now(),visualOffsetMs):null;const live=!!audible;let bass=0,treble=0,mid=0,rawBass=0,motionBass=0,motionOther=0;if(live){visualFreq=audible.bytes;visualMotionFreq=audible.db;const sr=visualContext.sampleRate,fft=visualAnalyser.fftSize;rawBass=raveBand(visualFreq,sr,fft,35,170);motionBass=calm?motionPeak(visualMotionFreq,sr,fft,35,170):Math.max(motionPeak(visualMotionFreq,sr,fft,35,125),.40*motionPeak(visualMotionFreq,sr,fft,126,170));motionOther=motionPeak(visualMotionFreq,sr,fft,200,9000);bass=adaptiveBass(rawBass,dt);{if(!bassSection)bassSection={};bass=sectionLevel(bassSection,motionBass,dt,.085);}mid=raveBand(visualFreq,sr,fft,200,1800);treble=adaptiveTreble(raveBand(visualFreq,sr,fft,1800,9000),dt);
+if(calm){mid=sectionSpectrum(displayRanges[48],mid,dt);treble=sectionSpectrum(displayRanges[49],raveBand(visualFreq,sr,fft,1800,9000),dt);}const meanDecay=Math.pow(.97,dt*60);visualMean=visualMean*meanDecay+bass*(1-meanDecay);const hit=Math.max(0,(bass-visualEnergy-.009)*1.5,(motionBass-previousAbsoluteBass-.006)*2.5);previousAbsoluteBass=motionBass;visualBeat=Math.max(Math.min(1,hit*4.0)*(calm?1:raveClamp((motionBass-.15)/.16)),visualBeat*Math.pow(.84,dt*60));visualEnergy=bass;}else{visualBeat=visualEnergy=visualMean=0;raveWaves=[]}const lerp=1-Math.exp(-dt*8);const bassTarget=calm?Math.max(bass*.88,Math.min(1,motionBass*1.65)):bassDrive(motionBass,bass,motionOther);raveBass+=(bassTarget-raveBass)*(1-Math.exp(-dt*(calm?(bassTarget>raveBass?55:12):(bassTarget>raveBass?96:19))));raveMid+=(mid-raveMid)*lerp;raveHigh+=(treble-raveHigh)*lerp;if(!live){raveBass=raveMid=raveHigh=0}else if(!calm)ravePhase+=dt*(.28+raveMid*.4+raveBass*.8);raveWaves=raveWaves.filter(v=>now-v<1.45);const motion=heavyMotionStep(heavyMotion,motionBass,bass,dt,!!live&&!calm,motionOther);if(!calm)raveBass=Math.max(raveBass,motion.pulse*.93);const pulse=live&&!raveMotionDisabled()?(calm?Math.min(.88,visualBeat*.55+raveBass*.22+raveHigh*.11):Math.min(1.5,motion.pulse*haloIntensity())):0;if(nativeQuiet)relay26QuietEffects(d);else relay26QuietActive=false;if(!nativeQuiet)raveSetStyle(d,'--pulse',pulse.toFixed(3));if(!nativeQuiet)raveSetStyle(d,'--lyric-beat',(live&&!calm?Math.min(1,motion.pulse):0).toFixed(3));const lightTarget=live&&!calm?Math.min(1,motion.section*.22+motion.pulse*.95):0;ambientPulse=live&&!calm?ambientPulse+(lightTarget-ambientPulse)*(1-Math.exp(-dt*(lightTarget>ambientPulse?65:8))):0;if(!nativeQuiet)raveSetStyle(d,'--cover-pulse',(live&&!calm?Math.min(1,motion.pulse)*haloIntensity():0).toFixed(3));if(!nativeQuiet)raveSetStyle(d,'--heavy-x',(motion.x*haloIntensity()).toFixed(3)+'%');if(!nativeQuiet)raveSetStyle(d,'--heavy-y',(motion.y*haloIntensity()).toFixed(3)+'%');if(!nativeQuiet)raveSetStyle(d,'--heavy-angle',(motion.angle*haloIntensity()).toFixed(3)+'deg');if(live&&!calm){if(!haloDisplayFreq){haloDisplayFreq=new Float32Array(512);haloRanges=Array.from({length:512},()=>({}));}for(let i=0;i<haloDisplayFreq.length;i++){const f=Math.min(visualMotionFreq.length-1,i*48000/visualContext.sampleRate*visualAnalyser.fftSize/2048),k=Math.floor(f),v0=Math.max(0,Math.min(255,(visualMotionFreq[k]+85)*255/73)),v1=Math.max(0,Math.min(255,(visualMotionFreq[Math.min(k+1,visualMotionFreq.length-1)]+85)*255/73)),v=255*sectionSpectrum(haloRanges[i],(v0+(v1-v0)*(f-k))/255,dt);haloDisplayFreq[i]+=(v-haloDisplayFreq[i])*(1-Math.exp(-dt*(v>haloDisplayFreq[i]?55:15)));}}else{haloDisplayFreq=null;haloRanges=null;if(!live)bassSection=null;}if(live&&!calm&&haloDisplayFreq&&!(nativeOff&&relay25Session?.mode==="socket-spectrum")){if(!haloFiltered)haloFiltered=new Float32Array(512);(typeof relay24FastContour!=='undefined'&&relay24FastContour?relay24DominantFast:haloDominant)(haloDisplayFreq,haloFiltered)}const stageStart=relayRenderDiagnostic?performance.now():0;const drawFreq=(calm?visualFreq:live?haloFiltered:haloDisplayFreq)||visualFreq;if(typeof relay25Send!=='undefined'&&relay25Session&&!calm)relay25Send(drawFreq,live);if(!nativeOff){if(hybrid&&!hybrid.lost)raveHybridDraw(hybrid,w,h,live,visualColor,drawFreq,Math.min(w,h)/2);else if(g)drawRaveStage(g,w,h,now,live,calm,visualColor,drawFreq,Math.min(w,h)/2);}const stageMs=relayRenderDiagnostic?performance.now()-stageStart:0;if(typeof relay24Probe!=='undefined'&&relay24Probe&&!(nativeOff&&relay25Session?.mode==='socket-spectrum')){try{relay24Record(started,realDt,stageMs,w,h,live,calm)}catch(e){console.warn('Alpha 2.4 probe stopped',e);relay24Stop()}}const lightStart=relayRenderDiagnostic?performance.now():0;if(!nativeQuiet&&(!live||motion.pulseAge===0||now-raveBackgroundAt>.083)){drawRaveLights($('raveLights'),now,live,calm,visualColor);raveBackgroundAt=now;}if(relayRenderDiagnostic){try{relayFrameMetric(started,realDt,stageMs,performance.now()-lightStart,w,h)}catch(error){console.warn("Relay diagnostic sample failed; playback continues",error);relayRenderDiagnostic.current=null;}}if(now-visualUiAt>.10||!live){visualUiAt=now;const statusText=live?'LIVE AUDIO · '+(calm?spectrumNames[currentStyle()==='rave'?'classic':currentStyle()]:'Relay Liquid Halo spectrum'):audio===directAudio&&!audio.paused?'Online direct audio · Spectrum unavailable for external streams':audio.paused?'Paused · visualizer resting':'Waiting for local audio';if($('visualStatus').textContent!==statusText)$('visualStatus').textContent=statusText;updateVisualTransport();}if(!audio.paused){const cost=performance.now()-started;if(cost>13){visualSlowFrames++;visualFastFrames=0}else if(cost<7){visualFastFrames++;visualSlowFrames=Math.max(0,visualSlowFrames-1)}else{visualSlowFrames=Math.max(0,visualSlowFrames-1);visualFastFrames=0}if(visualSlowFrames>=8){visualFramePeriod=1/30;visualSlowFrames=0}else if(visualFastFrames>=45){visualFramePeriod=0;visualFastFrames=0}visualFrame=requestAnimationFrame(visualTick)}}
 
 function updateRaveMode(){if($('visualDialog')?.dataset)$('visualDialog').dataset.style=currentStyle();const b=$('raveMode');if(b)b.value=currentStyle();const mirror=$('settingsStyle');if(mirror)mirror.value=currentStyle();if(!$('visualDialog').hidden)startVisual()}
 $('raveMode').onchange=e=>{prefs.raveMode=e.target.value;persist();resetBass();updateRaveMode()};updateRaveMode();
@@ -1569,7 +1569,20 @@ function relay24Export(a){
 }
 
 // Alpha 2.5 live native Halo (optional, separate window). Browser stays in control of audio.
-let relay25Session=null,relay25HiddenStage=false,relay25LastReport=null;
+let relay25Session=null,relay25HiddenStage=false,relay25LastReport=null,relay26Quiet=false,relay26QuietActive=false;
+function relay26QuietEffects(d){
+ if(relay26QuietActive)return;relay26QuietActive=true;
+ for(const k of ['--pulse','--lyric-beat','--cover-pulse','--heavy-x','--heavy-y','--heavy-angle'])raveSetStyle(d,k,k==='--heavy-angle'?'0deg':k==='--heavy-x'||k==='--heavy-y'?'0%':'0');
+ const c=$('raveLights');if(c){const g=raveCanvasContexts.get(c);if(g)raveGradientCache.delete(g);c.width=c.height=1;}
+}
+function relay26Ack(s,seq){
+ if(relay25Session!==s||seq<=s.ack||seq>s.seq)return;
+ const previous=s.lastAck;s.ack=seq;s.lastAck=performance.now();
+ const t=s.sentTimes.get(seq);if(t!==undefined&&s.latencies.length<12000)s.latencies.push(s.lastAck-t);
+ if(previous&&s.intervals.length<12000)s.intervals.push(s.lastAck-previous);
+ if(s.status?.isConnected)s.status.textContent='Native Halo '+s.mode+' (separate window); browser Halo off';
+}
+function relay26Report(s){return {schema:'relay-live-halo-2.6',mode:s.mode,quiet_browser_effects:relay26Quiet,elapsed_ms:performance.now()-s.started,submitted:s.seq,acknowledged_seq:s.ack,bridge_busy_skips:s.busySkips,python_queue_drops:s.dropped,ack_latency_ms:s.latencies,ack_interval_ms:s.intervals,rust_decode_contour_us:s.computeUs,gl_cpu_submit_us:s.submitUs,pid:s.pid};}
 function relay25Eligible(){
  return !document.hidden&&!$('visualDialog').hidden&&!readingLyrics()&&!audio.paused&&!audio.ended&&audio===localAudio&&!raveReduced()&&relayRenderIsolation==='all';
 }
@@ -1588,18 +1601,18 @@ function relay25HideStage(){
 }
 function relay25Stop(reason='Stopped'){
  const s=relay25Session;if(!s)return;
- relay25Session=null;clearInterval(s.timer);relay25ResetStage();
- relay25LastReport={schema:'relay-live-halo-2.5',reason,elapsed_ms:performance.now()-s.started,submitted:s.seq,acknowledged_seq:s.ack,bridge_busy_skips:s.busySkips,python_queue_drops:s.dropped,ack_latency_ms:s.latencies,pid:s.pid};
+ relay25Session=null;clearInterval(s.timer);if(s.ws)s.ws.close();relay25ResetStage();relay26QuietActive=false;
+ relay25LastReport={...relay26Report(s),reason};
  Promise.resolve().then(()=>window.pywebview?.api?.halo_live?.('stop',s.token)).catch(()=>{});
  if(s.status?.isConnected)s.status.textContent='Native Halo: '+reason+'; original restored';
  startVisual();
 }
-async function relay25Start(status){
+async function relay25Start(status,mode='pipe'){
  if(relay25Session){relay25Stop('Disabled');return}
  if(!window.pywebview?.api?.halo_live){status.textContent='Native helper requires Relay desktop';return}
  if(!relay25Eligible()){status.textContent='Play a local song in Liquid Halo first';return}
  const token=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
- const s={token,status,started:performance.now(),lastAck:0,lastSent:-Infinity,seq:0,ack:0,busy:false,busySkips:0,dropped:0,latencies:[],sentTimes:new Map(),pid:null,timer:null,startedProcess:false};
+ const s={token,status,mode,intervals:[],computeUs:[],submitUs:[],ws:null,started:performance.now(),lastAck:0,lastSent:-Infinity,seq:0,ack:0,busy:false,busySkips:0,dropped:0,latencies:[],sentTimes:new Map(),pid:null,timer:null,startedProcess:false};
  relay25Session=s;status.textContent='Starting native Halo; browser remains active';
  s.timer=setInterval(()=>{
   if(relay25Session!==s)return;
@@ -1608,10 +1621,16 @@ async function relay25Start(status){
   else if((s.ack&&now-s.lastAck>1500)||(!s.ack&&now-s.started>10000))relay25Stop('Native renderer timed out');
  },250);
  try{
-  const r=await window.pywebview.api.halo_live('start',token);
+  const r=await window.pywebview.api.halo_live(mode==='pipe'?'start':'start-direct',token);
   if(relay25Session!==s){if(r?.ok)window.pywebview.api.halo_live('stop',token).catch(()=>{});return}
   if(!r?.ok){relay25Stop(r?.error||'Native startup failed');return}
-  s.startedProcess=true;s.pid=r.pid;startVisual();
+  s.pid=r.pid;
+  if(mode==='pipe'){s.startedProcess=true;startVisual();return}
+  if(!Number.isInteger(r.port)||r.port<1||r.port>65535||!(/^[A-Za-z0-9_-]{43}$/).test(r.token))throw Error('Invalid direct endpoint');
+  const ws=s.ws=new WebSocket('ws://127.0.0.1:'+r.port+'/'+r.token);ws.binaryType='arraybuffer';
+  ws.onopen=()=>{if(relay25Session===s){s.startedProcess=true;startVisual()}else ws.close()};
+  ws.onmessage=e=>{if(relay25Session!==s)return;if(!(e.data instanceof ArrayBuffer)||e.data.byteLength!==12){relay25Stop('Invalid direct ACK');return}const reply=new DataView(e.data),seq=reply.getUint32(0,true);if(seq!==s.seq){relay25Stop('Unexpected direct ACK');return}if(s.computeUs.length<12000){s.computeUs.push(reply.getUint32(4,true));s.submitUs.push(reply.getUint32(8,true))}relay26Ack(s,seq);s.busy=false};
+  ws.onerror=ws.onclose=()=>{if(relay25Session===s)relay25Stop('Direct renderer disconnected')};
  }catch(e){if(relay25Session===s)relay25Stop('Native bridge unavailable')}
 }
 function relay25ShouldSkip(calm){
@@ -1625,27 +1644,33 @@ function relay25Send(freq,live){
  const now=performance.now();if(now-s.lastSent<32)return;
  if(s.busy){s.busySkips++;return}
  s.lastSent=now;s.busy=true;
- const points=haloPoints(freq,0,0,1,true,raveBass),values=[];
- for(const p of points){values.push(p[2],p[3])}
- values.push(...visualColor,raveBass,raveClamp(heavyMotion.pulse),raveHigh);
+ const values=[];
+ if(s.mode==='socket-spectrum'){
+  if(!haloDisplayFreq||haloDisplayFreq.length!==512){s.busy=false;return}
+  values.push(...haloDisplayFreq,...visualColor,raveBass,raveClamp(heavyMotion.pulse),raveHigh,haloIntensity(),raveClamp(heavyMotion.phase),raveClamp(heavyMotion.section));
+ }else{
+  const points=haloPoints(freq,0,0,1,true,raveBass);
+  for(const p of points)values.push(p[2],p[3]);
+  values.push(...visualColor,raveBass,raveClamp(heavyMotion.pulse),raveHigh);
+ }
  const seq=++s.seq;s.sentTimes.set(seq,now);
  while(s.sentTimes.size>64)s.sentTimes.delete(s.sentTimes.keys().next().value);
+ if(s.mode!=='pipe'){
+  try{const bytes=new ArrayBuffer(4+4*values.length),view=new DataView(bytes);view.setUint32(0,seq,true);for(let i=0;i<values.length;i++)view.setFloat32(4+4*i,values[i],true);if(s.ws.bufferedAmount)throw Error('Unexpected buffered data');s.ws.send(bytes)}catch(e){relay25Stop('Direct send failed')}
+  return;
+ }
  Promise.resolve().then(()=>window.pywebview.api.halo_live('frame',s.token,seq,values)).then(r=>{
   if(relay25Session!==s)return;
   if(!r?.ok){relay25Stop(r?.error||'Native renderer failed');return}
   s.dropped=r.dropped||0;
-  if(r.ack>s.ack){
-   s.ack=r.ack;s.lastAck=performance.now();
-   const t=s.sentTimes.get(r.ack);if(t!==undefined&&s.latencies.length<12000)s.latencies.push(s.lastAck-t);
-   if(s.status?.isConnected)s.status.textContent='Native Halo live (separate window); browser Halo off';
-  }
+  relay26Ack(s,r.ack);
  }).catch(()=>{if(relay25Session===s)relay25Stop('Native bridge failed')}).finally(()=>{s.busy=false});
 }
 function relay25Export(){
  const s=relay25Session;
- const data=s?{schema:'relay-live-halo-2.5',elapsed_ms:performance.now()-s.started,submitted:s.seq,acknowledged_seq:s.ack,bridge_busy_skips:s.busySkips,python_queue_drops:s.dropped,ack_latency_ms:s.latencies,pid:s.pid}:relay25LastReport;
+ const data=s?relay26Report(s):relay25LastReport;
  if(!data)return;
- const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='relay-alpha25-live-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='relay-alpha26-live-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 
 function relayShowRenderDiagnostics(){
@@ -1666,7 +1691,7 @@ function relayShowRenderDiagnostics(){
  button('Capture native replay',()=>{relay24Start(true);status.textContent='Recording up to 100 live Liquid Halo contours.'});
  button('Stop / export profile',()=>{const a=relay24Stop();if(a){relay24Export(a);status.textContent='Profile exported.'}else status.textContent='Start a profile first.'});
  button('Toggle contour experiment',()=>{if(relay24Probe){status.textContent='Stop profile before changing contour mode.';return}relay24FastContour=!relay24FastContour;status.textContent=relay24FastContour?'Experimental contour filter ON':'Original contour filter ON';});
- button('Toggle live native Halo',()=>relay25Start(status));button('Export live transport report',()=>relay25Export());
+ button('Toggle live native Halo (pipe)',()=>relay25Start(status));button('Native binary contour',()=>relay25Start(status,'socket-contour'));button('Native binary spectrum / Rust contour',()=>relay25Start(status,'socket-spectrum'));button('Toggle quiet browser effects',()=>{relay26Quiet=!relay26Quiet;status.textContent='Quiet browser effects '+(relay26Quiet?'enabled':'disabled')});button('Export live transport report',()=>relay25Export());
  button('Use selected backend',()=>closeRenderPanel(true));button('Close / restore',()=>closeRenderPanel(false));
  document.body.append(panel);choose(relayRenderMode,'all');
 }

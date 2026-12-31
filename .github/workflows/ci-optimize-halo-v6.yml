@@ -1,0 +1,123 @@
+name: Relay Optimized Halo alpha 2.6 (Windows)
+on:
+  workflow_dispatch:
+  push:
+    branches: [optimized-halo-v6]
+    paths: ['desktop/**', 'migration-v6/**', 'renderer-v6/**', 'live-v6/**', 'optimized-v6/**', '.github/workflows/ci-optimize-halo-v6.yml', 'Install-Optimized-Halo-Branch.ps1', '.gitattributes']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      GO111MODULE: 'off'
+      CGO_ENABLED: '0'
+      RELAY_REQUIRE_FFMPEG: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Rust and codecs
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue) -or !(Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          ffmpeg -version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify legacy assets and run original JavaScript regression scripts
+        shell: pwsh
+        run: |
+          python optimized-v6/verify_baseline.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem desktop -Filter 'test-*.cjs' | ForEach-Object {
+            node $_.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Failed: $($_.Name)" }
+          }
+          node renderer-v6/test-renderer.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node live-v6/test-live.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node optimized-v6/test-direct.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node optimized-v6/generate-reference.cjs --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: PowerShell 5.1 role sampler smoke test
+        shell: powershell
+        run: |
+          ./optimized-v6/Measure-CombinedRoles.ps1 -RootPid $PID -Seconds 5 -OutputFile "$env:RUNNER_TEMP/relay-role-test.json"
+          $r = Get-Content "$env:RUNNER_TEMP/relay-role-test.json" -Raw | ConvertFrom-Json
+          if (!$r.samples.Count) { throw "No role samples" }
+      - name: Combined benchmark self-test
+        shell: powershell
+        run: |
+          ./optimized-v6/benchmark/Self-Test.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Python adapter and original library tests
+        shell: pwsh
+        run: |
+          $env:RELAY_MUSIC_DIR = Join-Path $env:RUNNER_TEMP 'relay-migration-tests'
+          Push-Location desktop/assets
+          python -m unittest -v test_track_level test_migration_audio test_disk_library test_halo_live test_halo_direct
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+      - name: Rust core and audio tests
+        shell: pwsh
+        run: |
+          cargo +stable test --manifest-path migration-v6/core/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable test --manifest-path migration-v6/audio/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable build --release --manifest-path migration-v6/audio/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python migration-v6/test_real_helper.py migration-v6/audio/target/release/relay-rust-audio.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Go regression and original desktop host
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force migration-artifact | Out-Null
+          Push-Location desktop
+          go test ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go build -trimpath -ldflags="-s -w -H=windowsgui" -o ../migration-artifact/RelayOptimized626.exe .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          Copy-Item migration-v6/audio/target/release/relay-rust-audio.exe migration-artifact/
+          Copy-Item optimized-v6/README.md,optimized-v6/Measure-CombinedRoles.ps1,migration-v6/Measure-Tree.ps1 migration-artifact/
+          Copy-Item optimized-v6/benchmark migration-artifact/ -Recurse
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relay-optimized-windows-alpha-2.6-test
+          path: migration-artifact/
+          if-no-files-found: error
+
+  native-live:
+    # Independent job: experimental GPU code cannot prevent the working player artifact.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Compile and test native GPU preview
+        shell: pwsh
+        run: |
+          cargo +stable test --manifest-path optimized-v6/halo-live/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable build --release --manifest-path optimized-v6/halo-live/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relay-native-optimized-halo-alpha-2.6
+          path: optimized-v6/halo-live/target/release/relay-halo-live.exe
+          if-no-files-found: error
