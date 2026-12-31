@@ -99,7 +99,7 @@ pub fn transport(ui:&mut egui::Ui,kind:&str,accent:Color32,active:bool,label:&st
         "prev"=>{triangle(true);line(at(-10.0,-8.0),at(-10.0,8.0));},"next"=>{triangle(false);line(at(10.0,-8.0),at(10.0,8.0));},
         "stop"=>{p.rect_filled(Rect::from_center_size(c,Vec2::splat(15.0)),2,ink);},
         "Shuffle"=>{let pairs=[((-8.,-5.),(-5.,-5.)),((-5.,-5.),(-1.,-2.)),((2.,2.),(5.,5.)),((5.,5.),(9.,5.)),((6.,2.),(9.,5.)),((9.,5.),(6.,8.)),((-8.,5.),(-5.,5.)),((-5.,5.),(5.,-5.)),((5.,-5.),(9.,-5.)),((6.,-8.),(9.,-5.)),((9.,-5.),(6.,-2.))];for (a,b) in pairs{line(at(a.0,a.1),at(b.0,b.1));}},
-        _=>{p.text(c,egui::Align2::CENTER,kind,egui::FontId::proportional(12.0),ink);}
+        _=>{p.text(c,egui::Align2::CENTER_CENTER,kind,egui::FontId::proportional(12.0),ink);}
     };
     let clicked=res.clicked();res.on_hover_text(label);clicked
 }
