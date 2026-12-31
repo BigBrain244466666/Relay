@@ -69,9 +69,9 @@ fn prepare_backend(path:&Path, offset:f32, known:Option<Duration>, request:&Canc
         match Decoder::new(reader) {
             Ok(decoder)=> {
                 let probe_start=Instant::now();
-                let duration=known.or_else(||decoder.total_duration().filter(|d|!d.is_zero()))
+                let duration=known.or_else(||streaming::probe(path,request))
                     .or_else(||crate::metadata::duration(path))
-                    .or_else(||streaming::probe(path,request));
+                    .or_else(||decoder.total_duration().filter(|d|!d.is_zero()));
                 if streaming::cancelled(request){return Err(error("cancelled","Open superseded"));}
                 return Ok(Prepared{source:AudioSource::Native(decoder),duration,detected:hint,offset:0.0,probe_ms:probe_start.elapsed().as_secs_f64()*1000.0,pcm_start_ms:0.0});
             }
