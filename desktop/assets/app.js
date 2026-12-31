@@ -2350,7 +2350,7 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
   if(!enabled)return {ok:false,error:'Automation disabled'};
   try{
    switch(req.action){
-    case 'ping':return {ok:true,version:'6.0.0-alpha.2.7.2'};
+    case 'ping':return {ok:true,version:'6.0.0-alpha.2.7.4'};
     case 'prepare':if(!Object.hasOwn(phaseConfig,req.phase)||transition)throw Error('Invalid or busy phase');prepare(req.phase);return {ok:true};
     case 'status':return status();
     case 'seek':if(!status().valid)return {ok:true,accepted:false,status:status()};audio.currentTime=10;return {ok:true,accepted:true};
