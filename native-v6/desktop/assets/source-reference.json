@@ -1,0 +1,38 @@
+{
+  "legacy_version": "5.21.2",
+  "sha256": {
+    "index.html": "b1de4219bd3a5c5d152fb5faaccc8dfbf1b0c4d0a24fdacff6edec20f26e0fad",
+    "style.css": "2756be9f70772feb7168dd3da95ba8f750b51dcccb1c527c86a7fcf20938be70",
+    "app.js": "188d629117eaef0ab1afcdf7b302ca9a05093e525c37cf8e2c8e1092b37f4627",
+    "icon.svg": "368cbc5f0752579f5dd5306692f735f319c4a459352f4ff6cc9da27754434875"
+  },
+  "tokens": {
+    "accent_rgb": [
+      156,
+      239,
+      206
+    ],
+    "bg": "#101319",
+    "panel": "#1c232e",
+    "text": "#edf1f7",
+    "muted": "#aab8c8",
+    "nav_breakpoint": 850,
+    "row_intrinsic_height": 94,
+    "main_left_offset": 228,
+    "logo_size": 36,
+    "cover_size": 52,
+    "nav_radius": 22,
+    "nav_tab_height": 44
+  },
+  "source_selectors": [
+    ":root (5.11)",
+    "5.6.2 artwork palette",
+    "5.20 body .brand .brandmark",
+    "5.21.2 @media(min-width:850px)",
+    "body:not(.relay-grid) #results .track",
+    ".player-top",
+    "visualDialog",
+    "setTab",
+    "updatePlayer"
+  ]
+}

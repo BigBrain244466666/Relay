@@ -56,17 +56,24 @@ struct Prepared {
     source:AudioSource, duration:Option<Duration>, detected:&'static str, offset:f32, probe_ms:f64, pcm_start_ms:f64,
 }
 fn prepare(path:&Path, offset:f32, known:Option<Duration>, request:&Cancel) -> Result<Prepared, OpenError> {
+    prepare_backend(path,offset,known,request,false)
+}
+fn prepare_backend(path:&Path, offset:f32, known:Option<Duration>, request:&Cancel, force_stream:bool) -> Result<Prepared, OpenError> {
     if streaming::cancelled(request) { return Err(error("cancelled","Open superseded")); }
     let file=File::open(path).map_err(|e|error("file_open",e.to_string()))?;
     let mut reader=BufReader::new(file);
     let hint=reader.fill_buf().map(container_hint).map_err(|e|error("file_read",e.to_string()))?;
     // Always route EBML and Ogg Opus by actual content; use the native decoder for
     // everything it can handle, with FFmpeg streaming as the compatibility fallback.
-    let native_error = if offset==0.0 && !matches!(hint,"ebml_webm_or_mkv"|"ogg_opus") {
+    let native_error = if !force_stream && offset==0.0 && !matches!(hint,"ebml_webm_or_mkv"|"ogg_opus") {
         match Decoder::new(reader) {
             Ok(decoder)=> {
-                let duration=decoder.total_duration();
-                return Ok(Prepared{source:AudioSource::Native(decoder),duration,detected:hint,offset:0.0,probe_ms:0.0,pcm_start_ms:0.0});
+                let probe_start=Instant::now();
+                let duration=known.or_else(||decoder.total_duration().filter(|d|!d.is_zero()))
+                    .or_else(||crate::metadata::duration(path))
+                    .or_else(||streaming::probe(path,request));
+                if streaming::cancelled(request){return Err(error("cancelled","Open superseded"));}
+                return Ok(Prepared{source:AudioSource::Native(decoder),duration,detected:hint,offset:0.0,probe_ms:probe_start.elapsed().as_secs_f64()*1000.0,pcm_start_ms:0.0});
             }
             Err(e)=>Some(e.to_string()),
         }
@@ -193,15 +200,14 @@ impl Engine {
         let started=Instant::now();
         if !seconds.is_finite(){return Err("Invalid seek position".into())}
         let pos=if self.duration>0.0{seconds.clamp(0.0,(self.duration-0.05).max(0.0))}else{seconds.max(0.0)};
-        if self.stream.is_some(){
+        if streaming::cancelled(request){return Err("Cancelled".into())}
+        // Native seek is preferred; unsupported containers reopen through bounded streaming.
+        let native_seek=if self.stream.is_none(){Some(self.sink.as_ref().ok_or("Nothing playing")?.try_seek(Duration::from_secs_f32(pos)))}else{None};
+        if !matches!(native_seek,Some(Ok(()))){
             let path=self.source_path.clone().ok_or("Nothing playing")?;
             let paused=self.paused();
-            let prepared=prepare(&path,pos,self.known_duration,request).map_err(|e|e.to_string())?;
-            // At zero, retain the same backend for a streamed format.
+            let prepared=prepare_backend(&path,pos,self.known_duration,request,true).map_err(|e|e.to_string())?;
             self.install(&path,prepared,started,false,paused,request).map_err(|e|e.to_string())?;
-        }else{
-            if streaming::cancelled(request){return Err("Cancelled".into())}
-            self.sink.as_ref().ok_or("Nothing playing")?.try_seek(Duration::from_secs_f32(pos)).map_err(|e|e.to_string())?;
         }
         Ok(started.elapsed().as_secs_f64()*1000.0)
     }
@@ -346,6 +352,20 @@ mod tests {
     #[test]fn cancelled_open_has_explicit_stage(){
         let t=streaming::cancel_token();streaming::cancel(&t);
         assert_eq!(prepare(Path::new("missing.mp3"),0.0,None,&t).err().unwrap().stage,"cancelled");
+    }
+    #[test]fn native_duration_and_forced_stream_seek_fixture(){
+        let Some(ffmpeg)=streaming::tool("ffmpeg") else{assert!(std::env::var_os("RELAY_REQUIRE_FFMPEG").is_none());return};
+        let dir=tempfile::tempdir().unwrap();let token=streaming::cancel_token();
+        for (ext,codec) in [("mp3","libmp3lame"),("m4a","aac"),("flac","flac"),("ogg","libvorbis"),("wav","pcm_s16le")]{
+            let path=dir.path().join(format!("duration.{ext}"));
+            let result=std::process::Command::new(&ffmpeg).args(["-nostdin","-hide_banner","-loglevel","error","-f","lavfi","-i","anullsrc=r=48000:cl=mono","-t","3","-c:a",codec]).arg(&path).output().unwrap();
+            assert!(result.status.success(),"{ext}: {}",String::from_utf8_lossy(&result.stderr));
+            let original=std::fs::read(&path).unwrap();
+            let prepared=prepare(&path,0.0,None,&token).unwrap();let duration=prepared.duration.expect("duration");assert!((duration.as_secs_f64()-3.0).abs()<0.4,"{ext}: {duration:?}");drop(prepared);
+            let seek=prepare_backend(&path,1.5,Some(duration),&token,true).unwrap();assert_eq!(seek.offset,1.5);
+            let AudioSource::Stream(mut src)=seek.source else{panic!("expected stream")};assert!(src.next().is_some());drop(src);
+            assert_eq!(std::fs::read(&path).unwrap(),original);
+        }
     }
     #[test]fn mislabeled_webm_opus_streams_and_seeks(){
         let Some(ffmpeg)=streaming::tool("ffmpeg") else {

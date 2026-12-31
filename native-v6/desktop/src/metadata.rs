@@ -1,6 +1,6 @@
 
  //! Read-only tag parsing. Artwork decoding is done on the dedicated worker.
-use lofty::{config::ParseOptions,file::TaggedFileExt,probe::Probe,tag::Accessor};
+use lofty::{config::ParseOptions,file::{TaggedFileExt,AudioFile},probe::Probe,tag::Accessor};
 use relay_core::Track;
 use std::{io::Cursor,path::Path};
 use eframe::egui::ColorImage;
@@ -9,6 +9,13 @@ const MAX_TAG_FILE:u64=256*1024*1024;
 const MAX_IMAGE:usize=8*1024*1024;
 const MAX_ARTWORK_DIM:u32=512;
 
+// Read container properties without loading picture data or modifying the file.
+pub fn duration(path:&Path)->Option<std::time::Duration>{
+    if std::fs::metadata(path).ok()?.len()>MAX_TAG_FILE{return None}
+    let tagged=Probe::open(path).ok()?.options(ParseOptions::new().read_cover_art(false).read_properties(true)).guess_file_type().ok()?.read().ok()?;
+    let d=tagged.properties().duration();
+    (!d.is_zero()).then_some(d)
+}
 pub fn enrich(t:&mut Track){
     if std::fs::metadata(&t.path).map(|m|m.len()>MAX_TAG_FILE).unwrap_or(true){return}
     let Ok(probe)=Probe::open(&t.path) else{return};
