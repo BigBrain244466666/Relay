@@ -188,6 +188,9 @@ class Bridge:
     def other_audio(self):
         from audio_activity import other_audio
         return other_audio()
+    def halo_live(self, action, token="", seq=0, values=None):
+        import halo_live
+        return halo_live.command(action, token, seq, values)
     def python_heap_probe(self, action):
         from heap_probe import probe
         return probe(action)
@@ -470,6 +473,8 @@ window.events.loaded += ready
 try:
     webview.start(gui='edgechromium' if os.name=='nt' else None, private_mode=False, storage_path=str(root/'desktop-profile'), debug=False)
 finally:
+    import halo_live
+    halo_live.shutdown()
     if _local_server is not None:
         _local_server.shutdown()
         _local_server.server_close()
