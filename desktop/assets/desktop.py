@@ -15,7 +15,12 @@ if os.name == 'nt':
         if hr < 0: raise OSError(f'AppUserModelID HRESULT {hr:#x}')
     except Exception as e: print('Process identity:', e, flush=True)
 
+if os.environ.get("RELAY_AUTO_DIR"):
+    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"]="--autoplay-policy=no-user-gesture-required"
 import webview
+if os.environ.get("RELAY_AUTO_DIR"):
+    import auto_benchmark
+    auto_benchmark.setup()
 # The launcher validates the isolated media engine before starting this host.
 # Reuse the UI interpreter for HTTP/library services; yt-dlp still runs separately on demand.
 _local_server=None
@@ -221,7 +226,7 @@ try:migrate_previous_backup()
 except Exception as e:print('Backup migration:',e,flush=True)
 
 APP_VERSION = json.loads(pathlib.Path(__file__).with_name('release.json').read_text(encoding='utf-8'))['version']
-window = webview.create_window('Relay Music', 'http://localhost:8765/?relay='+APP_VERSION, width=1180, height=800, min_size=(720,520), text_select=True, background_color='#11151d', frameless=False, easy_drag=False, js_api=Bridge())
+window = webview.create_window('Relay Music', 'http://localhost:8765/?relay='+APP_VERSION+('&autoBenchmark=1' if os.environ.get('RELAY_AUTO_DIR') else ''), width=1180, height=800, min_size=(720,520), text_select=True, background_color='#11151d', frameless=False, easy_drag=False, js_api=Bridge())
 
 # A separate native always-on-top window controls the existing player, not a second audio engine.
 class MiniBridge:
@@ -408,13 +413,20 @@ def ready():
         if (displayed!=APP_VERSION or build!='opt1') and not _shell_recovery_attempted:
             _shell_recovery_attempted=True
             print('Stale frontend:',displayed,'expected:',APP_VERSION,flush=True)
-            target=json.dumps('http://localhost:8765/?relay='+APP_VERSION+'&refresh='+uuid.uuid4().hex)
+            target=json.dumps('http://localhost:8765/?relay='+APP_VERSION+'&refresh='+uuid.uuid4().hex+('&autoBenchmark=1' if os.environ.get('RELAY_AUTO_DIR') else ''))
             window.evaluate_js("(async()=>{try{if(navigator.serviceWorker){for(const reg of await navigator.serviceWorker.getRegistrations()){if(new URL(reg.scope).origin===location.origin)await reg.unregister()}}if(window.caches){for(const key of await caches.keys())if(key.startsWith('relay-shell-'))await caches.delete(key)}}catch(e){console.warn(e)}finally{location.replace("+target+")}})(); true")
             return
         print('Relay frontend version:',displayed, 'expected:',APP_VERSION,flush=True)
     except Exception as e: print('Frontend version check:',e,flush=True)
     marker = os.environ.get('RELAY_DESKTOP_READY')
     if marker: pathlib.Path(marker).write_text('ready', encoding='utf-8')
+    if os.environ.get("RELAY_AUTO_DIR"):
+        def quit_benchmark():
+            global _quitting
+            _quitting=True
+            window.destroy()
+        window.evaluate_js("window.relayAutoEnable && window.relayAutoEnable()")
+        auto_benchmark.start(window,quit_benchmark)
 
 _power_handler = None
 
@@ -466,12 +478,12 @@ def install_memory_policy():
     except Exception: pass
 
 window.events.before_show += install_power_monitor
-window.events.before_show += install_icon
-window.events.before_show += install_tray
+if not os.environ.get("RELAY_AUTO_DIR"): window.events.before_show += install_icon
+if not os.environ.get("RELAY_AUTO_DIR"): window.events.before_show += install_tray
 window.events.before_show += install_memory_policy
 window.events.loaded += ready
 try:
-    webview.start(gui='edgechromium' if os.name=='nt' else None, private_mode=False, storage_path=str(root/'desktop-profile'), debug=False)
+    webview.start(gui='edgechromium' if os.name=='nt' else None, private_mode=False, storage_path=str(pathlib.Path(os.environ['RELAY_AUTO_DIR'])/'profile' if os.environ.get('RELAY_AUTO_DIR') else root/'desktop-profile'), debug=False)
 finally:
     import halo_live
     halo_live.shutdown()

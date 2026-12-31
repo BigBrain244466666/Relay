@@ -1,7 +1,7 @@
 """Windows shell identity and per-user Start menu registration."""
 import os, pathlib, ctypes, uuid
 from ctypes import wintypes
-APP_ID = "RelayMusic.IntegratedHaloAlpha.Player" if os.environ.get("RELAY_MIGRATION_ALPHA") == "1" else "RelayMusic.Desktop.Player"
+APP_ID = "RelayMusic.AutoHaloAlpha.Player" if os.environ.get("RELAY_MIGRATION_ALPHA") == "1" else "RelayMusic.Desktop.Player"
 
 class GUID(ctypes.Structure):
     _fields_ = [('bytes', ctypes.c_ubyte * 16)]
