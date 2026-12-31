@@ -1,0 +1,150 @@
+[CmdletBinding()]
+param([switch]$Quick,[switch]$NoGpu,[string]$OutputDir,[switch]$SelfTest)
+$ErrorActionPreference='Stop'
+if([string]::IsNullOrWhiteSpace($OutputDir)){$OutputDir=Join-Path $PSScriptRoot 'reports'}
+. "$PSScriptRoot/Core.ps1"
+if($SelfTest){Write-Output $OutputDir;return}
+Add-Type -Path "$PSScriptRoot/Native.cs"
+$exe=Join-Path (Split-Path $PSScriptRoot -Parent) 'RelayAuto6272.exe'
+if(!(Test-Path -LiteralPath $exe)){throw 'Extract both CI artifacts into one folder; RelayAuto6272.exe must be next to benchmark folder.'}
+if(!(Test-Path -LiteralPath (Join-Path (Split-Path $exe) 'relay-halo-live.exe'))){throw 'Missing Alpha 2.7.2 native helper; extract native artifact beside main executable.'}
+# Do not attempt to stop unrelated Relay processes.
+$c=New-Object Net.Sockets.TcpClient
+try{$a=$c.BeginConnect('localhost',8765,$null,$null);if($a.AsyncWaitHandle.WaitOne(500)){try{$c.EndConnect($a)}catch{};if($c.Connected){throw 'Quit all other Relay applications from the system tray before running automatic benchmark.'}}}finally{$c.Dispose()}
+$run=Join-Path $env:LOCALAPPDATA ('RelayReliableHaloAlphaBenchmark\runs\'+[Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $run -Force|Out-Null
+New-Item -ItemType Directory -Path $OutputDir -Force|Out-Null
+$path=Join-Path (Resolve-Path $OutputDir).Path ('relay-auto-'+(Get-Date -Format yyyyMMdd-HHmmss)+'-'+[Guid]::NewGuid().ToString('N').Substring(0,6)+'.json')
+$gpuJob=$null;$gpuSeen=@{};$gpuDir=Join-Path $run 'gpu';$gpuTarget=Join-Path $run 'gpu-target.json';$script:lastState=$null;$script:id=0;$launcher=$null;$known=@{};$rootKeys=@();$cpus=[Environment]::ProcessorCount
+$seconds=if($Quick){12}else{60};$warm=if($Quick){3}else{6}
+$phases=@('halo_browser','halo_rust_quiet','halo_trim','halo_fft','halo_fft_fast','halo_native_lights','halo_integrated','halo_browser_repeat')
+$report=[ordered]@{schema='relay-tree-benchmark-1';tool_version='1.3.0-alpha272';label='Relay Alpha 2.7.2 automated';recorded_utc=[DateTime]::UtcNow.ToString('o');logical_processors=$cpus;quick=[bool]$Quick;gpu_requested=(!$NoGpu);measurement_seconds=$seconds;warmup_seconds=$warm;interval_seconds=1;status='in_progress';fixture=$null;roots=@();phases=@();notes='Synthetic local signal, isolated profile, fixed 10s seek; CPU machine-normalized, private commit not physical RAM. GPU sampled asynchronously; per-instance values not additive, only identity-verified process counters, no synchronous CPU sampling delay. Stage submission is not displayed FPS. Parity probe occurs after performance measurement. Partial observations flagged.'}
+function Invoke-Relay([string]$Action,[string]$Phase='', [int]$Timeout=10){
+ $script:id++;$req=@{id=$script:id;action=$Action;phase=$Phase}
+ Save-Json $req (Join-Path $run 'request.json')
+ $timer=[Diagnostics.Stopwatch]::StartNew()
+ while($timer.Elapsed.TotalSeconds -lt $Timeout){
+  if($launcher.HasExited){throw 'Relay launcher exited unexpectedly'}
+  $f=Join-Path $run 'response.json'
+  if(Test-Path -LiteralPath $f){try{$res=Get-Content -LiteralPath $f -Raw|ConvertFrom-Json}catch{$res=$null}
+   if($null -ne $res -and $res.id -eq $script:id){if(!$res.result.ok){throw [string]$res.result.error};return $res.result}}
+  Start-Sleep -Milliseconds 100
+ }
+ throw "Relay did not respond to $Action within $Timeout seconds"
+}
+function Wait-Valid([int]$Timeout=25,[switch]$AfterSeek){
+ $timer=[Diagnostics.Stopwatch]::StartNew();$stable=0
+ do{$st=Invoke-Relay status;$script:lastState=$st;if($st.problem){throw $st.problem};if(!$st.transition -and $st.valid -and (!$AfterSeek -or ($st.time -ge 9.9 -and $st.time -lt 11.8))){$stable++;if($stable -ge 2){return $st}}else{$stable=0};Start-Sleep -Milliseconds 150}while($timer.Elapsed.TotalSeconds -lt $Timeout)
+ throw 'Playback / requested renderer did not become stably ready'
+}
+function Start-Phase([string]$Phase){
+ $null=Invoke-Relay prepare $Phase;$null=Wait-Valid 50;Start-Sleep -Seconds $warm
+ for($i=0;$i -lt 3;$i++){
+  try{$null=Wait-Valid 8;$seek=Invoke-Relay seek;if(!$seek.accepted){$script:lastState=$seek.status;throw 'Seek readiness changed'};$null=Wait-Valid 4 -AfterSeek;return (Invoke-Relay measure)}catch{if($i -eq 2){throw};Start-Sleep -Milliseconds 350}
+ }
+}
+function Start-GpuWorker{
+ if($NoGpu){return}
+ try{
+  New-Item -ItemType Directory -Path $gpuDir -Force|Out-Null
+  $worker=Join-Path $PSScriptRoot 'GpuWorker.ps1';$parent=@([RelayBench.Native]::Snapshot()|Where-Object Pid -eq $PID)[0]
+  $parentKey=Get-Key $parent
+  $args=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',('"'+$worker+'"'),'-TargetPath',('"'+$gpuTarget+'"'),'-OutputPath',('"'+$gpuDir+'"'),'-ParentKey',('"'+$parentKey+'"'))
+  $script:gpuJob=Start-Process -FilePath powershell.exe -ArgumentList $args -PassThru -WindowStyle Hidden
+ }catch{$script:gpuJob=$null;$report['gpu_error']=$_.Exception.Message;Write-Warning 'GPU worker unavailable; CPU/RAM sampling continues'}
+}
+function Collect-Gpu([string]$Phase,[string]$Token){
+ if(!$gpuJob){return}
+ foreach($f in @(Get-ChildItem -LiteralPath $gpuDir -Filter '*.json' -File -ErrorAction SilentlyContinue)){
+  if($gpuSeen.ContainsKey($f.Name)){continue}
+  try{$g=Get-Content -LiteralPath $f.FullName -Raw|ConvertFrom-Json;$gpuSeen[$f.Name]=$true;if($g.token -eq $Token -and $g.phase -eq $Phase){$g}}catch{}
+ }
+}
+function Write-TextSummary {
+ $lines=@('Relay Alpha 2.7.2 automated benchmark',('Status: '+$report.status),'Only complete samples used for primary mean values. Failed phase means are partial, not comparison results. GPU unavailable is flagged.','')
+ foreach($p in $report.phases){
+  $mem=if($null -ne $p.complete_private_mib){'{0:F1} MiB' -f $p.complete_private_mib.mean}else{'n/a'}
+  $cpu=if($null -ne $p.complete_cpu_pct){'{0:F2}%' -f $p.complete_cpu_pct.mean}else{'n/a'}
+  $lines+=('{0}: {1}; CPU {2}; private {3}; coverage {4}/{5} CPU/RAM (min {6} each); GPU {7}; {8}' -f $p.id,$p.status,$cpu,$mem,$p.coverage.cpu_samples,$p.coverage.memory_samples,$p.coverage.required_each,$p.gpu_status,$p.error)
+ }
+ $lines|Set-Content -LiteralPath ([IO.Path]::ChangeExtension($path,'.txt')) -Encoding UTF8
+}
+try{
+ $prior=$env:RELAY_AUTO_DIR
+ try{$env:RELAY_AUTO_DIR=$run;$launcher=Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -WindowStyle Normal}finally{$env:RELAY_AUTO_DIR=$prior}
+ # Capture launcher identity before startup; identity guards cleanup and PID reuse.
+ $rows=[RelayBench.Native]::Snapshot();$row=@($rows|Where-Object Pid -eq $launcher.Id)
+ if($row.Count -ne 1 -or $null -eq $row[0].Created){throw 'Unable to verify launcher identity'}
+ $key=Get-Key $row[0];$known[$key]=$true;$rootKeys=@($key);$report.roots=@(@{pid=$launcher.Id;identity=$key;name=$row[0].Name})
+ Write-Host 'Preparing isolated Relay benchmark (first setup may take several minutes)...'
+ $ready=[Diagnostics.Stopwatch]::StartNew();$ping=$null
+ while($ready.Elapsed.TotalSeconds -lt 420){try{$ping=Invoke-Relay ping '' 4;if($ping.version -eq '6.0.0-alpha.2.7.2'){break}}catch{if($launcher.HasExited){throw};$null=Resolve-Tree ([RelayBench.Native]::Snapshot()) $known};Start-Sleep -Seconds 1}
+ if(!$ping -or $ping.version -ne '6.0.0-alpha.2.7.2'){throw 'Benchmark UI did not become ready'}
+ Start-GpuWorker
+ $report.fixture=Get-Content (Join-Path $run 'fixture.json') -Raw|ConvertFrom-Json
+ Save-Json $report $path
+ foreach($phase in $phases){
+  Write-Host "Running $phase..."
+  $token=[Guid]::NewGuid().ToString('N');$gpuRecords=[Collections.Generic.List[object]]::new();$samples=[Collections.Generic.List[object]]::new();$states=[Collections.Generic.List[object]]::new()
+  $result=[ordered]@{id=$phase;status='failed';error=$null;planned_seconds=$seconds;samples=@();states=@();summary=$null;complete_private_mib=$null;complete_cpu_pct=$null;renderer=$null;parity=@();frame_ms=$null;transport_ack_ms=$null;attempts=@();failure_state=$null;coverage=$null;gpu_samples=@();gpu_status=if($NoGpu){'disabled'}else{'unavailable'}}
+  try{
+   $begin=$null;$script:lastState=$null
+   for($attempt=1;$attempt -le 2;$attempt++){
+    try{$begin=Start-Phase $phase;$result.attempts+=@{attempt=$attempt;status='ready'};break}catch{$result.attempts+=@{attempt=$attempt;status='failed';error=$_.Exception.Message;state=$script:lastState};try{$null=Invoke-Relay finish}catch{};if($attempt -eq 2){throw};Start-Sleep -Seconds 1}
+   }
+   $initial=$begin.status;$lastTime=$initial.time;$lastAck=$initial.ack;$lastFft=$initial.fft_total_replies;$helperIdentity=$null
+   $clock=[Diagnostics.Stopwatch]::StartNew();$previous=@{};$last=0.0
+   while($true){
+    $start=$clock.Elapsed.TotalSeconds;$tree=Resolve-Tree ([RelayBench.Native]::Snapshot()) $known;$end=$clock.Elapsed.TotalSeconds;$at=($start+$end)/2
+    $new=New-Sample $tree $previous $at $last $cpus $rootKeys (($end-$start)*1000)
+    if($gpuJob){Save-Json @{phase=$phase;token=$token;utc=[DateTime]::UtcNow.ToString('o');processes=@($new.Sample.processes|Select-Object pid,identity,creation_filetime)} $gpuTarget;foreach($g in @(Collect-Gpu $phase $token)){$gpuRecords.Add($g)}}
+    $samples.Add($new.Sample);$previous=$new.Previous;$last=$at
+    $state=Invoke-Relay status;$states.Add($state);$script:lastState=$state
+    if(!$state.valid -or $state.problem -or $state.phase -ne $phase -or $state.width -ne $initial.width -or $state.height -ne $initial.height -or $state.dpr -ne $initial.dpr){throw 'Playback, mode, visibility or viewport changed during measurement'}
+    if($samples.Count -gt 1 -and ($state.time -le $lastTime -or ($state.mode -ne 'browser' -and $state.ack -le $lastAck))){throw 'Playback or native frame acknowledgements stopped advancing'}
+    if(!$new.Sample.roots_alive){throw 'Launcher identity no longer alive'}
+    if($state.mode -ne 'browser'){
+     $helper=@($new.Sample.processes|Where-Object {$_.pid -eq $state.pid -and $_.name -ieq 'relay-halo-live.exe'})
+     if($helper.Count -ne 1 -or $state.pid -ne $initial.pid){throw 'Native helper missing or replaced during measurement'}
+     if($null -eq $helperIdentity){$helperIdentity=$helper[0].identity}elseif($helperIdentity -ne $helper[0].identity){throw 'Native helper PID identity changed'}
+     if($samples.Count -gt 1 -and $state.fft_active -and $state.fft_total_replies -le $lastFft){throw 'Native FFT replies stopped advancing'}
+    }
+    $lastFft=$state.fft_total_replies
+    $lastTime=$state.time;$lastAck=$state.ack
+    if($at -ge $seconds){break}
+    $remaining=1000*([Math]::Floor($clock.Elapsed.TotalSeconds)+1-$clock.Elapsed.TotalSeconds);Start-Sleep -Milliseconds ([Math]::Max(20,[int]$remaining))
+   }
+   if($gpuJob){Save-Json @{phase='';token='';utc=[DateTime]::UtcNow.ToString('o');processes=@()} $gpuTarget;foreach($g in @(Collect-Gpu $phase $token)){$gpuRecords.Add($g)};$result.gpu_samples=@($gpuRecords.ToArray());if(@($result.gpu_samples|Where-Object {$_.status -eq 'ok' -and $_.counters.Count -gt 0}).Count){$result.gpu_status='observed'}}
+   $finish=Invoke-Relay end;$result.renderer=$finish.measurement
+   if($finish.measurement.status.fft_active){$null=Invoke-Relay parity;Start-Sleep -Seconds 3}
+   $final=Invoke-Relay finish;$result.parity=@($final.parity)
+   if(!$final.final.valid){throw 'Renderer failed at end or parity probe'}
+   $result.coverage=Get-Coverage @($samples.ToArray()) $seconds
+   if(!$result.coverage.ok){throw 'Insufficient complete CPU/memory samples or measurement span'}
+   if($finish.measurement.status.fft_active -and !$result.parity.Count){throw 'FFT parity probe produced no observations'}
+   if(!$result.renderer.frame_interval_ms.Count){throw 'No browser frame timing observations'}
+   $result.status='completed'
+  }catch{$result.error=$_.Exception.Message;$result.failure_state=$script:lastState;if($gpuJob){Save-Json @{phase='';token='';utc=[DateTime]::UtcNow.ToString('o');processes=@()} $gpuTarget};Write-Warning "$phase : $($result.error)";try{$null=Invoke-Relay finish}catch{}}
+  $result.gpu_samples=@($gpuRecords.ToArray());if(@($result.gpu_samples|Where-Object {$_.status -eq 'ok' -and $_.counters.Count -gt 0}).Count){$result.gpu_status='observed'};$result.samples=@($samples.ToArray());if(!$result.coverage){$result.coverage=Get-Coverage $result.samples $seconds};$result.states=@($states.ToArray())
+  if($samples.Count){$result.summary=Summarize-Phase $result.samples;$result.complete_private_mib=Get-Stats @($result.samples|Where-Object memory_complete|%{$_.private_bytes/1MB});$result.complete_cpu_pct=Get-Stats @($result.samples|Where-Object cpu_complete|%{$_.cpu_machine_pct})}
+  if($result.renderer){$result.frame_ms=Get-Stats @($result.renderer.frame_interval_ms);if($result.renderer.transport){$result.transport_ack_ms=Get-Stats @($result.renderer.transport.ack_latency_ms)}}
+  $report.phases+= [pscustomobject]$result;Save-Json $report $path;Write-TextSummary
+  if($launcher.HasExited){throw 'Relay exited during benchmark'}
+ }
+ $report.status=if(@($report.phases|Where-Object status -ne completed).Count){'partial'}else{'completed'}
+}catch{$report.status='interrupted';$report.error=$_.Exception.Message;Write-Warning $report.error}
+finally{
+ if($gpuJob){try{if(!$gpuJob.HasExited){$gpuJob.Kill();$null=$gpuJob.WaitForExit(3000)}}catch{};$gpuJob.Dispose()}
+ if($launcher -and !$launcher.HasExited){
+  try{$null=Invoke-Relay quit '' 5}catch{}
+  $null=$launcher.WaitForExit(8000)
+ }
+ if($launcher){
+   # Stop only known, identity-verified descendants of the benchmark launcher.
+   $tree=Resolve-Tree ([RelayBench.Native]::Snapshot()) $known
+   foreach($r in ($tree.Rows|Sort-Object Created -Descending)){try{$fresh=@([RelayBench.Native]::Snapshot()|Where-Object Pid -eq $r.Pid);if($fresh.Count -eq 1 -and (Get-Key $fresh[0]) -eq (Get-Key $r)){Stop-Process -Id $r.Pid -ErrorAction Stop}}catch{}}
+ }
+ Save-Json $report $path;Write-TextSummary
+ Write-Host "Finished: $path" -ForegroundColor Green
+}
+if($report.status -ne 'completed'){exit 1}

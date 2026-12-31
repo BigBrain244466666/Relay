@@ -1598,9 +1598,11 @@ function relay27FftReset(){
 }
 function relay27FftSample(ctx,analyser,now){
  const s=relay25Session;
- if(!s?.fft||!s.startedProcess||!['socket-spectrum','socket-integrated'].includes(s.mode)||analyser.fftSize!==2048||Math.abs(analyser.smoothingTimeConstant-.06)>.0001)return null;
- if(s.fftPending&&now-s.fftPending.wall>500){s.fft=false;s.fftFallbacks++;s.fftFrame=null;return null}
- if(!s.fftPending&&!s.busy&&now-s.fftSent>=(s.fast?16:32)){
+ if(!s?.fft||!s.startedProcess||!['socket-spectrum','socket-integrated'].includes(s.mode))return null;
+ s.fftAnalyser={size:analyser.fftSize,smoothing:analyser.smoothingTimeConstant,rate:ctx.sampleRate};
+ if(analyser.fftSize!==2048||Math.abs(analyser.smoothingTimeConstant-.06)>.0001){s.fftFailure='Unsupported analyser configuration';s.fft=false;return null}
+ if(s.fftPending&&now-s.fftPending.wall>1500){s.fftFailure="FFT reply timed out (sequence "+s.fftPending.id+")";s.fft=false;s.fftFallbacks++;s.fftFrame=null;return null}
+ if(!s.fftPending&&!s.busy&&!s.fftNeedsContour&&now-s.fftSent>=(s.fast?16:32)){
   try{
    if(s.ws.bufferedAmount)return null;
    const pcm=s.fftPcm||(s.fftPcm=new Float32Array(2048));analyser.getFloatTimeDomainData(pcm);
@@ -1608,7 +1610,7 @@ function relay27FftSample(ctx,analyser,now){
    for(let i=0;i<2048;i++)v.setFloat32(12+i*4,pcm[i],true);
    const reference=s.compareFft?new Float32Array(1024):null;if(reference)analyser.getFloatFrequencyData(reference);
    s.fftPending={reference,id:s.fftSeq,epoch:s.fftEpoch,time:ctx.currentTime-analyser.fftSize/(2*ctx.sampleRate),wall:now};s.fftSent=now;s.fftReset=false;s.ws.send(b);
-  }catch(e){s.fft=false;s.fftPending=null;s.fftFallbacks++;return null}
+  }catch(e){s.fftFailure="FFT send: "+String(e.message||e);s.fft=false;s.fftPending=null;s.fftFallbacks++;return null}
  }
  const f=s.fftFrame;s.fftFrame=null;
  if(f&&now-f.wall<120&&f.time<=ctx.currentTime&&ctx.currentTime-f.time<.2)return f;
@@ -1617,10 +1619,10 @@ function relay27FftSample(ctx,analyser,now){
 }
 function relay27FftReply(s,reply){
  const pending=s.fftPending;if(!pending||reply.getUint32(4,true)!==pending.id)return false;
- s.fftPending=null;if(pending.epoch!==s.fftEpoch||!s.fft)return true;
+ s.fftPending=null;s.fftNeedsContour=true;if(pending.epoch!==s.fftEpoch||!s.fft)return true;
  const db=new Float32Array(1024);
  for(let i=0;i<db.length;i++){const x=reply.getFloat32(12+i*4,true);if(!Number.isFinite(x)||x< -160||x>30)return false;db[i]=x;}
- const now=performance.now();if(pending.reference&&s.fftComparison.length<12000){let sum=0,n=0,max=0;for(let i=0;i<1024;i++){const ref=pending.reference[i];if(Number.isFinite(ref)&&ref> -100){const e=db[i]-ref;sum+=e*e;max=Math.max(max,Math.abs(e));n++}}if(n)s.fftComparison.push({bins:n,rmse_db:Math.sqrt(sum/n),max_db:max})}s.fftFrame={db,time:pending.time,wall:now};s.fftLast=now;
+ const now=performance.now();if(pending.reference&&s.fftComparison.length<12000){let sum=0,n=0,max=0;for(let i=0;i<1024;i++){const ref=pending.reference[i];if(Number.isFinite(ref)&&ref> -100){const e=db[i]-ref;sum+=e*e;max=Math.max(max,Math.abs(e));n++}}if(n)s.fftComparison.push({bins:n,rmse_db:Math.sqrt(sum/n),max_db:max})}s.fftFrame={db,time:pending.time,wall:now};s.fftLast=now;s.fftHandshake=true;s.fftReplies=(s.fftReplies||0)+1;
  if(s.fftMs.length<12000){s.fftMs.push(now-pending.wall);s.fftComputeUs.push(reply.getUint32(8,true))}return true;
 }
 function relay27TrimClock(){
@@ -1630,7 +1632,7 @@ function relay27TrimClock(){
  const horizon=visualClockLast-.85;
  for(let i=1;i<=visualClockCount;i++){const index=(visualClockHead-i+128)%128;const f=visualClockFrames[index];if(f&&f.time<horizon){for(let j=i;j<=visualClockCount;j++)visualClockFrames[(visualClockHead-j+128)%128]=undefined;visualClockCount=i-1;break;}}
 }
-function relay26Report(s){return {schema:'relay-live-halo-2.7',mode:s.mode,native_fft:s.fftRequested,native_fft_active:s.fft,native_lights:s.lights,fast_pacing:s.fast,trim_history:relay27Trim,fft_roundtrip_ms:s.fftMs,fft_compute_us:s.fftComputeUs,fft_fallback_samples:s.fftFallbacks,fft_shadow_comparison:s.fftComparison,browser_frame_interval_ms:s.frameMs,browser_stage_submit_ms:s.browserStageMs,quiet_browser_effects:relay26Quiet,elapsed_ms:performance.now()-s.started,submitted:s.seq,acknowledged_seq:s.ack,bridge_busy_skips:s.busySkips,python_queue_drops:s.dropped,ack_latency_ms:s.latencies,ack_interval_ms:s.intervals,rust_decode_contour_us:s.computeUs,gl_cpu_submit_us:s.submitUs,pid:s.pid};}
+function relay26Report(s){return {schema:'relay-live-halo-2.7',mode:s.mode,native_fft:s.fftRequested,native_fft_active:s.fft,native_lights:s.lights,fast_pacing:s.fast,trim_history:relay27Trim,fft_roundtrip_ms:s.fftMs,fft_compute_us:s.fftComputeUs,fft_fallback_samples:s.fftFallbacks,fft_handshake:s.fftHandshake,fft_failure:s.fftFailure,fft_requests:s.fftSeq,fft_replies:s.fftReplies,fft_analyser:s.fftAnalyser,fft_shadow_comparison:s.fftComparison,browser_frame_interval_ms:s.frameMs,browser_stage_submit_ms:s.browserStageMs,quiet_browser_effects:relay26Quiet,elapsed_ms:performance.now()-s.started,submitted:s.seq,acknowledged_seq:s.ack,bridge_busy_skips:s.busySkips,python_queue_drops:s.dropped,ack_latency_ms:s.latencies,ack_interval_ms:s.intervals,rust_decode_contour_us:s.computeUs,gl_cpu_submit_us:s.submitUs,pid:s.pid};}
 function relay25Eligible(){
  return !document.hidden&&!$('visualDialog').hidden&&!readingLyrics()&&!audio.paused&&!audio.ended&&audio===localAudio&&!raveReduced()&&relayRenderIsolation==='all';
 }
@@ -1660,7 +1662,7 @@ async function relay25Start(status,mode='pipe'){
  if(!window.pywebview?.api?.halo_live){status.textContent='Native helper requires Relay desktop';return}
  if(!relay25Eligible()){status.textContent='Play a local song in Liquid Halo first';return}
  const token=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
- const s={token,status,mode,fft:relay27FFT&&["socket-spectrum","socket-integrated"].includes(mode),fftRequested:relay27FFT&&["socket-spectrum","socket-integrated"].includes(mode),fftEpoch:0,fftSeq:0,fftPending:null,fftFrame:null,fftLast:0,fftSent:-Infinity,fftReset:true,fftMs:[],fftComputeUs:[],fftFallbacks:0,compareFft:relay27CompareFFT,fftComparison:[],frameMs:[],browserStageMs:[],integratedPoints:null,lights:relay27Lights&&mode!=="pipe"&&mode!=="socket-integrated",fast:relay27Fast&&mode!=="pipe",intervals:[],computeUs:[],submitUs:[],ws:null,started:performance.now(),lastAck:0,lastSent:-Infinity,seq:0,ack:0,busy:false,busySkips:0,dropped:0,latencies:[],sentTimes:new Map(),pid:null,timer:null,startedProcess:false};
+ const s={token,status,mode,fft:relay27FFT&&["socket-spectrum","socket-integrated"].includes(mode),fftRequested:relay27FFT&&["socket-spectrum","socket-integrated"].includes(mode),fftEpoch:0,fftSeq:0,fftHandshake:false,fftNeedsContour:false,fftFailure:null,fftAnalyser:null,fftReplies:0,fftPending:null,fftFrame:null,fftLast:0,fftSent:-Infinity,fftReset:true,fftMs:[],fftComputeUs:[],fftFallbacks:0,compareFft:relay27CompareFFT,fftComparison:[],frameMs:[],browserStageMs:[],integratedPoints:null,lights:relay27Lights&&mode!=="pipe"&&mode!=="socket-integrated",fast:relay27Fast&&mode!=="pipe",intervals:[],computeUs:[],submitUs:[],ws:null,started:performance.now(),lastAck:0,lastSent:-Infinity,seq:0,ack:0,busy:false,busySkips:0,dropped:0,latencies:[],sentTimes:new Map(),pid:null,timer:null,startedProcess:false};
  relay25Session=s;status.textContent='Starting native Halo; browser remains active';
  s.timer=setInterval(()=>{
   if(relay25Session!==s)return;
@@ -1683,7 +1685,7 @@ async function relay25Start(status,mode='pipe'){
    const points=s.integratedPoints||new Float32Array(384);for(let i=0;i<384;i++){const x=reply.getFloat32(12+4*i,true);if(!Number.isFinite(x)||x<0||x>2){relay25Stop('Invalid contour reply');return}points[i]=x}s.integratedPoints=points;
   }else if(e.data.byteLength!==12){relay25Stop('Invalid render ACK');return}if(s.computeUs.length<12000){s.computeUs.push(reply.getUint32(4,true));s.submitUs.push(reply.getUint32(8,true))}relay26Ack(s,seq);s.busy=false};
   ws.onerror=ws.onclose=()=>{if(relay25Session===s)relay25Stop('Direct renderer disconnected')};
- }catch(e){if(relay25Session===s)relay25Stop('Native bridge unavailable')}
+ }catch(e){if(relay25Session===s)relay25Stop('Native bridge unavailable: '+String(e.message||e))}
 }
 function relay25ShouldSkip(calm){
  const s=relay25Session;if(!s)return false;
@@ -1695,8 +1697,9 @@ function relay25ShouldSkip(calm){
 function relay25Send(freq,live){
  const s=relay25Session;if(!s||!s.startedProcess||!live)return;
  const now=performance.now();if(now-s.lastSent<(s.fast?16:32))return;
- if(s.busy){s.busySkips++;return}
- s.lastSent=now;s.busy=true;
+ // FFT and contour share one socket: never send a contour behind an FFT request.
+ if(s.busy||(s.fft&&s.fftPending)||(s.ws&&s.ws.bufferedAmount)){s.busySkips++;return}
+ s.lastSent=now;s.busy=true;s.fftNeedsContour=false;
  const values=[];
  if(s.mode==='socket-spectrum'||s.mode==='socket-integrated'){
   if(!haloDisplayFreq||haloDisplayFreq.length!==512){s.busy=false;return}
@@ -1709,7 +1712,7 @@ function relay25Send(freq,live){
  const seq=++s.seq;s.sentTimes.set(seq,now);
  while(s.sentTimes.size>64)s.sentTimes.delete(s.sentTimes.keys().next().value);
  if(s.mode!=='pipe'){
-  try{const bytes=new ArrayBuffer(4+4*values.length),view=new DataView(bytes);view.setUint32(0,seq,true);for(let i=0;i<values.length;i++)view.setFloat32(4+4*i,values[i],true);if(s.ws.bufferedAmount)throw Error('Unexpected buffered data');s.ws.send(bytes)}catch(e){relay25Stop('Direct send failed')}
+  try{const bytes=new ArrayBuffer(4+4*values.length),view=new DataView(bytes);view.setUint32(0,seq,true);for(let i=0;i<values.length;i++)view.setFloat32(4+4*i,values[i],true);if(s.ws.bufferedAmount)throw Error('Unexpected buffered data');s.ws.send(bytes)}catch(e){relay25Stop('Direct send failed: '+String(e.message||e))}
   return;
  }
  Promise.resolve().then(()=>window.pywebview.api.halo_live('frame',s.token,seq,values)).then(r=>{
@@ -2306,7 +2309,7 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
 /* Alpha 2.7.1: isolated, opt-in benchmark controller. Renderer unchanged. */
 (()=>{
  if(!new URLSearchParams(location.search).has('autoBenchmark'))return;
- let enabled=false,phase=null,transition=false,problem=null,measure=null,finished=null;
+ let enabled=false,phase=null,transition=false,problem=null,measure=null,finished=null,generation=0,failure=null;
  const phaseConfig={
   halo_browser:{},halo_rust_quiet:{mode:'socket-spectrum',quiet:true},halo_trim:{mode:'socket-spectrum',quiet:true,trim:true},
   halo_fft:{mode:'socket-spectrum',quiet:true,fft:true},halo_fft_fast:{mode:'socket-spectrum',quiet:true,fft:true,fast:true},
@@ -2314,28 +2317,28 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
   halo_integrated:{mode:'socket-integrated',fft:true},halo_browser_repeat:{}
  };
  const delay=ms=>new Promise(r=>setTimeout(r,ms));
- async function until(test,ms=15000){const stop=performance.now()+ms;while(performance.now()<stop){if(test())return;await delay(100)}throw Error('Timed out waiting for playback or renderer')}
+ async function until(test,gen,label,ms=20000){const deadline=performance.now()+ms;while(performance.now()<deadline){if(gen!==generation)throw Error('Cancelled');if(test())return;await delay(100)}throw Error('Timed out: '+label)}
  function status(){
   const cfg=phaseConfig[phase]||{},s=relay25Session;
   const playback=audio===localAudio&&current?.id==='relay-auto-test-v1'&&!audio.paused&&!audio.ended&&!audio.seeking&&audio.readyState>=2&&visualContext?.state==='running'&&!document.hidden&&!$('visualDialog').hidden&&!raveReduced();
-  const native=!!(s&&s.mode===cfg.mode&&s.ack>0&&performance.now()-s.lastAck<600&&s.fft===!!cfg.fft&&s.lights===!!cfg.lights&&s.fast===!!cfg.fast&&(cfg.mode==='socket-integrated'?relay27IntegratedReady()&&!relay25HiddenStage:relay25HiddenStage)&&(!cfg.fft||s.fftLast>0));
+  const native=!!(s&&s.mode===cfg.mode&&s.ack>0&&performance.now()-s.lastAck<600&&s.fft===!!cfg.fft&&s.lights===!!cfg.lights&&s.fast===!!cfg.fast&&(cfg.mode==='socket-integrated'?relay27IntegratedReady()&&!relay25HiddenStage:relay25HiddenStage)&&(!cfg.fft||(s.fftHandshake&&s.fftLast>0&&performance.now()-s.fftLast<1000)));
   const ok=playback&&(cfg.mode?native:!s&&!relay25HiddenStage)&&relay26Quiet===!!cfg.quiet&&relay27Trim===!!cfg.trim;
-  return {ok:true,valid:!!ok,transition,problem,phase,playing:!!playback,time:audio.currentTime,mode:s?.mode||'browser',ack:s?.ack||0,pid:s?.pid||null,fft_active:!!s?.fft,fft_replies:s?.fftMs.length||0,hidden_stage:relay25HiddenStage,width:innerWidth,height:innerHeight,dpr:devicePixelRatio,visual_fps:prefs.visualFPS||0,context_rate:visualContext?.sampleRate||null,fft_fallbacks:s?.fftFallbacks||0}
+  return {ok:true,valid:!!ok,transition,problem,phase,playing:!!playback,time:audio.currentTime,mode:s?.mode||'browser',ack:s?.ack||0,pid:s?.pid||null,fft_active:!!s?.fft,fft_replies:s?.fftMs.length||0,hidden_stage:relay25HiddenStage,width:innerWidth,height:innerHeight,dpr:devicePixelRatio,visual_fps:prefs.visualFPS||0,context_rate:visualContext?.sampleRate||null,fft_fallbacks:s?.fftFallbacks||0,fft_handshake:!!s?.fftHandshake,fft_total_replies:s?.fftReplies||0,fft_age_ms:s?.fftLast?performance.now()-s.fftLast:null,fft_failure:s?.fftFailure||null,fft_pending:s?.fftPending?.id||null,fft_requests:s?.fftSeq||0,fft_analyser:s?.fftAnalyser||null,ack_age_ms:s?.lastAck?performance.now()-s.lastAck:null,ready_state:audio.readyState,paused:audio.paused,seeking:audio.seeking,ended:audio.ended,media_error:audio.error?.code||null,context_state:visualContext?.state||null,document_hidden:document.hidden,visual_hidden:$('visualDialog').hidden,reduced:raveReduced(),track:current?.id||null,quiet:relay26Quiet,trim:relay27Trim,fast:!!s?.fast,lights:!!s?.lights,failure,last_renderer:!s&&cfg.mode&&typeof relay25LastReport!=='undefined'&&relay25LastReport?{reason:relay25LastReport.reason,fft_failure:relay25LastReport.fft_failure,fft_requests:relay25LastReport.fft_requests,fft_replies:relay25LastReport.fft_replies}:null}
  }
  function stop(){if(relay25Session)relay25Stop('Benchmark phase finished');audio.pause();relay26Quiet=false;relay27FFT=false;relay27Lights=false;relay27Fast=false;relay27Trim=false;relay27CompareFFT=false;}
  async function prepare(id){
   if(transition)throw Error('Transition busy');
-  transition=true;problem=null;measure=null;finished=null;phase=id;
+  transition=true;problem=null;failure=null;measure=null;finished=null;phase=id;const gen=++generation;
   try{
-   stop();await delay(300);const cfg=phaseConfig[id];
+   stop();await delay(300);if(gen!==generation)return;const cfg=phaseConfig[id];if(typeof relay25LastReport!=="undefined")relay25LastReport=null;
    Object.assign(prefs,{raveMode:'rave',reduceMotion:false,normalize:false,rate:1,volume:.04,reverb:0,repeatOne:false,showLyrics:false,visualFPS:60});
    relayRenderIsolation='all';relay26Quiet=!!cfg.quiet;relay27FFT=!!cfg.fft;relay27Lights=!!cfg.lights;relay27Fast=!!cfg.fast;relay27Trim=!!cfg.trim;
    const t={id:'relay-auto-test-v1',title:'Relay diagnostic signal',artist:'Local benchmark',duration:85,local:true,art:''};
    resumeVisualAudio();setCurrent(t);loadAudio(t,{id:t.id,native:true},true,false);openVisual(true);
-   await until(()=>audio===localAudio&&!audio.paused&&audio.readyState>=2&&audio.currentTime>.15&&visualContext?.state==='running');
-   if(cfg.mode){await relay25Start({isConnected:false,textContent:''},cfg.mode);await until(()=>status().valid)}
-   else await until(()=>status().valid);
-  }catch(e){problem=String(e.message||e);stop()}finally{transition=false}
+   await until(()=>audio===localAudio&&!audio.paused&&!audio.seeking&&audio.readyState>=2&&audio.currentTime>.15&&visualContext?.state==='running',gen,'local playback');
+   if(cfg.mode){await relay25Start({isConnected:false,textContent:''},cfg.mode);if(gen!==generation)return;await until(()=>{const st=status();if(st.fft_failure||st.last_renderer?.reason)throw Error(st.fft_failure||st.last_renderer.reason);return st.valid},gen,'native renderer / FFT handshake')}
+   else await until(()=>status().valid,gen,'browser playback');
+  }catch(e){if(gen===generation){failure=status();problem=String(e.message||e);stop()}}finally{if(gen===generation)transition=false}
  }
  function summary(){
   const s=relay25Session;
@@ -2347,10 +2350,10 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
   if(!enabled)return {ok:false,error:'Automation disabled'};
   try{
    switch(req.action){
-    case 'ping':return {ok:true,version:'6.0.0-alpha.2.7.1'};
+    case 'ping':return {ok:true,version:'6.0.0-alpha.2.7.2'};
     case 'prepare':if(!Object.hasOwn(phaseConfig,req.phase)||transition)throw Error('Invalid or busy phase');prepare(req.phase);return {ok:true};
     case 'status':return status();
-    case 'seek':if(!status().valid)throw Error('Not ready to seek');audio.currentTime=10;return {ok:true};
+    case 'seek':if(!status().valid)return {ok:true,accepted:false,status:status()};audio.currentTime=10;return {ok:true,accepted:true};
     case 'measure':{
       if(!status().valid||Math.abs(audio.currentTime-10)>2)throw Error('Invalid measurement start');
       const s=relay25Session;if(s){for(const k of ['latencies','intervals','computeUs','submitUs','fftMs','fftComputeUs','fftComparison','frameMs','browserStageMs'])s[k].length=0;}
@@ -2358,7 +2361,7 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
     }
     case 'end':finished=summary();measure=null;return {ok:true,measurement:finished};
     case 'parity':if(!relay25Session?.fft)throw Error('Native FFT unavailable');relay25Session.compareFft=true;relay25Session.fftComparison.length=0;return {ok:true};
-    case 'finish':{const parity=relay25Session?.fftComparison?.slice()||[];const final=status();stop();return {ok:true,parity,final};}
+    case 'finish':{const parity=relay25Session?.fftComparison?.slice()||[];const final=status();generation++;transition=false;measure=null;stop();return {ok:true,parity,final};}
     default:throw Error('Unknown command')
    }
   }catch(e){return {ok:false,error:String(e.message||e)}}
