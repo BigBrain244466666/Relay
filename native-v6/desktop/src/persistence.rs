@@ -11,7 +11,7 @@ impl Store {
     }
     fn init(c:Connection)->Result<Self,String>{
         c.busy_timeout(std::time::Duration::from_secs(2)).map_err(|e|e.to_string())?;
-        c.execute_batch("CREATE TABLE IF NOT EXISTS tracks (seq INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, id TEXT NOT NULL, title TEXT NOT NULL, artist TEXT NOT NULL, album TEXT NOT NULL);").map_err(|e|e.to_string())?;
+        c.execute_batch("CREATE TABLE IF NOT EXISTS tracks (seq INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, id TEXT NOT NULL, title TEXT NOT NULL, artist TEXT NOT NULL, album TEXT NOT NULL); CREATE TABLE IF NOT EXISTS native_session (slot INTEGER PRIMARY KEY CHECK(slot=1), payload TEXT NOT NULL);").map_err(|e|e.to_string())?;
         Ok(Self(c))
     }
     pub fn load(&self)->Result<Library,String>{
@@ -22,6 +22,16 @@ impl Store {
         }).map_err(|e|e.to_string())?;
         let tracks=rows.collect::<Result<Vec<_>,_>>().map_err(|e|e.to_string())?;
         Ok(Library{tracks,warnings:vec![]})
+    }
+    pub fn load_session(&self)->Result<crate::session::Session,String>{
+        use rusqlite::OptionalExtension;
+        let payload:Option<String>=self.0.query_row("SELECT payload FROM native_session WHERE slot=1",[],|r|r.get(0)).optional().map_err(|e|e.to_string())?;
+        let mut session=match payload{Some(s)=>serde_json::from_str::<crate::session::Session>(&s).map_err(|e|e.to_string())?,None=>Default::default()};
+        session.normalize();Ok(session)
+    }
+    pub fn save_session(&mut self,s:&crate::session::Session)->Result<(),String>{
+        let payload=serde_json::to_string(s).map_err(|e|e.to_string())?;
+        self.0.execute("INSERT INTO native_session(slot,payload) VALUES (1,?1) ON CONFLICT(slot) DO UPDATE SET payload=excluded.payload",params![payload]).map_err(|e|e.to_string())?;Ok(())
     }
     pub fn save(&mut self,tracks:&[Track])->Result<(),String>{
         let tx=self.0.transaction().map_err(|e|e.to_string())?;
@@ -45,4 +55,12 @@ mod tests {
         let lib=Store::init(Connection::open(path).unwrap()).unwrap().load().unwrap();
         assert_eq!(lib.tracks.len(),1);assert_eq!(lib.tracks[0].id,"id");assert_eq!(lib.search("album artist"),vec![0]);
     }
+    #[test]fn session_roundtrip_without_touching_tracks(){
+        let dir=tempfile::tempdir().unwrap();let path=dir.path().join("library.sqlite");
+        let mut db=Store::init(Connection::open(&path).unwrap()).unwrap();
+        let t=Track::new("id".into(),"a.wav".into(),"Title".into(),"Artist".into());db.save(&[t]).unwrap();
+        let mut s=db.load_session().unwrap();s.light=true;s.favorites.insert("a.wav".into());s.new_playlist("Mix").unwrap();s.playlists[0].tracks.push("a.wav".into());db.save_session(&s).unwrap();drop(db);
+        let db=Store::init(Connection::open(path).unwrap()).unwrap();let s=db.load_session().unwrap();assert!(s.light);assert!(s.favorites.contains(&PathBuf::from("a.wav")));assert_eq!(s.playlists[0].tracks.len(),1);assert_eq!(db.load().unwrap().tracks.len(),1);
+    }
+
 }

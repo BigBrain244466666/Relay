@@ -1,3 +1,7 @@
+# Relay 6.0.0-alpha.2.0 — native desktop
+New: responsive glass-inspired collection UI, artwork-based tint, light and dark themes, favorites, playlists, queue, and persistent preferences. SQLite upgrades add one table to the existing native profile; legacy data is not modified. Settings contains import-by-path, diagnostics and automated benchmark controls. Glow and WGPU launchers and codec setup are unchanged.
+See [ALPHA-2.0.md](docs/ALPHA-2.0.md) for results and test instructions. The material below is historical; later alpha releases supersede earlier claims.
+
 # Alpha 1.4 update
 
 - Bounded WebM/Opus and fallback decoding from FFmpeg stdout, without a whole-track PCM file.

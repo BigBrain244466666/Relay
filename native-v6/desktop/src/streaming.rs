@@ -41,6 +41,7 @@ pub fn probe(path: &Path, request: &Cancel) -> Option<Duration> {
     cmd.args(["-v", "error", "-protocol_whitelist", "file,pipe", "-show_entries", "format=duration",
         "-of", "default=noprint_wrappers=1:nokey=1", "-i"]).arg(path);
     let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let _registration=crate::resources::Guard::new(child.id(),"ffprobe");
     let deadline = Instant::now() + Duration::from_secs(3);
     loop {
         if cancelled(request) || Instant::now() >= deadline {
@@ -130,6 +131,7 @@ impl StreamSource {
         cmd.arg("-i").arg(path).args(["-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "2", "-ar", "48000",
             "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"]);
         let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| e.to_string())?;
+        let registration=crate::resources::Guard::new(child.id(),"ffmpeg");
         let Some(stdout) = child.stdout.take() else { let _=child.kill(); let _=child.wait(); return Err("Missing PCM pipe".into()); };
         let Some(mut stderr) = child.stderr.take() else { let _=child.kill(); let _=child.wait(); return Err("Missing stderr pipe".into()); };
         let stats = Arc::new(Stats::default());
@@ -148,6 +150,7 @@ impl StreamSource {
         });
         let monitor = stats.clone();
         thread::spawn(move || {
+            let _registration=registration;
             // The monitor keeps a sender alive until the process exit status is known.
             let mut last_consumed=0;
             let mut last_starved=0;

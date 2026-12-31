@@ -1,25 +1,25 @@
 //! Local-only diagnostics. Backend error text can contain device information; review before sharing.
 use serde::Serialize;
 use std::{collections::VecDeque,fs::{self,File,OpenOptions},io::Write,path::{Path,PathBuf},time::{Instant,SystemTime,UNIX_EPOCH}};
-const MAX_EVENTS:usize=512;
+const MAX_EVENTS:usize=16384;
 const MAX_SAMPLES:usize=3600;
 #[derive(Serialize)]
 struct Event { elapsed_ms:u64, kind:&'static str, value:Option<f64>, detail:Option<String> }
 #[derive(Serialize)]
-struct Sample { elapsed_ms:u64, state:&'static str, working_set_bytes:Option<u64>, private_commit_bytes:Option<u64>, cpu_total_machine_percent:Option<f64> }
+struct Sample { elapsed_ms:u64, state:&'static str, working_set_bytes:Option<u64>, private_commit_bytes:Option<u64>, cpu_total_machine_percent:Option<f64>, decoder_children:usize, decoder_sampled:usize, decoder_working_bytes:Option<u64>, decoder_private_bytes:Option<u64>, decoder_cpu_machine_percent:Option<f64> }
 #[derive(Serialize)]
 struct FrameSample { state:&'static str, interval_ms:Option<f64>, update_cpu_wall_ms:f64 }
 pub struct Diagnostics {
     start:Instant, last:Instant, prev:Option<(u64,Instant,&'static str)>, events:VecDeque<Event>,
     samples:VecDeque<Sample>, log:Option<File>, pub log_error:Option<String>, logical_cpus:usize,
     pub track_count:usize, pub first_frame_ms:Option<u64>,
-    renderer:&'static str, frames:VecDeque<FrameSample>,last_frame:Option<(Instant,&'static str)>,
+    renderer:&'static str, dropped_events:u64, log_events:usize, child_prev:std::collections::HashMap<u32,(u64,Instant)>, frames:VecDeque<FrameSample>,last_frame:Option<(Instant,&'static str)>,
 }
 impl Diagnostics {
     pub fn new(start:Instant,renderer:&'static str)->Self{
         let log=open_log();
         let (log,log_error)=match log{Ok(f)=>(Some(f),None),Err(e)=>(None,Some(e.to_string()))};
-        let mut d=Self{start,last:Instant::now(),prev:None,events:VecDeque::new(),samples:VecDeque::new(),log,log_error,logical_cpus:std::thread::available_parallelism().map(|n|n.get()).unwrap_or(1),track_count:0,first_frame_ms:None,renderer,frames:VecDeque::new(),last_frame:None};
+        let mut d=Self{start,last:Instant::now(),prev:None,events:VecDeque::new(),samples:VecDeque::new(),log,log_error,logical_cpus:std::thread::available_parallelism().map(|n|n.get()).unwrap_or(1),track_count:0,first_frame_ms:None,renderer,dropped_events:0,log_events:0,child_prev:Default::default(),frames:VecDeque::new(),last_frame:None};
         d.event("app_started",None);d
     }
     fn elapsed(&self)->u64{self.start.elapsed().as_millis().min(u64::MAX as u128) as u64}
@@ -31,19 +31,19 @@ impl Diagnostics {
     pub fn reset_benchmark_samples(&mut self){
         self.samples.retain(|s|!s.state.starts_with("benchmark_"));
         self.frames.retain(|s|!s.state.starts_with("benchmark_"));
-        self.prev=None;self.last_frame=None;
+        self.prev=None;self.last_frame=None;self.events.clear();self.dropped_events=0;self.child_prev.clear();
     }
     fn record(&mut self,kind:&'static str,value:Option<f64>,detail:Option<String>){
         let e=Event{elapsed_ms:self.elapsed(),kind,value,detail};
-        // Automatic bounded event log; export contains the most recent 512 events.
-        if self.events.len()<MAX_EVENTS {
+        // Independent bounded disk log and rolling export. A new benchmark starts a fresh export window.
+        if self.log_events<65536{
             if let Some(f)=&mut self.log{
                 if let Err(err)=serde_json::to_writer(&mut *f,&e).map_err(std::io::Error::other).and_then(|_|f.write_all(b"\n")){
                     self.log_error=Some(err.to_string());self.log=None;
-                }
+                }else{self.log_events+=1;}
             }
         }
-        if self.events.len()==MAX_EVENTS{self.events.pop_front();self.log=None;}
+        if self.events.len()==MAX_EVENTS{self.events.pop_front();self.dropped_events+=1;}
         self.events.push_back(e);
     }
     pub fn sample(&mut self,state:&'static str){
@@ -59,8 +59,21 @@ impl Diagnostics {
             }
             self.prev=Some((t,now,state));
         }else{self.prev=None;}
+        let (child_count,children)=crate::resources::snapshot();
+        let complete=child_count==children.len();
+        let mem=complete.then(||children.iter().map(|p|p.working).sum::<u64>());
+        let child_private=complete.then(||children.iter().map(|p|p.private).sum::<u64>());
+        let mut delta=0.0;let mut comparable=complete;
+        let mut current=std::collections::HashMap::new();
+        for p in &children{
+            if let Some((old,at))=self.child_prev.get(&p.pid){if let Some(d)=p.ticks.checked_sub(*old){delta+=d as f64/10_000_000.0/now.duration_since(*at).as_secs_f64()/self.logical_cpus as f64*100.0;}else{comparable=false;}}
+            else{comparable=false;}
+            current.insert(p.pid,(p.ticks,now));
+        }
+        if self.child_prev.keys().any(|p|!current.contains_key(p)){comparable=false;}
+        self.child_prev=current;
         if self.samples.len()==MAX_SAMPLES{self.samples.pop_front();}
-        self.samples.push_back(Sample{elapsed_ms:self.elapsed(),state,working_set_bytes:working,private_commit_bytes:private,cpu_total_machine_percent:cpu});
+        self.samples.push_back(Sample{elapsed_ms:self.elapsed(),state,working_set_bytes:working,private_commit_bytes:private,cpu_total_machine_percent:cpu,decoder_children:child_count,decoder_sampled:children.len(),decoder_working_bytes:mem,decoder_private_bytes:child_private,decoder_cpu_machine_percent:comparable.then_some(delta)});
     }
     pub fn frame(&mut self,start:Instant,state:&'static str){
         let active=matches!(state,"playback_with_halo"|"playback_no_halo"|"benchmark_halo"|"benchmark_playback"|"benchmark_switch"|"benchmark_seek");
@@ -89,10 +102,13 @@ impl Diagnostics {
                 "working_set_mib":summary(rows.iter().filter_map(|s|s.working_set_bytes.map(|b|b as f64/1048576.0)).collect()),
                 "private_commit_mib":summary(rows.iter().filter_map(|s|s.private_commit_bytes.map(|b|b as f64/1048576.0)).collect()),
                 "cpu_machine_percent":summary(rows.iter().filter_map(|s|s.cpu_total_machine_percent).collect()),
+                "decoder_private_mib":summary(rows.iter().filter_map(|s|s.decoder_private_bytes.map(|b|b as f64/1048576.0)).collect()),
+                "decoder_working_mib":summary(rows.iter().filter_map(|s|s.decoder_working_bytes.map(|b|b as f64/1048576.0)).collect()),
+                "decoder_cpu_machine_percent":summary(rows.iter().filter_map(|s|s.decoder_cpu_machine_percent).collect()),
                 "ui_update_interval_ms":summary(self.frames.iter().filter(|s|s.state==state).filter_map(|s|s.interval_ms).collect()),
                 "ui_update_work_wall_ms":summary(self.frames.iter().filter(|s|s.state==state).map(|s|s.update_cpu_wall_ms).collect())}));
         }
-        let doc=serde_json::json!({"schema":"relay-native-diagnostics-4","version":env!("CARGO_PKG_VERSION"),"renderer":self.renderer,"platform":std::env::consts::OS,"logical_cpus":self.logical_cpus,"first_ui_update_ms":self.first_frame_ms,"track_count":self.track_count,"audio_underrun_count":null,"notes":"Process working set and private commit, CPU normalized by available logical CPUs; first UI update is not first visible frame; idle/paused sampled at 5 s, active/benchmark at 1 s; rolling last 3600 samples and 10000 active UI update timings; CPU omitted across observed state changes. UI timing is not GPU present timing; first PCM pull is not audible latency; Rodio does not expose hardware underrun counts. stream_starvation_frames counts software-inserted silence frames only for the FFmpeg PCM source; not device underruns. Child-process memory and CPU are not included in Relay process counters. Backend error text may contain device information; review before sharing.","summary_by_state":summaries,"events":self.events,"samples":self.samples,"ui_frames":self.frames});
+        let doc=serde_json::json!({"schema":"relay-native-diagnostics-5","version":env!("CARGO_PKG_VERSION"),"renderer":self.renderer,"platform":std::env::consts::OS,"logical_cpus":self.logical_cpus,"first_ui_update_ms":self.first_frame_ms,"track_count":self.track_count,"audio_underrun_count":null,"notes":"Process working set and private commit, CPU normalized by available logical CPUs; first UI update is not first visible frame; idle/paused sampled at 5 s, active/benchmark at 1 s; rolling last 3600 samples and 10000 active UI update timings; CPU omitted across observed state changes. UI timing is not GPU present timing; first PCM pull is not audible latency; Rodio does not expose hardware underrun counts. stream_starvation_frames counts software-inserted silence frames only for the FFmpeg PCM source; not device underruns. Decoder subprocess memory/CPU are separate sampled fields; short-lived processes between samples are missed, CPU null on PID changes or incomplete snapshots. Events reset at benchmark start; export retains up to 16384 events and reports drops. Backend error text may contain device information; review before sharing.","summary_by_state":summaries,"events_dropped":self.dropped_events,"events":self.events,"samples":self.samples,"ui_frames":self.frames});
         let mut file=OpenOptions::new().write(true).create_new(true).open(path).map_err(|e|format!("Could not create report (choose a new filename): {e}"))?;
         serde_json::to_writer_pretty(&mut file,&doc).map_err(|e|e.to_string())?;
         file.flush().map_err(|e|e.to_string())
@@ -142,6 +158,7 @@ mod tests{
         assert_eq!(value["p95"].as_f64(),Some(19.0));
         assert_eq!(value["peak"].as_f64(),Some(20.0));
     }
+    #[test]fn event_window_retains_stress_and_reports_overflow(){let mut d=Diagnostics::new(Instant::now(),"test");d.log=None;d.reset_benchmark_samples();for _ in 0..1000{d.event("benchmark_switch",Some(1.0));}assert_eq!(d.events.len(),1000);assert_eq!(d.dropped_events,0);for _ in 0..MAX_EVENTS{d.event("extra",None);}assert_eq!(d.events.len(),MAX_EVENTS);assert_eq!(d.dropped_events,1000);d.reset_benchmark_samples();assert!(d.events.is_empty());assert_eq!(d.dropped_events,0);}
     #[cfg(windows)]
     #[test]fn process_stats_available(){let (working,private,ticks)=process_stats();assert!(working.unwrap_or(0)>0);assert!(private.unwrap_or(0)>0);assert!(ticks.is_some());}
 }

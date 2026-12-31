@@ -45,7 +45,7 @@ jobs:
         shell: pwsh
         run: |
           Push-Location native-v6/tools
-          python -u -m unittest -v test_export_legacy test_alpha14_streaming
+          python -u -m unittest -v test_export_legacy test_alpha14_streaming test_alpha20_session
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
       - name: Compile native desktop
@@ -64,7 +64,7 @@ jobs:
       - name: Upload unsigned alpha test executable
         uses: actions/upload-artifact@v4
         with:
-          name: relay-native-windows-alpha-1.4-test
+          name: relay-native-windows-alpha-2.0-test
           path: |
             native-v6/desktop/target/release/relay-native.exe
             native-v6/desktop/target/release/Run-Glow.cmd

@@ -63,7 +63,7 @@ impl Benchmark{
                 diag.event("benchmark_switch_output_reused",Some(if stats.reused{1.0}else{0.0}));
                 diag.event("benchmark_switch_prefetch_hit",Some(if stats.prefetched{1.0}else{0.0}));
                 diag.event("benchmark_switch_streamed",Some(if stats.streamed{1.0}else{0.0}));
-                diag.event("benchmark_switch_output_ms",Some(stats.output_ms));
+                diag.event("benchmark_switch_output_ms",Some(stats.output_ms));if stats.streamed{diag.event("benchmark_switch_probe_ms",Some(stats.probe_ms));diag.event("benchmark_switch_pcm_start_ms",Some(stats.pcm_start_ms));}
                 self.next_switch=Instant::now()+Duration::from_millis(if self.stress{250}else{2000});
                 if self.stress&&self.switches<self.switch_target(){
                     let path=if self.switches%2==0{&self.other}else{&self.path};player.prefetch(path);
@@ -72,7 +72,7 @@ impl Benchmark{
                 self.seek_opened=true;self.next_switch=Instant::now()+Duration::from_millis(200);
                 if !stats.streamed{return Err("Stress seek fixture did not use streaming decoder".into())}
             }else{
-                diag.event("benchmark_engine_open_ms",Some(elapsed));diag.event("benchmark_decode_ms",Some(stats.decode_ms));diag.event("benchmark_output_ms",Some(stats.output_ms));
+                diag.event("benchmark_engine_open_ms",Some(elapsed));diag.event("benchmark_decode_ms",Some(stats.decode_ms));if stats.streamed{diag.event("benchmark_probe_ms",Some(stats.probe_ms));diag.event("benchmark_pcm_start_ms",Some(stats.pcm_start_ms));}diag.event("benchmark_output_ms",Some(stats.output_ms));
                 self.started=Instant::now();
             }
         }
@@ -136,6 +136,7 @@ fn write_opus_fixture(path:&Path,token:&streaming::Cancel)->Result<(),String>{
     cmd.args(["-nostdin","-hide_banner","-loglevel","error","-f","lavfi","-i","anullsrc=r=48000:cl=mono","-t","120","-c:a","libopus","-f","webm","-n"]).arg(path);
     #[cfg(windows)]{use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
     let mut child=cmd.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map_err(|e|e.to_string())?;
+    let _registration=crate::resources::Guard::new(child.id(),"fixture_ffmpeg");
     let deadline=Instant::now()+Duration::from_secs(60);
     loop {
         if streaming::cancelled(token)||Instant::now()>=deadline{let _=child.kill();let _=child.wait();return Err("Fixture generation cancelled or timed out".into())}

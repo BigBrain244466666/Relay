@@ -110,6 +110,21 @@ impl Queue {
         self.items = items;
         self.current()
     }
+    pub fn items(&self)->&[usize]{&self.items}
+    pub fn upcoming(&self)->&[usize]{self.cursor.and_then(|i|self.items.get(i+1..)).unwrap_or(&[])}
+    pub fn append(&mut self,item:usize){if !self.items.contains(&item){self.items.push(item);if self.cursor.is_none(){self.cursor=Some(0);}}}
+    pub fn remove(&mut self,item:usize){
+        if let Some(i)=self.items.iter().position(|&x|x==item){
+            if self.cursor==Some(i){return;}
+            self.items.remove(i);if let Some(c)=self.cursor{if i<c{self.cursor=Some(c-1);}}
+        }
+    }
+    pub fn move_item(&mut self,item:usize,delta:isize){
+        if let Some(i)=self.items.iter().position(|&x|x==item){
+            let j=(i as isize+delta).clamp(0,self.items.len().saturating_sub(1) as isize) as usize;
+            self.items.swap(i,j);if self.cursor==Some(i){self.cursor=Some(j);}else if self.cursor==Some(j){self.cursor=Some(i);}
+        }
+    }
     pub fn current(&self) -> Option<usize> { self.cursor.and_then(|i| self.items.get(i).copied()) }
     pub fn advance(&mut self) -> Option<usize> {
         let next = self.cursor?.checked_add(1)?;
@@ -139,6 +154,7 @@ mod tests {
         assert_eq!(q.previous(), Some(4));
         assert_eq!(q.previous(), Some(4));
     }
+    #[test] fn queue_edits_keep_current(){let mut q=Queue::default();q.replace(vec![1,2,3],2);q.append(4);q.move_item(2,1);assert_eq!(q.current(),Some(2));q.remove(1);assert_eq!(q.items(),&[3,2,4]);assert_eq!(q.upcoming(),&[4]);q.remove(2);assert_eq!(q.current(),Some(2));}
     #[test] fn unknown_selection_is_empty() {
         let mut q = Queue::default();
         assert_eq!(q.replace(vec![1], 9), None);

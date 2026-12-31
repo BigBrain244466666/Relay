@@ -49,11 +49,11 @@ fn error(stage: &'static str, detail: impl Into<String>) -> OpenError { OpenErro
 #[derive(Debug)]
 pub struct OpenStats {
     pub decode_ms:f64, pub output_ms:f64, pub reused:bool, pub detected:&'static str,
-    pub prefetched:bool, pub streamed:bool,
+    pub prefetched:bool, pub streamed:bool, pub probe_ms:f64, pub pcm_start_ms:f64,
 }
 enum AudioSource { Native(Decoder<BufReader<File>>), Stream(StreamSource) }
 struct Prepared {
-    source:AudioSource, duration:Option<Duration>, detected:&'static str, offset:f32,
+    source:AudioSource, duration:Option<Duration>, detected:&'static str, offset:f32, probe_ms:f64, pcm_start_ms:f64,
 }
 fn prepare(path:&Path, offset:f32, known:Option<Duration>, request:&Cancel) -> Result<Prepared, OpenError> {
     if streaming::cancelled(request) { return Err(error("cancelled","Open superseded")); }
@@ -66,15 +66,16 @@ fn prepare(path:&Path, offset:f32, known:Option<Duration>, request:&Cancel) -> R
         match Decoder::new(reader) {
             Ok(decoder)=> {
                 let duration=decoder.total_duration();
-                return Ok(Prepared{source:AudioSource::Native(decoder),duration,detected:hint,offset:0.0});
+                return Ok(Prepared{source:AudioSource::Native(decoder),duration,detected:hint,offset:0.0,probe_ms:0.0,pcm_start_ms:0.0});
             }
             Err(e)=>Some(e.to_string()),
         }
     } else { None };
-    let duration=known.or_else(||streaming::probe(path,request));
+    let probe_start=Instant::now();let duration=known.or_else(||streaming::probe(path,request));
+    let probe_ms=probe_start.elapsed().as_secs_f64()*1000.0;let pcm_start=Instant::now();
     let src=StreamSource::start(path,offset,duration,request)
         .map_err(|e|error("stream_decoder",format!("container={hint}; {}{e}",native_error.map(|n|format!("native={n}; ")).unwrap_or_default())))?;
-    Ok(Prepared{source:AudioSource::Stream(src),duration,detected:hint,offset})
+    Ok(Prepared{source:AudioSource::Stream(src),duration,detected:hint,offset,probe_ms,pcm_start_ms:pcm_start.elapsed().as_secs_f64()*1000.0})
 }
 struct Prefetch {
     path:PathBuf, token:Cancel, rx:std::sync::mpsc::Receiver<Result<Prepared,OpenError>>,
@@ -127,7 +128,7 @@ impl Engine {
         if streaming::cancelled(request) { return Err(error("cancelled","Open superseded")); }
         sink.pause(); sink.set_volume(self.volume.clamp(0.0,1.0));
         let shared=Arc::new(AtomicU32::new(0)); let first_pull=Arc::new(AtomicU64::new(0));
-        let Prepared{source,duration,detected,offset}=prepared;
+        let Prepared{source,duration,detected,offset,probe_ms,pcm_start_ms}=prepared;
         let stream_stats=match source {
             AudioSource::Native(decoder)=>{
                 sink.append(Meter{inner:decoder.convert_samples::<f32>(),shared:shared.clone(),first_pull:first_pull.clone(),started,seen:false,sum:0.0,count:0,peak:0.0});
@@ -147,7 +148,7 @@ impl Engine {
         self.offset=offset; self.duration=duration.map(|d|d.as_secs_f32()).unwrap_or(0.0);
         if !paused { sink.play(); }
         self.meter=shared; self.first_pull=first_pull; self.sink=Some(sink);
-        Ok(OpenStats{decode_ms,output_ms:output_start.elapsed().as_secs_f64()*1000.0,reused,detected,prefetched,streamed})
+        Ok(OpenStats{decode_ms,output_ms:output_start.elapsed().as_secs_f64()*1000.0,reused,detected,prefetched,streamed,probe_ms,pcm_start_ms})
     }
     fn clear_track(&mut self) {
         self.retired.retain(|s|!s.finished.load(Ordering::Acquire));
