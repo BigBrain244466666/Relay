@@ -66,7 +66,12 @@ fn prepare_backend(path:&Path, offset:f32, known:Option<Duration>, request:&Canc
     // Always route EBML and Ogg Opus by actual content; use the native decoder for
     // everything it can handle, with FFmpeg streaming as the compatibility fallback.
     let native_error = if !force_stream && offset==0.0 && !matches!(hint,"ebml_webm_or_mkv"|"ogg_opus") {
-        match Decoder::new(reader) {
+        let decoded = std::panic::catch_unwind(
+            std::panic::AssertUnwindSafe(|| Decoder::new(reader))
+        )
+        .map_err(|_| "Native decoder panicked during initialization".to_string())
+        .and_then(|result| result.map_err(|e| e.to_string()));
+        match decoded {
             Ok(decoder)=> {
                 let probe_start=Instant::now();
                 let duration=known.or_else(||streaming::probe(path,request))
