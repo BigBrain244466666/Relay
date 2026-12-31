@@ -1,0 +1,2151 @@
+{
+  "commit": "010f1a1672dbc17f9c80db95f8bd3212e8f64f19",
+  "changed": [
+    "desktop/assets/app.js",
+    "desktop/assets/test_auto_benchmark.py",
+    "desktop/assets/windows_identity.py",
+    "desktop/main.go"
+  ],
+  "files": {
+    ".gitattributes": {
+      "sha256": "3fb055ee0c6efec7644fe18646f282e1a74907065d10623412f8ddd1992b0c46",
+      "mode": "lf"
+    },
+    ".github/workflows/build.yml": {
+      "sha256": "0c7f0caa0168849f8387bc9d83c089eb1109b0556ac90f9449e4cbcab6c2b328",
+      "mode": "lf"
+    },
+    ".github/workflows/ci-automatic-halo-v6.yml": {
+      "sha256": "a144c4405bd5177932b3c90d4fe44717efae5e3e8ec0eb86ac0047450df1cae4",
+      "mode": "lf"
+    },
+    ".github/workflows/ci-integrated-halo-v6.yml": {
+      "sha256": "6b2858197f9e67bba2f7a1218c29bbf965c7943763bca035282f657ad193fd3f",
+      "mode": "lf"
+    },
+    ".github/workflows/ci-live-halo-v6.yml": {
+      "sha256": "2858ca3adf698562deefc3ec1471b01ce40cc7e92202a2c0348187e47590ac30",
+      "mode": "lf"
+    },
+    ".github/workflows/ci-migration-v6.yml": {
+      "sha256": "2d954a87b9fa434c24b0ff158c147e1c08350352f7dc5bd621e2b0fb6ebc0510",
+      "mode": "lf"
+    },
+    ".github/workflows/ci-optimize-halo-v6.yml": {
+      "sha256": "75af6057b560e105b89ee60647d540ae28db03e7c4a25a412d1a9f6087e75c88",
+      "mode": "lf"
+    },
+    ".github/workflows/ci-reliable-halo-v6.yml": {
+      "sha256": "a45ab77f72bfb2a97e4d59e08c798c6769043044c10f13f0d7f1131e59e94320",
+      "mode": "lf"
+    },
+    ".github/workflows/ci-renderer-v6.yml": {
+      "sha256": "17f2bcb0bbeae1256f261ed0416bc548647058479809097048891fc10ff5aba7",
+      "mode": "lf"
+    },
+    ".github/workflows/ci-socket-halo-v6.yml": {
+      "sha256": "3c854ece98aba5ff1038858d3bd6d1f83ad04b5de729d26605d0fef4d33bac7e",
+      "mode": "lf"
+    },
+    ".github/workflows/runner-test.yml": {
+      "sha256": "9509dd99577ebdf3619c3274dee26f0f22f2ebd5324df592b552208950b4be60",
+      "mode": "lf"
+    },
+    ".gitignore": {
+      "sha256": "08f7ab35d60a19640442836fb8db55ee90079a4a3e7167b774cf95130d3a821a",
+      "mode": "lf"
+    },
+    "CONTRIBUTORS.md": {
+      "sha256": "cda012c7a3697d1b0f9b81cd5065511c5b4ba0a2d1f6bed41a8b8e7fb96b89c7",
+      "mode": "lf"
+    },
+    "Install-Automatic-Halo-Branch.ps1": {
+      "sha256": "7bc38dcc6220e0d843f1e2e7060faa6a228f2fa4d87b304277ae3b3cbac0e1b7",
+      "mode": "lf"
+    },
+    "Install-Integrated-Halo-Branch.ps1": {
+      "sha256": "4724097b425bcfd6487980321618d6490615752c95992cb1164e1d53b268010c",
+      "mode": "lf"
+    },
+    "Install-Live-Halo-Branch.ps1": {
+      "sha256": "6b7cb5264e26e4814995fc4967440c184098a0d99ca23bc8057e24d2e9567743",
+      "mode": "lf"
+    },
+    "Install-Migration-Branch.ps1": {
+      "sha256": "a5e458252c02965b593e7787ac7511ea76c8a76cf83ccf6e35876c80eca95067",
+      "mode": "lf"
+    },
+    "Install-Optimized-Halo-Branch.ps1": {
+      "sha256": "6ad812fc8ff50748fa082dd728563bba6323d1c1b6a8df294d1b3d025b20a956",
+      "mode": "lf"
+    },
+    "Install-Reliable-Halo-Branch.ps1": {
+      "sha256": "5f57bf575993309553e6b8c1b2a5d0a7cc0a5fb879fdc31c9d0ccd803bd7dd5f",
+      "mode": "lf"
+    },
+    "Install-Renderer-Branch.ps1": {
+      "sha256": "e6f9d6829e8aa1bfd25fff9c068fbe5cb5ca43d672f7bc4012f265c57faf28a7",
+      "mode": "lf"
+    },
+    "Install-Socket-Halo-Branch.ps1": {
+      "sha256": "ef8a12720e405b09300bb00c07f7b64e9ae6714a5bcdd297d30ee5def8cce663",
+      "mode": "lf"
+    },
+    "LICENSE": {
+      "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+      "mode": "lf"
+    },
+    "README.md": {
+      "sha256": "7599e90a7ba77f04a9a3c081bebd64a40cd36a91df5ad834ad8b8dff1be8a2af",
+      "mode": "lf"
+    },
+    "THIRD-PARTY-NOTICES.md": {
+      "sha256": "0032394cde26388dadb257f6f205287be688f2b5fd20470257865c3250d201c0",
+      "mode": "lf"
+    },
+    "android/Build-APK.bat": {
+      "sha256": "f02f6239b56e1dfa257b63ff9f5ad0ebc022fcfefa31aa032492e3d681f5aa6a",
+      "mode": "lf"
+    },
+    "android/Build-APK.ps1": {
+      "sha256": "dab043ea6cd502e0d4970c46cd366f3413a8d3dc3ec5d8d24fa73e7a856b38f0",
+      "mode": "lf"
+    },
+    "android/README.md": {
+      "sha256": "3e352d84653e9fad05cdf569bf9ece7ad7e9d93ede470a2664308c66eaaf981d",
+      "mode": "lf"
+    },
+    "android/app/build.gradle": {
+      "sha256": "59a2604d3f56b56755a3960beddeabe8adc440153eeea7b11eb16d03e6daa0ae",
+      "mode": "lf"
+    },
+    "android/app/src/full/AndroidManifest.xml": {
+      "sha256": "f56ead4a016f579eee870a23e845a239942efbb1d8d5d58f9db243ee5683224f",
+      "mode": "lf"
+    },
+    "android/app/src/full/assets/notices/onnx-notices.txt": {
+      "sha256": "d8696258afcf9df7827a5e01d6b6d55ee9b461b4e82020f5f48242deb9cc2270",
+      "mode": "lf"
+    },
+    "android/app/src/full/assets/notices/onnxruntime.txt": {
+      "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+      "mode": "lf"
+    },
+    "android/app/src/full/assets/notices/sherpa.txt": {
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "mode": "lf"
+    },
+    "android/app/src/full/assets/notices/whisper.txt": {
+      "sha256": "b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d",
+      "mode": "lf"
+    },
+    "android/app/src/full/java/com/relaymusic/player/EchoProcessor.java": {
+      "sha256": "9fe907aefcc280ad5415cf0317a9c8ce02512eef8860c97399e9e81315bef59c",
+      "mode": "lf"
+    },
+    "android/app/src/full/java/com/relaymusic/player/MediaRetry.java": {
+      "sha256": "7d15eee9c5e9d1cf05ed887b0bfdbf00fab91e9166b57e943eddfca0185811e5",
+      "mode": "lf"
+    },
+    "android/app/src/full/java/com/relaymusic/player/PhoneSpeech.java": {
+      "sha256": "32a84e887f1dac147b10f413990ff02c1fc8c3f2b1192a2f47fc94f8108b2337",
+      "mode": "lf"
+    },
+    "android/app/src/full/java/com/relaymusic/player/RelayPlayer.java": {
+      "sha256": "b05c4c9a1870e46aff302a607c37890807ac6166b69eed744950b097d030a6fd",
+      "mode": "lf"
+    },
+    "android/app/src/full/java/com/relaymusic/player/Standalone.java": {
+      "sha256": "e79f124ba8c3af3738e9aa47f7c14e625b9741a7df7351a2370289874285be1a",
+      "mode": "lf"
+    },
+    "android/app/src/lite/java/com/relaymusic/player/PhoneSpeech.java": {
+      "sha256": "2e5388a62db133edba2ca8f6784c3e2a6c0e75f24e4f13abe72e03735856e377",
+      "mode": "lf"
+    },
+    "android/app/src/lite/java/com/relaymusic/player/RelayPlayer.java": {
+      "sha256": "083b107ebb8e61204aa0309e9869027afc4a89d8019d403dea32175aa4a0538f",
+      "mode": "lf"
+    },
+    "android/app/src/lite/java/com/relaymusic/player/Standalone.java": {
+      "sha256": "ad419b9e123ad9fb3a471fa8920bc2dcb3acafb5ae6a51c800a10883b6a8d8f2",
+      "mode": "lf"
+    },
+    "android/app/src/main/AndroidManifest.xml": {
+      "sha256": "964a438536679511bcb909a4e6edde43304492be4a5e3ea827f947940a03141a",
+      "mode": "lf"
+    },
+    "android/app/src/main/assets/onnxruntime-license.txt": {
+      "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+      "mode": "lf"
+    },
+    "android/app/src/main/assets/onnxruntime-notices.txt": {
+      "sha256": "4f9e2bb7b4b407d710a68168615bbc6f70e3d7cc8ba9410fb6c65d92fa71accf",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/AudioDynamics.java": {
+      "sha256": "51cedf6d16170d1c03cba36c058811c1bb68f746a0e06a94a82790d6f4aa4356",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/AudioInterruption.java": {
+      "sha256": "06b90a690a2d53fbcca074d4364c988fc578e3bba985bb0a3b76bcf8ad3f983d",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/AudioVolumes.java": {
+      "sha256": "763b5831092c92aa039aaa69887e88bfb62fef0511e9113bcb1bec22108d8144",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/AudioWork.java": {
+      "sha256": "e219c4f43d8c88ca58f4fc920ab250ec3f7cbf5a2afb12f36eccfd71f1b6eaee",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/BrowseIndex.java": {
+      "sha256": "ac052df8188e7e0b0012648e99b8089e6428a7a8422d1baf291bed9d88731011",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/BulkGroups.java": {
+      "sha256": "074500ff7b912bd22558dcd472ebf561da0298a8bbb7b4014d2a3dc8daf29860",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/CaptionText.java": {
+      "sha256": "db01c64aafc2fcafd0d26e49e391791754299d7b7a8745b1cd789c14ce37f4d3",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/CaptureRecovery.java": {
+      "sha256": "317c6f714f979a973c0a81d49a273840d90dc76b9ed60c381b278fb145ba4064",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/CoverArt.java": {
+      "sha256": "2a0957b3d70d1d9f9aa5448e90133d08415cddd10d732fd9c4b65d5350a5d885",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/DeviceMusic.java": {
+      "sha256": "950ffd55fe0f9f65cb5c8e9bf8eba5e7c387d7b070075efd5a10b5fe8844099e",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/DownloadFormat.java": {
+      "sha256": "670797162c87f92fb0554c3393cab13d4eb015998f20932789b1b6be7a6d5556",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/DownloadStatus.java": {
+      "sha256": "f635e031883cb151fbe9690fbd0a101f3f1c2ebd0d11c2ddd8ec916d348a4a3b",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/EmbeddedVideoActivity.java": {
+      "sha256": "dfe44408f0a6102411483cc17e4456dec528568010597a10fbf88f1822a58f2f",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/HeadphonePolicy.java": {
+      "sha256": "d89dee009c3b189d7962597603ad7ca75e4a2a2784b11e00aa959bb1ce65beeb",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/HeavyBeatMotion.java": {
+      "sha256": "ac203ee2361604c7cfef50eb5ea141412c385f76afebf551aa988f27b96f4cec",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/InstallJournal.java": {
+      "sha256": "4632a1c09edc4e078f157d563435f0d1aac3f3f51d0b828cbf51d4053a41677e",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/InstallResult.java": {
+      "sha256": "9bded5e2d29c5e5e50d2256305850decae6f9e754e3cd07f7432d863666d5078",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/InternetTunnel.java": {
+      "sha256": "8d968fff232201fba32c46051284451b6d4156bd9cb815c8e50381d518e42d2d",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/Library.java": {
+      "sha256": "dce37b2b6be242ab5eefd86832455111c38111e3fd0ae405bc32e1389efeae08",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/LibraryBackup.java": {
+      "sha256": "663ff02b0c09730d394ef5ddc5e82bede5bb6972a62c507d8f711a45207e1037",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/ListeningClock.java": {
+      "sha256": "de7eb587c9e6780f27ad07893c7823d8b9703cf10c6bb033b1ab896d4ff021e8",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/ListeningDashboard.java": {
+      "sha256": "547c5d5d95247f01edfd474d1a6ca867d689d4307783f04151a88ac6a0db4dbd",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/ListeningStats.java": {
+      "sha256": "fef90dc1ae6486488636adf8a38ab2b215cd9d513bb7e56ed2f63190e025b03e",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/LocalAudioProxy.java": {
+      "sha256": "207a952c377d5f25b2c45b518e41cf1ba9ab80fab9b29cdba2e232d985764141",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/LocalTrackFields.java": {
+      "sha256": "5fa236324703d4e937403c6fd4dd09cb00dc910b8608f3b35343d71948963944",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/MainActivity.java": {
+      "sha256": "aed5c078f8276b83d64ecf7c34a5edbe16b8b1aae694255853b3683f94076ef2",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/MusicDiscovery.java": {
+      "sha256": "ae1fe170ddbfaa62b94a59198f0460efdc9ec72285fee9e38649df01947eccaf",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/NearbyBluetooth.java": {
+      "sha256": "ac85009d58fe4dc365953d472a36ef1b366571a49bc47193c0e09034d2ac4f7a",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/OfflineCaptions.java": {
+      "sha256": "14c2d821855cd1793f5f5afaa6cf3453983c59cd8eb24044ebac7dc0d612979b",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/OfflineExchange.java": {
+      "sha256": "6d8debc6def58420c2dc25d88716ecceff07331c8f2f81487c71bcff68c92999",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/OfflineValidation.java": {
+      "sha256": "505eefcdae18348523c42d8887e72f03b7ac8ecb1068cf9f65c98dcff52c1f2d",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/OpenMusic.java": {
+      "sha256": "826193626ed07a5946c13ada6b97e4594dd9a69d26f2ec052c0da6eac5d5bb98",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/PcmAnalysis.java": {
+      "sha256": "fad2844433fdbfd994bda5935bfaff8535e55c9bec059df462ad58561645a0d3",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/PinnedConnection.java": {
+      "sha256": "d5d19f5e4489b7b4c8f4abab751806df77b7d2f2388bed8a5e940ef0e148d40f",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/PlaybackService.java": {
+      "sha256": "09d9fc1663cdf00dad92fa03fc2cc8ec7de275828fbaffee01b06f3a613c3b7b",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/PlaylistImport.java": {
+      "sha256": "7409d66a4c609002c2e9ee8d07e955bee7e10634f446ffcafbfec8052ac98315",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/QrActivity.java": {
+      "sha256": "dcf36695762b2fc30406beb5706ab05b14ee12c0fdd6b10d3db7a28bc97b3ab5",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/RelayButton.java": {
+      "sha256": "83051c0448fa769abedffca53d7eea80f443c1faf612e4d1c8a0739432aa5ce6",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/RelayDialog.java": {
+      "sha256": "8ab875811482d13cea759ae9112cccd77581b57b1be51cfdf915e0690e3186d2",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/RelayPlayerBase.java": {
+      "sha256": "9e8201e4e66303a3067773dced7a82b83e6cc0259c30d7882698f336c298f061",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/RelayRoute.java": {
+      "sha256": "0cc1b5a78e1bcc360cc8dac3f21c7edd9b3ae2d7e00d2b0682d0758ff82e5713",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/RelaySpectrum.java": {
+      "sha256": "fadc38306f1487fb3d25d600518e3b4ebd97c39fb7615c77e4738ef6e5fa76e6",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/ReleaseCheckJob.java": {
+      "sha256": "570a5acbce28d592356cb610ec37fb0f6b3825678a7f58950a5aedada2bf76cb",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/ReleaseUpdates.java": {
+      "sha256": "2e14e2847ec35699fc3b446f395390080e09c57b32cdd03cba45aaad687cdb8b",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/ReleaseVersion.java": {
+      "sha256": "4b1d769713b21ad0df4127fe5fe3e7b39e7b0a8de34f4043cd1170f0cc810a32",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/ReplayRules.java": {
+      "sha256": "f60f070dad4de3d66d3e05843579b3ffdc9f77f967244a1dbfa777d93fdcf4ec",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/SearchMemo.java": {
+      "sha256": "ede7584c8e8d9c46e9a2ae897078ad7dbd45bf65b484c02e028a2d778065ce30",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/SharedMusic.java": {
+      "sha256": "0f88ad4359c234cb4ee2d6433b4451d47172239525e782bebbc06203ab04b29a",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/SongSound.java": {
+      "sha256": "a87ab03669a55380760d56c2a26057ed2d0e9eb9b526037eee14a17f0f731933",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/SpectrumSignal.java": {
+      "sha256": "c33d2ee3ec9e8007739d9bd885ee88a61b51156b7fac4c6d48a3f0287da475c8",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/SpeedPolicy.java": {
+      "sha256": "8dc53d3493b5ad099684d4b61592472602fdd8a9e77f90ec271d6ac37c7fb49f",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/StemActivity.java": {
+      "sha256": "8b78bbd4632a32298a110c00ab90f576c8ce73a192073daaf238f13a7b47fe2a",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/StemAudio.java": {
+      "sha256": "70b13d3aa8d40d8c41aa54a994e4de1878b74171a7acf9bef11b9a1626e57539",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/StemEngine.java": {
+      "sha256": "ce33e79f50738d276be16cdcbb0fc609606932f83dad217a64f07f1aa3b149ee",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/StemJob.java": {
+      "sha256": "ad0ae50a0fae52d5237bf0c27ebf05488de438e9a9d9277d609c7037b98b1e1a",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/StudioDialog.java": {
+      "sha256": "a0bf0f2ac13ccda62202c12f0cd992433272fa2d792bc9b0ccb12f3c6cac6673",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/SyncService.java": {
+      "sha256": "487d6e151b76e795c708c761e92195c6a4ffbe37101e2290fbd58776ae343bb1",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/TimelineMath.java": {
+      "sha256": "96e2d35ba5e82b091551c77fe47923c59d791469961fef3627981ccefdcb6bd3",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/TrackLevel.java": {
+      "sha256": "7dd7282e39c40c00dbc900d4b8da851449d1ca10a27a8b9192639d5c589f10fc",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/UpdateFileProvider.java": {
+      "sha256": "c09ec31ca60497d857a7c61f87c89510416d03d0b7cbd09a77175fa39af2d0de",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/UpdateIdentity.java": {
+      "sha256": "013b483bc4163f2bc86c8668a929e082007a77535ec85731ada4cbcb3b36fa0b",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/UpdatePolicy.java": {
+      "sha256": "5b986ea4b263ec0d4440b15090bdf78b78949975ad6d96da97bf67659d3e0cb4",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/VisualPacing.java": {
+      "sha256": "b523d96d6f8c62f0550df9140577337e0678a63cfa252f06eb1c03c35deebd4f",
+      "mode": "lf"
+    },
+    "android/app/src/main/java/com/relaymusic/player/YouTubeEmbed.java": {
+      "sha256": "260e40e8baeffd82a939ac7fc24ccf2a1fa6856c7dc28de2ae58516a634ed2c7",
+      "mode": "lf"
+    },
+    "android/app/src/main/res/drawable-nodpi/relay_icon.png": {
+      "sha256": "a90dd83f36b7f96105103234f27f374bd80bc29b5b1c2afe10e65bcae4862eb4",
+      "mode": "raw"
+    },
+    "android/app/src/main/res/drawable/relay_icon.png": {
+      "sha256": "937307afe311c9ee49440f7604e8a76c58be47d0d64f09a337ffa591299b100f",
+      "mode": "raw"
+    },
+    "android/app/src/main/res/drawable/relay_next.xml": {
+      "sha256": "eddad2183887b577c1c8a00a7a62c8815dc59fb3c6760dc3906744ae822391c9",
+      "mode": "lf"
+    },
+    "android/app/src/main/res/drawable/relay_notification.xml": {
+      "sha256": "be033e73a3aa274e27c6c3a3c974585f6b6c1390d82776041fdd093e2bc2b9bf",
+      "mode": "lf"
+    },
+    "android/app/src/main/res/drawable/relay_order.xml": {
+      "sha256": "037d4ebcb3e6eb1d95cb404a089eca2bca8ef39ed5dacf931233ee855d798678",
+      "mode": "lf"
+    },
+    "android/app/src/main/res/drawable/relay_pause.xml": {
+      "sha256": "8a4adb7647b15d5dce969a3bea03059b64e6f458cb7b4096757d3edc1352342e",
+      "mode": "lf"
+    },
+    "android/app/src/main/res/drawable/relay_play.xml": {
+      "sha256": "0a3b95b72031ce208b51f83654109b66dc46a5e438070d594f10814ce56f7839",
+      "mode": "lf"
+    },
+    "android/app/src/main/res/drawable/relay_previous.xml": {
+      "sha256": "954d1ef68c9b3fe30194f5a48685ab77e8bcd73049f8f64b49964084f5e25440",
+      "mode": "lf"
+    },
+    "android/app/src/main/res/drawable/relay_repeat.xml": {
+      "sha256": "adc548044cd4ee0c3b967af0a8e78d3f5f766bba175ae8e56a29c7169042aa86",
+      "mode": "lf"
+    },
+    "android/app/src/main/res/drawable/relay_repeat_one.xml": {
+      "sha256": "c4369a16eb54798f09e4868a6144155660e3c8c96595ea73034d83c32775cd5d",
+      "mode": "lf"
+    },
+    "android/app/src/main/res/drawable/relay_shuffle.xml": {
+      "sha256": "7abf86228c7d74c24fec20c74d510e6c8144482fe07c1dc89186e3dd60ab3d1f",
+      "mode": "lf"
+    },
+    "android/app/src/main/res/values/styles.xml": {
+      "sha256": "af42a8f0001a379e08ebf9ed255a99f5976a94d032a896931d85d487e8734e77",
+      "mode": "lf"
+    },
+    "android/app/src/main/res/xml/network_security_config.xml": {
+      "sha256": "30276deeec421a7e2fa5da4985b245e9b0836c90cda27320923622ddd3f2bd60",
+      "mode": "lf"
+    },
+    "android/build.gradle": {
+      "sha256": "8ebf0602839be8fd4c06f07a93e45da6b4a04444fa1b38df8b9def9c1b5c8032",
+      "mode": "lf"
+    },
+    "android/gradle.properties": {
+      "sha256": "67eefa02d084d8fd6e2698683ca4d007a344395ca89eed9012a79bac373ba359",
+      "mode": "lf"
+    },
+    "android/settings.gradle": {
+      "sha256": "2f77978c3759ef8767202cfaf1f51222ab61bcf4fa1a27ce28d3039cb35dba2a",
+      "mode": "lf"
+    },
+    "android/tests/AudioDynamicsTest.java": {
+      "sha256": "db2f2e64cc2c87a43de6d4021ae5a5c6ab922958c7abe55c49c68b90cd4007a1",
+      "mode": "lf"
+    },
+    "android/tests/AudioInterruptionTest.java": {
+      "sha256": "2426bc50aec2824c38946fc3e6ee6896f4f41c2e6cc2c9ba0beab484057748b9",
+      "mode": "lf"
+    },
+    "android/tests/BrowseIndexTest.java": {
+      "sha256": "a6ba4c181fe167d7bbc99e1f1075b14212e8e2c2f05bf8e8a288baa7ec927d90",
+      "mode": "lf"
+    },
+    "android/tests/BulkGroupsTest.java": {
+      "sha256": "ac7077c32daefad089c291c00a43b4a68c733d4335143e49141c80408ea49688",
+      "mode": "lf"
+    },
+    "android/tests/CaptionTextTest.java": {
+      "sha256": "676e75585c393895cdf6a8ec6f743e6a77047037fb416a0162214a23de68884c",
+      "mode": "lf"
+    },
+    "android/tests/CaptureRecoveryTest.java": {
+      "sha256": "61554dedce0bb8513cf2d20c48c4640a31d99405ac21579edf9c49df9f54d5ec",
+      "mode": "lf"
+    },
+    "android/tests/DisplaySpectrumTest.java": {
+      "sha256": "309e0d98493d3e06df01fb54cf4603da0fe63a506728fac63048e4722cb055a3",
+      "mode": "lf"
+    },
+    "android/tests/DownloadFormatTest.java": {
+      "sha256": "ff275f6d1b2d04d6b009a224728f37654c53efb05b0395d890844476794f8402",
+      "mode": "lf"
+    },
+    "android/tests/DownloadStatusTest.java": {
+      "sha256": "7fca0546429d62882ca3738344b4ef9a477c3680d4845735cea499057424ddb1",
+      "mode": "lf"
+    },
+    "android/tests/GlassHaloTest.java": {
+      "sha256": "985783860dc3ed6bbf9b95e6cbba6e29325e17e81e79aa301192065eba620ed2",
+      "mode": "lf"
+    },
+    "android/tests/HeadphonePolicyTest.java": {
+      "sha256": "e8335ac449b63a70415b3f9bd71cd7aae93c30f574f7bdc3b62adaba93c5f784",
+      "mode": "lf"
+    },
+    "android/tests/HeavyBeatMotionTest.java": {
+      "sha256": "1122738ff22419725e15230d737ace60dfc7ac1953986869b5755dd0cdb073ea",
+      "mode": "lf"
+    },
+    "android/tests/ListeningClockTest.java": {
+      "sha256": "908301a67c77c30b62541ddbe359b3b0b55576b15808a429b86a839b43a7e92a",
+      "mode": "lf"
+    },
+    "android/tests/MediaRetryTest.java": {
+      "sha256": "45deb1ad06605bcce67e4e67f10c1381009a3a8eb720642c7cead03ef8552021",
+      "mode": "lf"
+    },
+    "android/tests/MusicDiscoveryTest.java": {
+      "sha256": "9c7ed7e0cb99da4cd74e766a76df72eddd3215451988a03c3882a94ce724bab3",
+      "mode": "lf"
+    },
+    "android/tests/OfflineValidationTest.java": {
+      "sha256": "8ba22146d8867149ad003c3a021ffcdc92b3580036047fb4c8472989675d8153",
+      "mode": "lf"
+    },
+    "android/tests/PcmAnalysisTest.java": {
+      "sha256": "0e271ed586c083170b9102f30d52599788a447bedece8bb26cb8e4785caa8645",
+      "mode": "lf"
+    },
+    "android/tests/PinSmoke.java": {
+      "sha256": "3afb985cb1a3589fbe7d7a668f976433ab85a2ac05e2c0163a8d39316ed85042",
+      "mode": "lf"
+    },
+    "android/tests/ReleaseVersionTest.java": {
+      "sha256": "b09fd26391766ca52e7832e409aef9486c4e14d3457c0baa2553ad4f8fa2419e",
+      "mode": "lf"
+    },
+    "android/tests/ReplayRulesTest.java": {
+      "sha256": "a554f9f7c6437ebc5cdcf4b3ccc91fd3461167f66c45aabe2c1f5444fa91f9af",
+      "mode": "lf"
+    },
+    "android/tests/SpectrumClockTest.java": {
+      "sha256": "b1da35830a0ada260485a9f2e97e19f38d9fbecb63e02b081f7910d7869a0d42",
+      "mode": "lf"
+    },
+    "android/tests/SpectrumSignalTest.java": {
+      "sha256": "cad91cc4869c73a9499d2d90bc0300d2545425fd70afe43873247b4709b8f070",
+      "mode": "lf"
+    },
+    "android/tests/SpeedPolicyTest.java": {
+      "sha256": "9e81821e54b80dcca2c70c80ae7bcb92f8b17d4402fa694cce21ed3a60f0a894",
+      "mode": "lf"
+    },
+    "android/tests/StemEngineTest.java": {
+      "sha256": "b9552ec957bd8e0534f5cdc8cdde32fe222b33921d847deac67070f13f861a51",
+      "mode": "lf"
+    },
+    "android/tests/TimelineMathTest.java": {
+      "sha256": "7a41ac8dfcec1b7c041d1469c5269b942ba47a9f2b74f7a80d349f002f2a1d69",
+      "mode": "lf"
+    },
+    "android/tests/UpdateIdentityTest.java": {
+      "sha256": "1156be63330ea6b6a919419282424ab40bc0962d76af75738e4574a854b42122",
+      "mode": "lf"
+    },
+    "android/tests/UpdatePolicyTest.java": {
+      "sha256": "8a604576ea471d623cf95f861bf68b394757df6d7ec787b5a9f8d9e07da4b046",
+      "mode": "lf"
+    },
+    "android/tests/YouTubeEmbedTest.java": {
+      "sha256": "2e5bffb6c51f94bdb818fd35480fd5b04f9d822dc3bb6a1f3a1ebc12e74b9055",
+      "mode": "lf"
+    },
+    "android/tests/run-pin-smoke.py": {
+      "sha256": "0607807e8a2823c378c9d1f676084d20b0cced4faba5656fa4ac74016367e010",
+      "mode": "lf"
+    },
+    "android/tests/test_playback_routes.py": {
+      "sha256": "c24dd8399fbc81f95dbaffef0d201f6c3e075b3ab5490fe3639398d0a575a54e",
+      "mode": "lf"
+    },
+    "automatic-v6/README.md": {
+      "sha256": "5f51fc2f2456ee4461bc22dbc509b0bc6201fa6ebe5f46e717ffcc6aef0df7b2",
+      "mode": "lf"
+    },
+    "automatic-v6/Run-Automatic-Benchmark.cmd": {
+      "sha256": "93dc354e8a1fded7beeaaadcf89fe37fcd54c92bf56afb9441abe537a3846080",
+      "mode": "lf"
+    },
+    "automatic-v6/Run-Quick-Benchmark.cmd": {
+      "sha256": "9c989e77bce4dcf5d1a49e94017f602e7b526bba4d88625ad3c3acb18ed612dc",
+      "mode": "lf"
+    },
+    "automatic-v6/baseline.json": {
+      "sha256": "2aac6059d3a5597dd738a750feb633bb30475f4f3106e171f2852f214c1cf85e",
+      "mode": "lf"
+    },
+    "automatic-v6/benchmark/Automatic.ps1": {
+      "sha256": "a24cea12a78f1286cfe09ad9cbf64a271cc484927595b4083e7b9c8c12e83017",
+      "mode": "lf"
+    },
+    "automatic-v6/benchmark/Core.ps1": {
+      "sha256": "bb76f7addeadc1442b8e812b072a78814b78b480d4ae78d80de5bc6c77b7c5b5",
+      "mode": "lf"
+    },
+    "automatic-v6/benchmark/Native.cs": {
+      "sha256": "1dc76958dbd8784a2ef652b1b49fda87e710894156f4e592f6c7e49c179c161f",
+      "mode": "lf"
+    },
+    "automatic-v6/benchmark/Run-Automatic-Benchmark.cmd": {
+      "sha256": "c9a4d9eb0f0314e93c1ae88cd6db906aec3ed60ac19f1e6147eaed6e1c2256c6",
+      "mode": "lf"
+    },
+    "automatic-v6/benchmark/Run-Quick-Benchmark.cmd": {
+      "sha256": "f9ad80eacdac027b217847d92d43d4347bd1e55cf907c833fe3fe453add53da0",
+      "mode": "lf"
+    },
+    "automatic-v6/benchmark/Self-Test.ps1": {
+      "sha256": "eb3cae40f853ef9f0ff8076d0cb2b969edba60ec9ba23c119b2dac910e3f7d00",
+      "mode": "lf"
+    },
+    "automatic-v6/test-auto.cjs": {
+      "sha256": "c63ab1092d6d801e3eb38cdfcd7fe39288f359d95a05c2237cad741656969746",
+      "mode": "lf"
+    },
+    "automatic-v6/verify_baseline.py": {
+      "sha256": "75dd7c2177089779be7e049e5fa2561e900726e6359c2ab85828deaaeb565903",
+      "mode": "lf"
+    },
+    "connect/requirements.txt": {
+      "sha256": "3fc4f304b816220cff1286267851ac854e400d500188929ed0759afb3cf72b51",
+      "mode": "lf"
+    },
+    "connect/server.py": {
+      "sha256": "4a4a3e07c9f397cdc9bec5613d7b5c9dd7a5863473dc94f447254d2545e3ccb7",
+      "mode": "lf"
+    },
+    "connect/test_connect.py": {
+      "sha256": "fbd33cde06588612e8aae38309408d1aa1a912a068cd1ca1cc7d07f856a09bde",
+      "mode": "lf"
+    },
+    "desktop/Build-Windows.cmd": {
+      "sha256": "16a97cc3e8fff162cb5e2b0c3e3c855765b566db31f233e3321f11d8da7eba4a",
+      "mode": "lf"
+    },
+    "desktop/Build-Windows.sh": {
+      "sha256": "02c8d3a6cc3b22aa0cfbe0bab813ad32da7fc9f3c5ddcfc9a26531c584055222",
+      "mode": "lf"
+    },
+    "desktop/README (1).md": {
+      "sha256": "25095a6df8c12d73821d5f12b63c91a98c7411b1e23e13f0b6475329ff862bb2",
+      "mode": "lf"
+    },
+    "desktop/assets/README.md": {
+      "sha256": "859b8cf12a3bf2266bcfac98c04a90fc9a09fe19e6c4bdffc9fbd13223b938dd",
+      "mode": "lf"
+    },
+    "desktop/assets/app.js": {
+      "sha256": "72a119da4d0a5afc42c2a7443075ab7521df3291acd6e84c1f6d9464dec07373",
+      "mode": "raw"
+    },
+    "desktop/assets/audio_activity.py": {
+      "sha256": "3c7d35dcd9b2d1fd5bf5e9933344cdcdb89308ebd546671d0c935717b5e7dae2",
+      "mode": "lf"
+    },
+    "desktop/assets/audio_route.py": {
+      "sha256": "c86c657c5d9328a54225721d4e03fcdd65ded9654acf8abe3b33a840c2c936fc",
+      "mode": "lf"
+    },
+    "desktop/assets/auto_benchmark.py": {
+      "sha256": "527b64b6302bf48e80d0f367a4ac74f82b811fd109571f6005016f47e31fa95c",
+      "mode": "lf"
+    },
+    "desktop/assets/caption_cache.py": {
+      "sha256": "57f613841d9086a0e9c299e126c809da56495c0a5100861f8ec8c2a867f55263",
+      "mode": "lf"
+    },
+    "desktop/assets/cobalt-ffmpeg.js": {
+      "sha256": "e7ccbd04ab76ea52b604baa81416e4bdee5641e970949c058c48928297765053",
+      "mode": "raw"
+    },
+    "desktop/assets/cobalt-internal.js": {
+      "sha256": "ba3993938b6df70b96d0a00b25dc7677cbcbef96599ad07adeccb1ae74042575",
+      "mode": "raw"
+    },
+    "desktop/assets/cobalt-source.zip": {
+      "sha256": "891280a258bfc4a3b2b4b8f2d7c700b8b6af896580fc0d95c359041e2d556303",
+      "mode": "raw"
+    },
+    "desktop/assets/core_audio_abi.py": {
+      "sha256": "4c9076e3836ebc060dd631e108c404663ebe8d782dbe67a1296448cb19c121b0",
+      "mode": "lf"
+    },
+    "desktop/assets/desktop.py": {
+      "sha256": "7981a2de088438c7781e63b5dfb2a4a4203e5480839badf96353307aefca9e5e",
+      "mode": "lf"
+    },
+    "desktop/assets/devices.py": {
+      "sha256": "b68fe0af893a9c4b9c09a9bae5abee159cb9f8ae70b6d81b6ce35b69d75b89c5",
+      "mode": "lf"
+    },
+    "desktop/assets/disk_library.py": {
+      "sha256": "657a9222e3a2b83fee3e7849fe50dc9aec17579b676c9f05fe256dc6a146b4c7",
+      "mode": "lf"
+    },
+    "desktop/assets/effect_export.py": {
+      "sha256": "f99e1f6202d93f3b8e407c3e415a2bff8c6aa26e0298c4149596aaf94aacb426",
+      "mode": "lf"
+    },
+    "desktop/assets/halo_live.py": {
+      "sha256": "eb934e4a5f4997ea59c292659c4fdeaea38f6e5cd849d64ba7c123166bfdaf37",
+      "mode": "lf"
+    },
+    "desktop/assets/heap_probe.py": {
+      "sha256": "064aa72a0992a52775efc8134b2f0dc16c21c82e162f5579b3b9f9617bbc5d44",
+      "mode": "lf"
+    },
+    "desktop/assets/icon-192.png": {
+      "sha256": "0c7dfdba0b85e511ed4f68cf6d7f6a0043f15b8908f801bd4871150ca44be587",
+      "mode": "raw"
+    },
+    "desktop/assets/icon-512.png": {
+      "sha256": "a90dd83f36b7f96105103234f27f374bd80bc29b5b1c2afe10e65bcae4862eb4",
+      "mode": "raw"
+    },
+    "desktop/assets/icon.svg": {
+      "sha256": "bcd1642dc2fe0bd3679f25196f9c7fb1188096bb13678e2f6364e93f2712d751",
+      "mode": "raw"
+    },
+    "desktop/assets/index.html": {
+      "sha256": "b697901800898e9cf184ff940272fc909916aa0d9d3b98c9521d2a1096a7d52d",
+      "mode": "raw"
+    },
+    "desktop/assets/internet_connect.py": {
+      "sha256": "ed60d59cfd0e59e33103b817b18722625ba30835ad21df944c48dc7131887d84",
+      "mode": "lf"
+    },
+    "desktop/assets/local_captions.py": {
+      "sha256": "cba7af807aacbae89ce31538697189287c7051a013ad155757454b9b9e7d36dd",
+      "mode": "lf"
+    },
+    "desktop/assets/local_music.py": {
+      "sha256": "bed3b47753749d262a8d4af793470b809cffda4cf8f52b1b2a5698bb81a4db8f",
+      "mode": "lf"
+    },
+    "desktop/assets/manifest.webmanifest": {
+      "sha256": "649468d831ed43692a2efd627917382a0b7cd163e2759e930db761247951e1f0",
+      "mode": "raw"
+    },
+    "desktop/assets/media_proxy.py": {
+      "sha256": "3ce9efba54d6636919dde7ab26b17a4aaac65428553eb7d03f90150a311c2b34",
+      "mode": "lf"
+    },
+    "desktop/assets/nearby.py": {
+      "sha256": "c63273aa5ba6be5ccc957d90e5325d9910101cbb972ad1143830984f5a219358",
+      "mode": "lf"
+    },
+    "desktop/assets/offline_sync.py": {
+      "sha256": "1b1d13d3bb147fdb7d5badf43e4b54eedfdbf37b2f6fc744521736455d31d488",
+      "mode": "lf"
+    },
+    "desktop/assets/pc_transfer.py": {
+      "sha256": "d63012c8cb084c9ce658287f163dcc79a57ec1ce193c8002d95ce413a1090f46",
+      "mode": "lf"
+    },
+    "desktop/assets/provider-config.example.json": {
+      "sha256": "25ceac6ec9748496c3b510e91c24b717ce0449b52d33078cd0895160aee5d099",
+      "mode": "lf"
+    },
+    "desktop/assets/providers.py": {
+      "sha256": "46a74d014fec31d0a86477760191ec266271c416d9aee519d42a857d979c65be",
+      "mode": "lf"
+    },
+    "desktop/assets/qr-lib.zip": {
+      "sha256": "e7b8420cfa1b520a35c0d8d7d115d402b31e3c3c3afd956c44a06b60a217244f",
+      "mode": "raw"
+    },
+    "desktop/assets/relay.ico": {
+      "sha256": "2ac1192fcf528a634214d7efd14d94a3aa6fc3e5ba3dff94618bbf1c1e166830",
+      "mode": "raw"
+    },
+    "desktop/assets/release-ui.js": {
+      "sha256": "7995599a7ddb43cb41f0bd9cbf991779332519e0ab7b573b190f006fea702bf7",
+      "mode": "raw"
+    },
+    "desktop/assets/release.json": {
+      "sha256": "5fbaa43631ad25df97f4162efcfb28ad6145a71be25ef15ae3cd160d2177de05",
+      "mode": "raw"
+    },
+    "desktop/assets/release_update.py": {
+      "sha256": "5cf19670726c51422605004409faf2f60d19cbbc1f7b2c1154502e5aabfaf1db",
+      "mode": "lf"
+    },
+    "desktop/assets/server.py": {
+      "sha256": "261762cdc8a777bace23bc8045fa8ce1197fcc474522aa6f24dcd5d7f1e4fbae",
+      "mode": "lf"
+    },
+    "desktop/assets/shares.py": {
+      "sha256": "38b91c2f951d0ec58e5f382690b1ff3f8211c959a9e64e55866fc0bbf6c1ef0d",
+      "mode": "lf"
+    },
+    "desktop/assets/speech_setup.py": {
+      "sha256": "ec041267f03f0a20b30b189d67cfa8a5ff93ded01b64c80cd45060ad3afffb20",
+      "mode": "lf"
+    },
+    "desktop/assets/stems.py": {
+      "sha256": "9dafbbc24b7268023b493b327ca08df0c42381805bcf30a59333e3ffe17e7c8e",
+      "mode": "lf"
+    },
+    "desktop/assets/streaming.py": {
+      "sha256": "b84dd83e64f401a06e2f2bb7905fa3b0bb7e51f56bc3bd294c9e4a59727d1bd0",
+      "mode": "lf"
+    },
+    "desktop/assets/style.css": {
+      "sha256": "d8c0cbd72b3e57caced44b335f28a3725a8297b24979475a1853923eeedf8f6f",
+      "mode": "raw"
+    },
+    "desktop/assets/sw.js": {
+      "sha256": "e61b561ab990d7a6d7f08846575fd4d9ce070cf453bc35658793a8e69756ef7b",
+      "mode": "raw"
+    },
+    "desktop/assets/test_audio_activity.py": {
+      "sha256": "9c0421d8329d81d5664b6a5a069cea3323a12573ca037531fc1f5641dc5f20e2",
+      "mode": "lf"
+    },
+    "desktop/assets/test_auth_challenge.py": {
+      "sha256": "09d43715e1051b4097d02f4cf44d8da14c12d75656b55383bc20fa0897222257",
+      "mode": "lf"
+    },
+    "desktop/assets/test_auto_benchmark.py": {
+      "sha256": "1ab3a2573d2938d183791c5486467059b46da734b2ab6b4250c0cbfda996fd3f",
+      "mode": "lf"
+    },
+    "desktop/assets/test_caption_cache.py": {
+      "sha256": "b2d64b423388f1a235a7c8a9a1ffaa712315bb0e00ba0a71f078f4e94f9c296f",
+      "mode": "lf"
+    },
+    "desktop/assets/test_captions.py": {
+      "sha256": "519dbfbe5f3fec8c7feb9684514f19e135e0651d33b9448f22dff1d4abcef3ca",
+      "mode": "lf"
+    },
+    "desktop/assets/test_channel_latest.py": {
+      "sha256": "a757145ca9508c0b5635560e9968a9fb8f9454adf218d72705364174859879ba",
+      "mode": "lf"
+    },
+    "desktop/assets/test_conversion.py": {
+      "sha256": "44840e5ea9b49222e47e7815dfff9bc8bada241a4e2507df0c9da90c1dd1d04a",
+      "mode": "lf"
+    },
+    "desktop/assets/test_core_audio_abi.py": {
+      "sha256": "360442474ce8511c3f92602b1bb2a95ae33d3d182f5c5010745c962e28ca95c4",
+      "mode": "lf"
+    },
+    "desktop/assets/test_devices.py": {
+      "sha256": "5d4b3bd73fa8e0f080a3db9a15b03a2bef767acdb7288762630ede250ea3b7a0",
+      "mode": "lf"
+    },
+    "desktop/assets/test_disk_library.py": {
+      "sha256": "2bf72066278c623c6f3b786fe8e2cb8259c1a0b2d10fcb50052b4cf07188eb6b",
+      "mode": "lf"
+    },
+    "desktop/assets/test_effect_export.py": {
+      "sha256": "0777a4ed3fdeb2d2a84535e1e1ec0f77341da3ba095ef3bb2615faf0432a8ac1",
+      "mode": "lf"
+    },
+    "desktop/assets/test_embedded_server.py": {
+      "sha256": "97d126661c25b406118568f0f6eab54b20229c9bcab484de2d4c95782f8d743b",
+      "mode": "lf"
+    },
+    "desktop/assets/test_fast_audio.py": {
+      "sha256": "25861039f1a3635ff1451ba208596af35c7ec980b2a04ee51fc3d2973192daa0",
+      "mode": "lf"
+    },
+    "desktop/assets/test_fast_start.py": {
+      "sha256": "5e27de4de1404a7107dfe642efc217a4f2bca884254badd841a478e2de6e9dd1",
+      "mode": "lf"
+    },
+    "desktop/assets/test_halo_direct.py": {
+      "sha256": "ff9a4b2f18088dc23d879b03b7c4bda558b2233545e88174eecb74076cffbe68",
+      "mode": "lf"
+    },
+    "desktop/assets/test_halo_live.py": {
+      "sha256": "3d6a5ca1c6f28eac253c090f4dd5456d848fc95a734d051750825143b01a4d46",
+      "mode": "lf"
+    },
+    "desktop/assets/test_headphone_volume.py": {
+      "sha256": "e4bdd22a2497b4d686727ec36eb4554993ef074de93364a3dbea8a9da0e17c7e",
+      "mode": "lf"
+    },
+    "desktop/assets/test_heap_probe.py": {
+      "sha256": "fbc7613e0dabf46de90e18ef39b73f41889a896d6fbe12ee9695715e65e249dd",
+      "mode": "lf"
+    },
+    "desktop/assets/test_local_music.py": {
+      "sha256": "b15deeee7c0671967de74e750edaa9049b66530a03cec4b4f5cf0667dd3265a4",
+      "mode": "lf"
+    },
+    "desktop/assets/test_long_captions.py": {
+      "sha256": "65286246f5cd925b951690063ce90596305e3de1507568f5f2cba2af12208954",
+      "mode": "lf"
+    },
+    "desktop/assets/test_migration_audio.py": {
+      "sha256": "b5626b679733caa9666327c4e5b97a0b2f29b511b41e13f9f4a8acc35dd9a8ad",
+      "mode": "lf"
+    },
+    "desktop/assets/test_mini_lifecycle.py": {
+      "sha256": "4299588d3c0f290013222119784875e0ab6f24a87b900965e0a3dc872bf93b27",
+      "mode": "lf"
+    },
+    "desktop/assets/test_nearby.py": {
+      "sha256": "b6171dbbbc6812ace9a6373955dd3f4c5d8d7b14aac24a4f892fc70dfc51993f",
+      "mode": "lf"
+    },
+    "desktop/assets/test_offline_sync.py": {
+      "sha256": "7e50a0fdc59d05877b750fe2b125013c04370502369339327b5559c5f93c864a",
+      "mode": "lf"
+    },
+    "desktop/assets/test_online_fallback.py": {
+      "sha256": "5e0d018da84b1df1d8132e95432a391a314d8bbf55b82435db5c4262780dd8c1",
+      "mode": "lf"
+    },
+    "desktop/assets/test_pc_transfer.py": {
+      "sha256": "d01d8da154e029386091584b0205663ffcca4fd6c32f2f70adc5255a9c83849f",
+      "mode": "lf"
+    },
+    "desktop/assets/test_providers.py": {
+      "sha256": "5dfa30dca42750647c23932db335afae7820664030a99d14d34a749d00dfec9f",
+      "mode": "lf"
+    },
+    "desktop/assets/test_release_update.py": {
+      "sha256": "0fadc9b92322c9e9f257d44ecea51578b96f2d9bafe8d822887cf744de077781",
+      "mode": "lf"
+    },
+    "desktop/assets/test_remote.py": {
+      "sha256": "8cf6e47c9cffb594bf5db61888b2347f22a0d6110f684c903771e28f9bbcb2a3",
+      "mode": "lf"
+    },
+    "desktop/assets/test_rollback_local.py": {
+      "sha256": "ed464200e7a5de6b5cbd3745dbd0edc2b78db0b10f7bc7d34ecee4cad18cedec",
+      "mode": "lf"
+    },
+    "desktop/assets/test_search_pages.py": {
+      "sha256": "738653b06fa35b3812346d917dcf1debfd2bdd1db92207f187b27de8c21fb784",
+      "mode": "lf"
+    },
+    "desktop/assets/test_seekable.py": {
+      "sha256": "13784544f21ac1dbe8d69873b2da686306c2e6f0cdc49dc0fdcbe3d3684eb7c9",
+      "mode": "lf"
+    },
+    "desktop/assets/test_shares.py": {
+      "sha256": "640d99be36fdb79d1fd6dd7f1d0ce0be9451b6bc59bc46802bc482188fa54a4f",
+      "mode": "lf"
+    },
+    "desktop/assets/test_smart_audio.py": {
+      "sha256": "43c8c956148227dd77676bea03e1b47c9a1f3d6a2af9dfc5f52e42e22316483e",
+      "mode": "lf"
+    },
+    "desktop/assets/test_speech_setup.py": {
+      "sha256": "ef3ade94666007d30224d344cfecdea1f17b74b8cf981bab3cdf1f3589f570df",
+      "mode": "lf"
+    },
+    "desktop/assets/test_stems.py": {
+      "sha256": "2e17edb0909851406a7bf6cc7e464260efca3edc844a199a317555e05f413fea",
+      "mode": "lf"
+    },
+    "desktop/assets/test_streaming.py": {
+      "sha256": "e25eb329913ff4b29248b81aa997559289cc75b2a627b3c2d5b38df1e8b443ce",
+      "mode": "lf"
+    },
+    "desktop/assets/test_tls.py": {
+      "sha256": "27b348cb99290aad9376988f2172d8eae257214c67ac029d84f21910d08c7244",
+      "mode": "lf"
+    },
+    "desktop/assets/test_track_level.py": {
+      "sha256": "027d6cc7f95c3bcc816250aec94eab783cf0d1f0f97bd44c92a6d5b4df4eda62",
+      "mode": "lf"
+    },
+    "desktop/assets/test_usb_merge.py": {
+      "sha256": "aee0d4a8c90db5d3637001988d70f6c9c4b1a4b645b945c88cf17e497e6cbda4",
+      "mode": "lf"
+    },
+    "desktop/assets/test_v51.py": {
+      "sha256": "5e35edeec0e3fba554e5158b02924025f8350a59639c4ea765ad26721974cba5",
+      "mode": "lf"
+    },
+    "desktop/assets/test_youtube_playlists.py": {
+      "sha256": "f1ee3cbad6d0e645326b58e6654784a66993e0226f799d512eca3406fefb5803",
+      "mode": "lf"
+    },
+    "desktop/assets/track_level.py": {
+      "sha256": "e77d5cf398464a8082a3fa0aacc9e9c88b9d2abf857d2ccb93c4bbc1f1dadd49",
+      "mode": "lf"
+    },
+    "desktop/assets/transfers.py": {
+      "sha256": "14a7ef560f0dc723c5d1618cd686a3d678cc7d68b7e11fb8999797c64a382df6",
+      "mode": "lf"
+    },
+    "desktop/assets/windows_identity.py": {
+      "sha256": "cb2c3d504149469b188f3422b8e4d97708c03cff04f5db7f0b9e279460caad80",
+      "mode": "lf"
+    },
+    "desktop/icon_windows_amd64.syso": {
+      "sha256": "162c385957a41a6221292fb4eb4145cc8137ae146807dd5a89e5feb0e2007645",
+      "mode": "raw"
+    },
+    "desktop/install_other.go": {
+      "sha256": "c27e0e6e6a22e01526f70fa62e33c4f68f71bd8feb4686cd35c1858d7478d19f",
+      "mode": "lf"
+    },
+    "desktop/install_windows.go": {
+      "sha256": "c0fcfde66c2db48b6c2e063d279111249b38ea1914b3b9d32867f9190c1cf02f",
+      "mode": "lf"
+    },
+    "desktop/main.go": {
+      "sha256": "a461372ceb7ecd7be5e37a6a019791dbd51c54255fce9378f3ea845224bb7bd7",
+      "mode": "lf"
+    },
+    "desktop/main_test.go": {
+      "sha256": "6f1dfeb7d646d0d230204b9b0e9adb4c4858e429b7d3ac68d1b7040f01773128",
+      "mode": "lf"
+    },
+    "desktop/patch_icon.py": {
+      "sha256": "bb6a83156de411923379ba6dc272d84cdaca692257b42fdc22090665c59fe562",
+      "mode": "lf"
+    },
+    "desktop/platform_other.go": {
+      "sha256": "959cccb90bcfc29956a4e26f4a62c4cecf7c550d020eba16d2be1cafe474019c",
+      "mode": "lf"
+    },
+    "desktop/platform_windows.go": {
+      "sha256": "d2ff14047a46edd1ac3a8add033ea87f47db023569af80627a2ad83defbc69f1",
+      "mode": "lf"
+    },
+    "desktop/splash_other.go": {
+      "sha256": "cf3f745048f7bd30783586d5e31ee1f9ce0903c6cb97d542f3e24cf41b6d87cd",
+      "mode": "lf"
+    },
+    "desktop/splash_windows.go": {
+      "sha256": "d320226fae9e51ca6bd3b74d1f583effa34f8aa39933fea85725eba14a327a27",
+      "mode": "lf"
+    },
+    "desktop/test-app-startup.cjs": {
+      "sha256": "fbde9c308b49b122c28be355fed0e7aac95f16f3728f819410f9b6827e5a829f",
+      "mode": "lf"
+    },
+    "desktop/test-bulk-groups.cjs": {
+      "sha256": "b9314b6d658c6f3e2e32722c40f24b36a54b847844b231bd5d0e8a5d0587954e",
+      "mode": "lf"
+    },
+    "desktop/test-bulk-polish.cjs": {
+      "sha256": "e05987d8107298f27f7f0cc9cde3ff012e7d263f2d0f12a2d7ca4d0b0100c236",
+      "mode": "lf"
+    },
+    "desktop/test-caption-resources.cjs": {
+      "sha256": "de95bf0c55a25ba5874e734242b6416f59121eea2f8d063bb67176ff934599d9",
+      "mode": "lf"
+    },
+    "desktop/test-diagnostic-frames.cjs": {
+      "sha256": "3d492ece77851d2d79006ce5d37f380b9e85b5c66bbda73c4533da496c7d92fc",
+      "mode": "lf"
+    },
+    "desktop/test-discovery-diversity.cjs": {
+      "sha256": "6114e7f88fc34189837338af177991dcd9f759b54712c1e579ab29d0b0e18004",
+      "mode": "lf"
+    },
+    "desktop/test-download-queue.cjs": {
+      "sha256": "7a404667358bba9fa9815bfa65da672597d8efbf228d6daba192185f44c2e6fd",
+      "mode": "lf"
+    },
+    "desktop/test-embedded-video.cjs": {
+      "sha256": "0455801e324da05d50d19828d401972a7ef8e7445146fee2a1eb3eb835871d7b",
+      "mode": "lf"
+    },
+    "desktop/test-favorite-channels.cjs": {
+      "sha256": "1706540969099d9e32306d305e0284e035032048ffbc85107923c945cd7624b4",
+      "mode": "lf"
+    },
+    "desktop/test-file-library.cjs": {
+      "sha256": "c4bfdfe2c1f76c9557a8d8da326e710b0b250bfa31511ae8785f84e7ce920709",
+      "mode": "lf"
+    },
+    "desktop/test-floating-lyrics.cjs": {
+      "sha256": "3a2076f5cdb55a0a6aca57d06eb294d47de279c8156f429dbe1024054bb8a7a6",
+      "mode": "lf"
+    },
+    "desktop/test-glass-halo.cjs": {
+      "sha256": "477b6b84a5fb34a2a6f67b750d3f836956bab73b5161952d5512cb986bf94f74",
+      "mode": "lf"
+    },
+    "desktop/test-hd-artwork.cjs": {
+      "sha256": "153ef006e5bd328b616fdcf47320a0294468ff99a22723243ea708793d9a59c7",
+      "mode": "lf"
+    },
+    "desktop/test-headphones.cjs": {
+      "sha256": "32491d1de314aa38ef8e8de94bafe45fcb5c355491f29d6eb1bd776eeb80afe0",
+      "mode": "lf"
+    },
+    "desktop/test-heavy-motion.cjs": {
+      "sha256": "41b1edacb5623c79e23676aaeede7f39d15987282fc76e21359dd9cfa68dd4c6",
+      "mode": "lf"
+    },
+    "desktop/test-hybrid-render.cjs": {
+      "sha256": "f76c035553c556c1171b647dd212b4a24544254e811ed0e6ac9fae1a4371a75e",
+      "mode": "lf"
+    },
+    "desktop/test-interface.cjs": {
+      "sha256": "0060c8f1c0d9d9aecb0a734b562e09fdb89a13597d131f3018c35e9958458797",
+      "mode": "lf"
+    },
+    "desktop/test-library-recovery.cjs": {
+      "sha256": "9383e6573a8ea91772c3e024509f82e484373e08d07e5e40a7d1f19aa0b507a6",
+      "mode": "lf"
+    },
+    "desktop/test-listening-stats.cjs": {
+      "sha256": "8e23753d3e66f94c3859ef0f97f8782f596b8bf84f4757a0ca23c888ab223ae6",
+      "mode": "lf"
+    },
+    "desktop/test-manual-update.cjs": {
+      "sha256": "2fbabc3461bd48fa4ad08fdffdb817a9127f13b2b5fbeee311b8932a8d83f378",
+      "mode": "lf"
+    },
+    "desktop/test-media-interruption.cjs": {
+      "sha256": "2770bd93c6b9d1b9ca63139ae5c9f8287b367d2f3fcee43ef0752701745b6d2e",
+      "mode": "lf"
+    },
+    "desktop/test-monthly-replay.cjs": {
+      "sha256": "f66458d36cc44b666b0d83e2f3fce006936a2a162e2a4b61b6390fead9733134",
+      "mode": "lf"
+    },
+    "desktop/test-music-discovery.cjs": {
+      "sha256": "ecf9f1c958a74d85fa87b3aa9cd84c249ddae914f4650927d12ca8fef9f13630",
+      "mode": "lf"
+    },
+    "desktop/test-online-fallback.cjs": {
+      "sha256": "bd9c7703a76882c96b7641048da8bd22ecdfa64a1f87ae4f70522a9e7c7428b9",
+      "mode": "lf"
+    },
+    "desktop/test-orbit.cjs": {
+      "sha256": "8ede8e5b93cf09130d394abc57bd0fe0629e461eb69a053cf5001f0a4a078cff",
+      "mode": "lf"
+    },
+    "desktop/test-personal-recommendations.cjs": {
+      "sha256": "b070b149233a0fd81aff600f0bfe89822251c5279995c653c12d7569affa1a03",
+      "mode": "lf"
+    },
+    "desktop/test-playlist-import.cjs": {
+      "sha256": "ee0250c013a2b33e80ebb125696264ecf0985e4605d02cd9faceb84ed5abd11a",
+      "mode": "lf"
+    },
+    "desktop/test-pointer-lighting.cjs": {
+      "sha256": "805f29bcce493df342d73736ab925662d8513ee453035277708409b20e68cf22",
+      "mode": "lf"
+    },
+    "desktop/test-power-wake.cjs": {
+      "sha256": "d1edc5f1931b47bce60801124786298c4b64f43d50a03b5961450797d8931f22",
+      "mode": "lf"
+    },
+    "desktop/test-rave.cjs": {
+      "sha256": "03a49da322775434bc3fb9cd81530e8df3a6fc8c10155d567b9f9f94362a8cb3",
+      "mode": "lf"
+    },
+    "desktop/test-relay-dialog.cjs": {
+      "sha256": "0dda90efe0aa8b5e05afaf067fc070b6e6f03b160af61281830de5bdfa570f13",
+      "mode": "lf"
+    },
+    "desktop/test-release-history.cjs": {
+      "sha256": "2a7cc3a3ce55d5cca7eb7e7d7670e24eb6de59dbb5f667d9a9ac2251d92c8545",
+      "mode": "lf"
+    },
+    "desktop/test-render-resources.cjs": {
+      "sha256": "18d18e418754fa9548901faa23dc43a1d1782417a868cc2e611400187b400697",
+      "mode": "lf"
+    },
+    "desktop/test-rolling-captions.cjs": {
+      "sha256": "70310e3d4a027030ca06d1052fc8e3121c9ff26f9b158096cf14790e21e59343",
+      "mode": "lf"
+    },
+    "desktop/test-safe-removal.cjs": {
+      "sha256": "9684a5b225b8b3b7fad8fde9705c7553fd7edc312b705c74197b6effd1a22e85",
+      "mode": "lf"
+    },
+    "desktop/test-search-selection.cjs": {
+      "sha256": "f1b03d7eb471b5c511dbc58956abbfb0b0139dcaa7e10a2cd6d614cdcca02ce2",
+      "mode": "lf"
+    },
+    "desktop/test-section-eq.cjs": {
+      "sha256": "797b29ae0577108cfb2904099680553428b6c2895242fc635a3bfbe96ea9165c",
+      "mode": "lf"
+    },
+    "desktop/test-song-sound.cjs": {
+      "sha256": "0cdc6c39eba8d9851d1085aac161455c1b94b1c50302270751bb614f187e9d90",
+      "mode": "lf"
+    },
+    "desktop/test-spectrum-clock.cjs": {
+      "sha256": "191a7c8784858fd0b15d01c5953f4e8713a2bd7e575a8e31971cca98c72e216c",
+      "mode": "lf"
+    },
+    "desktop/test-speed.cjs": {
+      "sha256": "64cff8257f21641983394ab2a81ca70d0f67071c569e3454ec7adfd9bfd07a26",
+      "mode": "lf"
+    },
+    "desktop/test-startup-speed.cjs": {
+      "sha256": "223a1e8ed2f4f7884be39c72a36f34697814a10de965f7c8d0e5ce7be1bf4c8b",
+      "mode": "lf"
+    },
+    "desktop/test-transport-fade.cjs": {
+      "sha256": "6958f3297428a40b3cfec88d2c0c616e3463867e5457ace1535282f8f5dd2b1b",
+      "mode": "lf"
+    },
+    "desktop/test-tunnel.mjs": {
+      "sha256": "07cd664127973f19a531259a98295602ffa857c086978707bc1e095be6cf5869",
+      "mode": "lf"
+    },
+    "desktop/test-windows-identity.ps1": {
+      "sha256": "b140caff96ba3f5261310e132acdf2792f2c78e0f45206238f6d8ecbaaa48d3b",
+      "mode": "lf"
+    },
+    "desktop/test-winter.cjs": {
+      "sha256": "bab49dc9e92c4bf20f552e4b66fd3661d76de5fd5c90138d9c4a87bb7ff0a4d8",
+      "mode": "lf"
+    },
+    "desktop/test-youtube-load-more.cjs": {
+      "sha256": "bd24a0f0b15ccf9abd5e9d8304df84a65c6f0887b3fae899e151bb85c1a379aa",
+      "mode": "lf"
+    },
+    "desktop/tls.go": {
+      "sha256": "6721ac241987109649368a64ab96e50f443454742663d6d9239a73fb46b3ff42",
+      "mode": "lf"
+    },
+    "desktop/tls_test.go": {
+      "sha256": "6a52636fee3656cefc42715bfe256f5aa9d1f8dbc0e279993eeaae05712ac3b2",
+      "mode": "lf"
+    },
+    "desktop/updater.go": {
+      "sha256": "3d0a42f63244db85b6fbfc660b2d7f677612733aef177c7fd392e262386e269c",
+      "mode": "lf"
+    },
+    "desktop/updater_test.go": {
+      "sha256": "1b39f38e353825ea2d2f7f493af5e8d9f00640dca9ea87221becd892cf0dc5db",
+      "mode": "lf"
+    },
+    "docs/ANDROID-COMPATIBILITY.md": {
+      "sha256": "923c21e6903f0d6472a410655406a65d68c639d555d45e890a74131ea732ee93",
+      "mode": "lf"
+    },
+    "docs/APPLE.md": {
+      "sha256": "6c79cfbc70965f5f62ef11f83cb47b7df489f5614c40203df0d41c413891f4dd",
+      "mode": "lf"
+    },
+    "docs/Connection-Troubleshooting.md": {
+      "sha256": "89b408c23fe6b545745ba1d287d97036c2492b3473722f95ef3e85f4323891e8",
+      "mode": "lf"
+    },
+    "docs/Enable-Relay-Firewall.ps1": {
+      "sha256": "ab933a79873b8224beed77463618a21707fcd22459ded0fbd806a34ac43ad9d3",
+      "mode": "lf"
+    },
+    "docs/GITHUB.md": {
+      "sha256": "1de3e1fb111c071b1142dc48f2563cde9a53061963a43d3010f60ef04c76804f",
+      "mode": "lf"
+    },
+    "docs/LEGACY-README.md": {
+      "sha256": "718a0cae270ea569b46a972a7c1775c7c59191ab800079dbf32fe18fcf4d0455",
+      "mode": "lf"
+    },
+    "docs/LIBRARY-ENGINE.md": {
+      "sha256": "a2a0188b0d1b2bc5a7abb598513fbc5fe954d7e8a2b237c0271bac43397ac4fe",
+      "mode": "lf"
+    },
+    "docs/ONE-CLICK-SYNC.md": {
+      "sha256": "efe6b00ec33fd2f5a201411bb74dc3a31313f9fb7a166d96f2bc8cd84c70e329",
+      "mode": "lf"
+    },
+    "docs/PC-TRANSFER.md": {
+      "sha256": "cf98862c80b867e376d1371069b4f0743cfba74fd3fe41e4f0be5fb41c6f1fab",
+      "mode": "lf"
+    },
+    "docs/PLAYLIST-IMPORT.md": {
+      "sha256": "08defa41a17cc578ddb69ef3c6f070a8d1d1820254f027bbfa58cacc5e0f4356",
+      "mode": "lf"
+    },
+    "docs/RELAY-CONNECT.md": {
+      "sha256": "429de11aae794da9413daf7015fd8ae41c8525c73b465cd9a55e67c4a309280b",
+      "mode": "lf"
+    },
+    "docs/REMOTE-SYNC.md": {
+      "sha256": "4b761fe79b39c8b1311320caf6d94ff4534ec55a166ad5d29805e60d245ad24b",
+      "mode": "lf"
+    },
+    "docs/UNIVERSAL-SYNC.md": {
+      "sha256": "e131168a65ad3ca9f282faa9d210c884d1712f0304fdd2d05bd314211af9c528",
+      "mode": "lf"
+    },
+    "docs/UPDATES.md": {
+      "sha256": "9a1f730365d2a2388b8f3557136807d92c81441adfbc49645255180fb62119dc",
+      "mode": "lf"
+    },
+    "docs/WINDOWS-APP.md": {
+      "sha256": "d393eb68e6b74d9e0ee71b9c6643a6a440f8f9d84386074f061d4b1ff28987db",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.0.md": {
+      "sha256": "95dbe4908db3d1b9b1f04c21fa831e6a7f759785aff9f6ba72e4e158d6d74d45",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.1.md": {
+      "sha256": "2e13aa62485c56a9813810d164e018f420c339dbca9c40b18120519a8b2da58f",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.10.md": {
+      "sha256": "79ee99b62445681b106e50dbba4bca1bca43fe62561c4d610249c3c527b672af",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.11.md": {
+      "sha256": "25271dc088740281f24a19bde7aff6448dc95747543cef21aa6d1556aa135acf",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.12.md": {
+      "sha256": "db66326d5b57a14ba15d766e86751c3c1bce838133fa469c5ff9a5a4116e0e13",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.13.md": {
+      "sha256": "c6a2fd0e99f6503498d926d13eb67d2673dd7a15063fdf3907c3181fb4f2aa07",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.14.md": {
+      "sha256": "95eab6e8b801f6d945d39b41a621f7453da8d60e5180bdf9f103328cb6f5f3ff",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.15.md": {
+      "sha256": "87b51f8396273c97ca21e7f0392c9c17d6822cfff6587db85baf8bdaf4b67b23",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.16.md": {
+      "sha256": "19ebbabf328f312c6c1bb89bc2a246b5f4984d252ca25041dd5a2b972dec3c01",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.17.md": {
+      "sha256": "bccfced7d34cd29aee35a363810c846298d5873247010985e5bbf060f1ae58ab",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.18.md": {
+      "sha256": "a068dbbb12cc5e85f67f3718b96ec40cca9229a42121d15b9c41f33a4a42e918",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.19.md": {
+      "sha256": "486511183f42bd9f8d4a08ebd212c50c22e99a9ef7c2e0d30b18bc4e4ed79328",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.2.md": {
+      "sha256": "677abd3884290f1c15d07c3dcee364a42ecf2d5f28942e344db37c655fd5055d",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.3.md": {
+      "sha256": "f6f8661faf58162e42b6538d828a3eb26bc59e672a80f0070e1b6eb4d0859816",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.4.md": {
+      "sha256": "b2ebe57ab4022d4cac1bf98e714cc7921ec009c95b380e23560d8c7184ca1645",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.5.md": {
+      "sha256": "ddcca182d54cbdfe87a239d9ee48bdc53992bbdcd6a6380c26e62afdaf0cdf20",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.6.md": {
+      "sha256": "2e774ed8e084581df9ea04265add5d6d879b27b7510ddd6e221d4083e1437c5a",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.7.md": {
+      "sha256": "dcfc5f4b293de16e00b79d12cb95788326b787f896351c9fc42c1c034fbafced",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.8.md": {
+      "sha256": "1608671f03420e4c220049d82b04e59bbc89857df0020f5298f270632df0f755",
+      "mode": "lf"
+    },
+    "docs/releases/5.10.9.md": {
+      "sha256": "d1323ef3e07682c6dbd14b55411c5af1252428cf5e7b3c5acc7bbd869ea2b89f",
+      "mode": "lf"
+    },
+    "docs/releases/5.11.0.md": {
+      "sha256": "321349df05375aff1e57c723da502b70fb7b78406b9b6d77beb9036d153b0f40",
+      "mode": "lf"
+    },
+    "docs/releases/5.11.1.md": {
+      "sha256": "44508c06f35e224c032f38cca8890cadf276c403a42d976970ded3b67319fce0",
+      "mode": "lf"
+    },
+    "docs/releases/5.11.2.md": {
+      "sha256": "9f432a1075f6513b8816c84691af2531079c8a6d217d44b9b734685f5a636151",
+      "mode": "lf"
+    },
+    "docs/releases/5.11.3.md": {
+      "sha256": "0470effdc0a9c01d58a226b5907a10b0a4d45b1649f7ede1cacf0593c280a95c",
+      "mode": "lf"
+    },
+    "docs/releases/5.11.4.md": {
+      "sha256": "298cf5b5ee41cd05e4c74addf8c320b7fb1e526665f327c5359f78a6fd33deee",
+      "mode": "lf"
+    },
+    "docs/releases/5.11.5.md": {
+      "sha256": "9fb093d4b5817b252c0501797478e18b9ef7d0ef325988504da9750624144847",
+      "mode": "lf"
+    },
+    "docs/releases/5.11.6.md": {
+      "sha256": "af08cf72b523d2d6a11ae999f1f7cc99a3cb3aff228475f4a2270253e2369e8e",
+      "mode": "lf"
+    },
+    "docs/releases/5.12.0.md": {
+      "sha256": "25379f76b2236136734e9b2ec7d17d2d133fefa19ede6dbe7cb483ae211dbfb2",
+      "mode": "lf"
+    },
+    "docs/releases/5.12.1.md": {
+      "sha256": "fd48d915216fb47d30351d2eec5e5d28a9ce705c2f72841a251f22937cd14f7a",
+      "mode": "lf"
+    },
+    "docs/releases/5.13.0.md": {
+      "sha256": "97d35b0ab705780446d16e0ef3deaaf8e66faa4c413f4b55729dc90fa51890be",
+      "mode": "lf"
+    },
+    "docs/releases/5.13.1.md": {
+      "sha256": "583175717e03ad2b74c7bdec9caf3ed84effb8b0d5a93b6996af47484eb74ec8",
+      "mode": "lf"
+    },
+    "docs/releases/5.13.10.md": {
+      "sha256": "ef5a228a2b1c6013cd21e3d796673eba7ea1bbd5f4eb02ef47139bf90b9bee6a",
+      "mode": "lf"
+    },
+    "docs/releases/5.13.2.md": {
+      "sha256": "6c2acfbf258b59def691cfc55b42b0f182b3fcf320d3cb3cc54214d504169333",
+      "mode": "lf"
+    },
+    "docs/releases/5.13.3.md": {
+      "sha256": "cfd1e5a1c9055db37ef59e9d409dedab41342d11a2c9f0f1c1238459784f58a3",
+      "mode": "lf"
+    },
+    "docs/releases/5.13.4.md": {
+      "sha256": "eb241a22ffaf76c128797ff727b727975b306946542b04b483845e1185fd0654",
+      "mode": "lf"
+    },
+    "docs/releases/5.13.5.md": {
+      "sha256": "0218dd2e39d4317b943b0a3a81fa2837bed2c19eff2718c8623e3bac26869955",
+      "mode": "lf"
+    },
+    "docs/releases/5.13.6.md": {
+      "sha256": "0b185a89b4be2bed07e36d4489efa95ce760ffbfc03e49c7523bd04a102cf596",
+      "mode": "lf"
+    },
+    "docs/releases/5.13.7.md": {
+      "sha256": "b6075f2feab538f892c2e61250c167f4bc6fc0462f7def3e8efd04224bfead33",
+      "mode": "lf"
+    },
+    "docs/releases/5.13.8.md": {
+      "sha256": "e9eef302de8fa3a99e02ba95f33811ddee4f2a2b181e3e1c6fb79f89a8a2274a",
+      "mode": "lf"
+    },
+    "docs/releases/5.14.0.md": {
+      "sha256": "96b719b382f909b35e520c6ac6c909fc7be75d1f4d035a930c05ad97c794a832",
+      "mode": "lf"
+    },
+    "docs/releases/5.14.2.md": {
+      "sha256": "91b449c7f173e2f101c6c2b7e998f463f5d2fe8494adbb50f43538af77cbb59d",
+      "mode": "lf"
+    },
+    "docs/releases/5.14.4.md": {
+      "sha256": "888e334eb3a889767dfa384aed9cc80a85f425444074bbfc426ce1cbb06cd486",
+      "mode": "lf"
+    },
+    "docs/releases/5.14.5.md": {
+      "sha256": "4a45ff46736d314c6b8cf2eaa3cface0050d696db3969a4eabfd18b5d59b5d54",
+      "mode": "lf"
+    },
+    "docs/releases/5.15.0.md": {
+      "sha256": "8e465ab15daa62f67e0cf502efba46b8591dd979e1e6af56d1b78b381415b514",
+      "mode": "lf"
+    },
+    "docs/releases/5.16.0.md": {
+      "sha256": "e024dfa57bfa292a8fde66fb5754589031a49d70347408e52b20ccbdef42a89f",
+      "mode": "lf"
+    },
+    "docs/releases/5.17.0.md": {
+      "sha256": "c0d6a6a6fdddc802385256bc04402ab6082a0861312c0b89cb3998d7ce7198f0",
+      "mode": "lf"
+    },
+    "docs/releases/5.17.1.md": {
+      "sha256": "390ca8e723cb60e8162da19e9c3d6562fab7646485bdadb1cffd0896d863b821",
+      "mode": "lf"
+    },
+    "docs/releases/5.17.2.md": {
+      "sha256": "f0500a33acf1b0f9a37e22ec2aa64bc98bcd108d2f3017d76fd53da8640a2e53",
+      "mode": "lf"
+    },
+    "docs/releases/5.18.0.md": {
+      "sha256": "8cd1e6488566be315ea9d99a7115f87bb70d01d4c0c8b071b012a36791c167c2",
+      "mode": "lf"
+    },
+    "docs/releases/5.18.1.md": {
+      "sha256": "1974902ef25aadf3e6a2cb0c2873ab5f06d1d98a5f8ac9fb97ee1485ff313c91",
+      "mode": "lf"
+    },
+    "docs/releases/5.19.0.md": {
+      "sha256": "5d40331efb456c0e5b65303bd9ce65de3eb93c0f9a1e30d605b3e242d365ee9d",
+      "mode": "lf"
+    },
+    "docs/releases/5.20.0.md": {
+      "sha256": "d885479c3fee9697fb81f53806edfdbc3d6ed40c4b962306a50ea5accded530b",
+      "mode": "lf"
+    },
+    "docs/releases/5.20.1.md": {
+      "sha256": "ebc399c9c9cd45a8db24e3e530f50f0f618489018ea3068a7abdc5f8d7b7ff5a",
+      "mode": "lf"
+    },
+    "docs/releases/5.20.2.md": {
+      "sha256": "475cb9737eb222e08c783c067ee6c6bbe8812fe147d3e2997ca2227213d9168a",
+      "mode": "lf"
+    },
+    "docs/releases/5.21.0.md": {
+      "sha256": "058c2d138de50102f960359570155ffc0d625aeb44cbe8dcf5315d43675383a9",
+      "mode": "lf"
+    },
+    "docs/releases/5.21.1.md": {
+      "sha256": "871b41229793773698ac77f5286aec2853822632920dcb010697a132503868f3",
+      "mode": "lf"
+    },
+    "docs/releases/5.21.2.md": {
+      "sha256": "997b3dba29f6aef7fe4dfb213f1db6d0a33f8a64e9495f2dceafc1d4d6ce265a",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.10.md": {
+      "sha256": "57c0f84f3c5d25bd624c1d89b730675830a9f7a0b9f16229941373cc80022293",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.11.md": {
+      "sha256": "ebf16929e908bc00ba76a086077dde70333a8bf7ac2ef7aeab194d484c5f62ea",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.12.md": {
+      "sha256": "18a438e339f5e3668d14cd591b94602ff3caae623a33c9f9a9b849741c97b6cf",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.13.md": {
+      "sha256": "0a14469a22b5cfe35fa1d347bcd93940e42093a69cadc8e3a7494664ba86c9f7",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.14.md": {
+      "sha256": "fd848e68585cb7b5c611e9ed11f51db01d6700f2d3c24c7daa6badc1280636d5",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.15.md": {
+      "sha256": "805587a31f16f31a5781a1d93bce7631f5d5697e2b3b04149ea0462ac4359fc3",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.16.md": {
+      "sha256": "aee63908ce4e4deafabb5692c440ead14fce77191b99e8bc34ec5f1ce9277d20",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.17.md": {
+      "sha256": "6443c8555a7a4ccbf981f36f8a2444520342e0ce0f0bd76d1063cfa26e61c0e9",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.18.md": {
+      "sha256": "29166ab86b9b99c24a8d450d8000b5d5d8fecea485dca24b42f0396f6d83b13c",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.19.md": {
+      "sha256": "992f7af8270a1a13f68b9274e368e4fb9269da094a97798e0f26e59a566f3047",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.6.md": {
+      "sha256": "397af80ac46e67f8256f45a3d0492258327d11beb8dc3b865185abd05e211e18",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.7.md": {
+      "sha256": "2b926eef8e752c491aa13307b3536dd408788aebd0cfd88e3e6bf43acbfbb2a2",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.8.md": {
+      "sha256": "dd9e2853012f7c6ec086826a9ea4191fa6602a966982b20d109883bfea41838e",
+      "mode": "lf"
+    },
+    "docs/releases/5.9.9.md": {
+      "sha256": "c6a15f78e26590f2f716e6e4f113c52ceb5522c5f42f5223f9286c5cd6dbf56b",
+      "mode": "lf"
+    },
+    "integrated-v6/Measure-CombinedRoles.ps1": {
+      "sha256": "ee729a16cd2f0e91022b4f0fed3c5e33c18c58cbc4e4ccc0e7ae15cce083fa05",
+      "mode": "lf"
+    },
+    "integrated-v6/README.md": {
+      "sha256": "2505a571748d34fc31d8cb37cf783eba32cd38482177ed68856350a5a2b41987",
+      "mode": "lf"
+    },
+    "integrated-v6/baseline.json": {
+      "sha256": "1c35a1bc940798b4684f426ba1fba35418856ed3bab54445e0226d6f00987199",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Benchmark.ps1": {
+      "sha256": "3ffa9c74c5096e02cc90070dd9a524ef277e1fdef3cab83ddc724767ce7acc4a",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Compare-Reports.cmd": {
+      "sha256": "a0df3b5441159e9b471f2c15c936517c9e9f3324843fa9f9223275eb19ace79e",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Compare.ps1": {
+      "sha256": "4d3a114309bc90f9877a759e6a0c099b3b6b0c9aa0f732246b715b8d30779906",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Core.ps1": {
+      "sha256": "bb76f7addeadc1442b8e812b072a78814b78b480d4ae78d80de5bc6c77b7c5b5",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Native.cs": {
+      "sha256": "1dc76958dbd8784a2ef652b1b49fda87e710894156f4e592f6c7e49c179c161f",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/README.txt": {
+      "sha256": "4e5ff5c08c47dbc3ae32159eff7b035015c6184a32908ef851b6eec953894b08",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Run-Benchmark.cmd": {
+      "sha256": "b42e3b81e1460715365b60e22c024aefe9a0c51d6b09633542a05ecc3bb89d9e",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Run-Halo-AB.cmd": {
+      "sha256": "c15a036aaf2fb7da73110dd2d62d6561593b34f251bb388b8f9f112a90750139",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Run-Integrated-AB.cmd": {
+      "sha256": "309b206d495d892e9bfa7ad97bf3a68c9465ea82e55c0f2f24c5ec15d4d423c2",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Run-Integrated-GPU.cmd": {
+      "sha256": "6fec99e138084c1213264a89bd0b402d23e3e3455e412bfb20abb78fe16a2e61",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Run-Pipeline-AB.cmd": {
+      "sha256": "48207dd57624c5f090ad1681350880a3f6d2e657b9227fd76438a0a6487b4116",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Run-Pipeline-GPU.cmd": {
+      "sha256": "8b24a7e166c058177b63f427e513299973edf2f92e5d30497f27115ac1200b3a",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Run-Self-Test.cmd": {
+      "sha256": "6bea93d42a403f6ae0ed13c089a51d60162951bcbfdd76c2248c8fe32bde4264",
+      "mode": "lf"
+    },
+    "integrated-v6/benchmark/Self-Test.ps1": {
+      "sha256": "eb3cae40f853ef9f0ff8076d0cb2b969edba60ec9ba23c119b2dac910e3f7d00",
+      "mode": "lf"
+    },
+    "integrated-v6/halo-live/Cargo.toml": {
+      "sha256": "c92ee08e82e734b08bc9cbf576b00d106ae70e71634fcdb2b53e229252c1f0f7",
+      "mode": "lf"
+    },
+    "integrated-v6/halo-live/src/contour.rs": {
+      "sha256": "83726f6e254169c76494699fb346df277a91c2e806b0fc03453cd39372859428",
+      "mode": "lf"
+    },
+    "integrated-v6/halo-live/src/direct.rs": {
+      "sha256": "5687bb53afcbeba50af0732a3e9e79066512b0cb8b8d1a2188571244629e6b45",
+      "mode": "lf"
+    },
+    "integrated-v6/halo-live/src/fft.rs": {
+      "sha256": "ae0970910bb398845ac8c9c46bf43966361f1bef958c883d490d40ee9c15e045",
+      "mode": "lf"
+    },
+    "integrated-v6/halo-live/src/halo.frag": {
+      "sha256": "c7bad2fa7699de0ac9e151b08d5a50c3796a2d8aec13fbad5dc9c612c49a521d",
+      "mode": "lf"
+    },
+    "integrated-v6/halo-live/src/main.rs": {
+      "sha256": "7ea1884204f802bfbd8453d4016152a039193c09dee007a8153ba5ba701a8c64",
+      "mode": "lf"
+    },
+    "integrated-v6/reference.bin": {
+      "sha256": "93d104267aefb44a5eb54164a11dfff33aa72534fda2b1e58ce1fb545a8ed98f",
+      "mode": "raw"
+    },
+    "integrated-v6/test-integrated.cjs": {
+      "sha256": "7ec3d82eb3de1dfe1acfc191ddcdf3828fe6f082cd2874367397bdb42529d73f",
+      "mode": "lf"
+    },
+    "integrated-v6/verify_baseline.py": {
+      "sha256": "28a27d11e7e1c7076cf8c50a86067ab2cb34831193fc93ce5935ea0b359a830e",
+      "mode": "lf"
+    },
+    "ios/Build-Web.sh": {
+      "sha256": "bf6a863c1184282ec8df0d1d38454b0b541201314decdbbf9ece52141e042c26",
+      "mode": "lf"
+    },
+    "licenses/Cobalt-AGPL-3.0.txt": {
+      "sha256": "ebe435fddb16699248ec09087bfb121517701aac63b679315aec33eb05e4f404",
+      "mode": "lf"
+    },
+    "licenses/Media3-Apache-2.0.txt": {
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "mode": "lf"
+    },
+    "licenses/python-qrcode.txt": {
+      "sha256": "40dfb903c94ee3f789500131311186548ecba5cefd3557623d7700e2522ab994",
+      "mode": "lf"
+    },
+    "live-v6/Measure-CombinedRoles.ps1": {
+      "sha256": "b8d4aaf016cafe671caf144177e37f0a76d98243a31dcd687014ed0e56eb42e0",
+      "mode": "lf"
+    },
+    "live-v6/README.md": {
+      "sha256": "82e582c859cde0b709a90d6fa24eb42427141a81eebecf2da5801acd10a80bb4",
+      "mode": "lf"
+    },
+    "live-v6/baseline.json": {
+      "sha256": "f7edbc5c0860e5f962867ed191d22f09ec521457fada3113643e9dedd33a3365",
+      "mode": "lf"
+    },
+    "live-v6/benchmark/Benchmark.ps1": {
+      "sha256": "76c4f6d903c6f8748984e686610024bea56c681fdfa4ac6df69f47c8b2a3c72d",
+      "mode": "lf"
+    },
+    "live-v6/benchmark/Compare-Reports.cmd": {
+      "sha256": "a0df3b5441159e9b471f2c15c936517c9e9f3324843fa9f9223275eb19ace79e",
+      "mode": "lf"
+    },
+    "live-v6/benchmark/Compare.ps1": {
+      "sha256": "4d3a114309bc90f9877a759e6a0c099b3b6b0c9aa0f732246b715b8d30779906",
+      "mode": "lf"
+    },
+    "live-v6/benchmark/Core.ps1": {
+      "sha256": "bb76f7addeadc1442b8e812b072a78814b78b480d4ae78d80de5bc6c77b7c5b5",
+      "mode": "lf"
+    },
+    "live-v6/benchmark/Native.cs": {
+      "sha256": "1dc76958dbd8784a2ef652b1b49fda87e710894156f4e592f6c7e49c179c161f",
+      "mode": "lf"
+    },
+    "live-v6/benchmark/README.txt": {
+      "sha256": "4e5ff5c08c47dbc3ae32159eff7b035015c6184a32908ef851b6eec953894b08",
+      "mode": "lf"
+    },
+    "live-v6/benchmark/Run-Benchmark.cmd": {
+      "sha256": "b42e3b81e1460715365b60e22c024aefe9a0c51d6b09633542a05ecc3bb89d9e",
+      "mode": "lf"
+    },
+    "live-v6/benchmark/Run-Halo-AB.cmd": {
+      "sha256": "c15a036aaf2fb7da73110dd2d62d6561593b34f251bb388b8f9f112a90750139",
+      "mode": "lf"
+    },
+    "live-v6/benchmark/Run-Self-Test.cmd": {
+      "sha256": "6bea93d42a403f6ae0ed13c089a51d60162951bcbfdd76c2248c8fe32bde4264",
+      "mode": "lf"
+    },
+    "live-v6/benchmark/Self-Test.ps1": {
+      "sha256": "eb3cae40f853ef9f0ff8076d0cb2b969edba60ec9ba23c119b2dac910e3f7d00",
+      "mode": "lf"
+    },
+    "live-v6/halo-live/Cargo.toml": {
+      "sha256": "7081aa8258a8c3cd1d7c7789903ea3aecd9f7c58ff5c29747dca6a0c9f939d5d",
+      "mode": "lf"
+    },
+    "live-v6/halo-live/src/halo.frag": {
+      "sha256": "edf94c83c51791a0a824294811e11b657f3d02b213ed6d342c7b7a7666afbf01",
+      "mode": "lf"
+    },
+    "live-v6/halo-live/src/main.rs": {
+      "sha256": "addfdc41d4a355eb590675b2db341214f79e59c4886d64e8098d0201e0a78793",
+      "mode": "lf"
+    },
+    "live-v6/test-live.cjs": {
+      "sha256": "ea1cf905857c55cf0d5343497484db5369eb8a7c137ae111035522d4762c6940",
+      "mode": "lf"
+    },
+    "live-v6/verify_baseline.py": {
+      "sha256": "9ad285446fd36f579a6e875a23a22837f11c162a14d4f1e79d5ee9983724ee6a",
+      "mode": "lf"
+    },
+    "macos/Build-Mac.sh": {
+      "sha256": "5ebf779e6c577dfaca88948116a8dcaba2343ed7f7d5ff037d6daf67e752bbb7",
+      "mode": "lf"
+    },
+    "macos/Info.plist": {
+      "sha256": "e0b1540ee15f88cf61823153589eea329c170972b9a4c73a7695c80f7dddc5f2",
+      "mode": "lf"
+    },
+    "macos/launch.sh": {
+      "sha256": "916b293d6ab3c86a1d51ab2fb54af83189fd1068e2e54a87b9dddf2f54b38a7d",
+      "mode": "lf"
+    },
+    "migration-v6/Measure-Tree.ps1": {
+      "sha256": "958ef9c5801d9b0dbf6d2dc795f1b23ff1efa848f243331a0a8a98949d6d5365",
+      "mode": "lf"
+    },
+    "migration-v6/README.md": {
+      "sha256": "c357ef31713fb5fda7ace86e82537ed1ea74d4b32d0661250960f1f376ed7f0c",
+      "mode": "lf"
+    },
+    "migration-v6/audio/Cargo.toml": {
+      "sha256": "2d033aa48db0f9a470483fcd4238048b48c0300e111b351048194a755d0087e0",
+      "mode": "lf"
+    },
+    "migration-v6/audio/src/audio.rs": {
+      "sha256": "32dd4e630252a84f340233f3ffe43de7e263f2857f6eb87999632c482932cdac",
+      "mode": "lf"
+    },
+    "migration-v6/audio/src/main.rs": {
+      "sha256": "d8a4b3974f7ae4e1c906cc13977e3bcf70df0a415b24b28c27834eef4885e884",
+      "mode": "lf"
+    },
+    "migration-v6/audio/src/metadata.rs": {
+      "sha256": "f0c0c0b1dd0e8257eb37430b55130d93b2e415af7cbbf555021b874e2eac0134",
+      "mode": "lf"
+    },
+    "migration-v6/audio/src/resources.rs": {
+      "sha256": "8f4415201767b4cd4973d003430ea77e2c82c339fda0e5b144683b7ef77d6b5d",
+      "mode": "lf"
+    },
+    "migration-v6/audio/src/streaming.rs": {
+      "sha256": "0dc973a9afe884e708c2df7f06fd761a206ff4d7206bf677c698a8b166820e16",
+      "mode": "lf"
+    },
+    "migration-v6/baseline-manifest.json": {
+      "sha256": "3e8b54dda0394da51c46e057a66d372d483f3e49a64f3502d01ecfbeb438be00",
+      "mode": "lf"
+    },
+    "migration-v6/core/Cargo.toml": {
+      "sha256": "8e1733c6b3b57fbc25f6d2cc7053ca975d6659f9c91b1d046bc51261aa2e800d",
+      "mode": "lf"
+    },
+    "migration-v6/core/examples/benchmark.rs": {
+      "sha256": "b3ef8dc1412c604da0639d4070ad9727c489c0057883692add4e9874069b3dd5",
+      "mode": "lf"
+    },
+    "migration-v6/core/src/lib.rs": {
+      "sha256": "e9954da796115491371eac39b2e92fb16adfbb6cdb563ff7bc53156055bb87e6",
+      "mode": "lf"
+    },
+    "migration-v6/frontend-hashes.json": {
+      "sha256": "3c9c1b4141cf2a4ce5924e537677490ea395490152ddca5a22efb04a8335c193",
+      "mode": "lf"
+    },
+    "migration-v6/test_real_helper.py": {
+      "sha256": "26dd53a9b46fc309dfb7a05409af423a666b1f3b018d82119160ff05423a6570",
+      "mode": "lf"
+    },
+    "migration-v6/verify_frontend.py": {
+      "sha256": "790d63d623cf613b8722de74b95f182c049a0d8366cd83c179bdf2ddad09c138",
+      "mode": "lf"
+    },
+    "optimized-v6/Measure-CombinedRoles.ps1": {
+      "sha256": "ee729a16cd2f0e91022b4f0fed3c5e33c18c58cbc4e4ccc0e7ae15cce083fa05",
+      "mode": "lf"
+    },
+    "optimized-v6/README.md": {
+      "sha256": "69b45f348376ccd1c7fdab5df5e38cb3689906288274afb74595ae843fbbc361",
+      "mode": "lf"
+    },
+    "optimized-v6/baseline.json": {
+      "sha256": "229e4a4037df5b71a28ef409ab0029c1947b743e846c101c7a97b1c864c018b3",
+      "mode": "lf"
+    },
+    "optimized-v6/benchmark/Benchmark.ps1": {
+      "sha256": "beb80272e4188c0ce38e22be064181abcfc34187a00f7bec0d359215971b1ef1",
+      "mode": "lf"
+    },
+    "optimized-v6/benchmark/Compare-Reports.cmd": {
+      "sha256": "a0df3b5441159e9b471f2c15c936517c9e9f3324843fa9f9223275eb19ace79e",
+      "mode": "lf"
+    },
+    "optimized-v6/benchmark/Compare.ps1": {
+      "sha256": "4d3a114309bc90f9877a759e6a0c099b3b6b0c9aa0f732246b715b8d30779906",
+      "mode": "lf"
+    },
+    "optimized-v6/benchmark/Core.ps1": {
+      "sha256": "bb76f7addeadc1442b8e812b072a78814b78b480d4ae78d80de5bc6c77b7c5b5",
+      "mode": "lf"
+    },
+    "optimized-v6/benchmark/Native.cs": {
+      "sha256": "1dc76958dbd8784a2ef652b1b49fda87e710894156f4e592f6c7e49c179c161f",
+      "mode": "lf"
+    },
+    "optimized-v6/benchmark/README.txt": {
+      "sha256": "4e5ff5c08c47dbc3ae32159eff7b035015c6184a32908ef851b6eec953894b08",
+      "mode": "lf"
+    },
+    "optimized-v6/benchmark/Run-Benchmark.cmd": {
+      "sha256": "b42e3b81e1460715365b60e22c024aefe9a0c51d6b09633542a05ecc3bb89d9e",
+      "mode": "lf"
+    },
+    "optimized-v6/benchmark/Run-Halo-AB.cmd": {
+      "sha256": "c15a036aaf2fb7da73110dd2d62d6561593b34f251bb388b8f9f112a90750139",
+      "mode": "lf"
+    },
+    "optimized-v6/benchmark/Run-Pipeline-AB.cmd": {
+      "sha256": "48207dd57624c5f090ad1681350880a3f6d2e657b9227fd76438a0a6487b4116",
+      "mode": "lf"
+    },
+    "optimized-v6/benchmark/Run-Pipeline-GPU.cmd": {
+      "sha256": "8b24a7e166c058177b63f427e513299973edf2f92e5d30497f27115ac1200b3a",
+      "mode": "lf"
+    },
+    "optimized-v6/benchmark/Run-Self-Test.cmd": {
+      "sha256": "6bea93d42a403f6ae0ed13c089a51d60162951bcbfdd76c2248c8fe32bde4264",
+      "mode": "lf"
+    },
+    "optimized-v6/benchmark/Self-Test.ps1": {
+      "sha256": "eb3cae40f853ef9f0ff8076d0cb2b969edba60ec9ba23c119b2dac910e3f7d00",
+      "mode": "lf"
+    },
+    "optimized-v6/generate-reference.cjs": {
+      "sha256": "ddf44ee29a588e5523ba934e76b49fe9f48fcf917ade2fa1711579d5ee14a75a",
+      "mode": "lf"
+    },
+    "optimized-v6/halo-live/Cargo.toml": {
+      "sha256": "97fa21c1e5d8c927a5ea91e626b1aa62e56efd5f5aa17212ab5aa657969ff9c6",
+      "mode": "lf"
+    },
+    "optimized-v6/halo-live/src/contour.rs": {
+      "sha256": "83726f6e254169c76494699fb346df277a91c2e806b0fc03453cd39372859428",
+      "mode": "lf"
+    },
+    "optimized-v6/halo-live/src/direct.rs": {
+      "sha256": "a94f36644caa085fffbfd2750a34020e1be140c8f7fbefccd513ba1e107c8568",
+      "mode": "lf"
+    },
+    "optimized-v6/halo-live/src/halo.frag": {
+      "sha256": "edf94c83c51791a0a824294811e11b657f3d02b213ed6d342c7b7a7666afbf01",
+      "mode": "lf"
+    },
+    "optimized-v6/halo-live/src/main.rs": {
+      "sha256": "1c5735d32b8c0a1275ce43eb478eb04e5403a3b89f22ce505d888bfe9b75057b",
+      "mode": "lf"
+    },
+    "optimized-v6/reference.bin": {
+      "sha256": "93d104267aefb44a5eb54164a11dfff33aa72534fda2b1e58ce1fb545a8ed98f",
+      "mode": "raw"
+    },
+    "optimized-v6/test-direct.cjs": {
+      "sha256": "83539b39df012f8797445aff1c13abbdd075c5aa642e17d4702b65026ae3b8c4",
+      "mode": "lf"
+    },
+    "optimized-v6/verify_baseline.py": {
+      "sha256": "4cc01ef5ef25812d877b7893cecaea66c7145cdc6482121041a4d090d5b17a1d",
+      "mode": "lf"
+    },
+    "reliable-v6/README.md": {
+      "sha256": "02912d02d1f9ef65a27613fe05b19c872360c5cdd2a9a273acc730349ac0b090",
+      "mode": "lf"
+    },
+    "reliable-v6/Run-Automatic-Benchmark.cmd": {
+      "sha256": "93dc354e8a1fded7beeaaadcf89fe37fcd54c92bf56afb9441abe537a3846080",
+      "mode": "lf"
+    },
+    "reliable-v6/Run-Quick-Benchmark.cmd": {
+      "sha256": "9c989e77bce4dcf5d1a49e94017f602e7b526bba4d88625ad3c3acb18ed612dc",
+      "mode": "lf"
+    },
+    "reliable-v6/baseline.json": {
+      "sha256": "dde50c687b46cb17070fe65f6fab335a62e56ae3098a080ea138fb02d0e1d413",
+      "mode": "lf"
+    },
+    "reliable-v6/benchmark/Automatic.ps1": {
+      "sha256": "2d0ac300a92b43ff3bd4bde2ca503e4d97f8149a5b7b78178230b24a431837a0",
+      "mode": "lf"
+    },
+    "reliable-v6/benchmark/Core.ps1": {
+      "sha256": "12d1f781a4234d2de61a7a66e2d2755c14d626e58d2f8a10f929ed7bf6c56bc4",
+      "mode": "lf"
+    },
+    "reliable-v6/benchmark/GpuWorker.ps1": {
+      "sha256": "7c9da24cff93719dd65f1aae2d674c7772428d0050de70b4bc2bb65d96d79823",
+      "mode": "lf"
+    },
+    "reliable-v6/benchmark/Native.cs": {
+      "sha256": "1dc76958dbd8784a2ef652b1b49fda87e710894156f4e592f6c7e49c179c161f",
+      "mode": "lf"
+    },
+    "reliable-v6/benchmark/Run-Automatic-Benchmark.cmd": {
+      "sha256": "c9a4d9eb0f0314e93c1ae88cd6db906aec3ed60ac19f1e6147eaed6e1c2256c6",
+      "mode": "lf"
+    },
+    "reliable-v6/benchmark/Run-Quick-Benchmark.cmd": {
+      "sha256": "f9ad80eacdac027b217847d92d43d4347bd1e55cf907c833fe3fe453add53da0",
+      "mode": "lf"
+    },
+    "reliable-v6/benchmark/Self-Test.ps1": {
+      "sha256": "eb3cae40f853ef9f0ff8076d0cb2b969edba60ec9ba23c119b2dac910e3f7d00",
+      "mode": "lf"
+    },
+    "reliable-v6/benchmark/Test-Reliability.ps1": {
+      "sha256": "0fae60fc33133985972905c23110ef841c7de069ca4a66001211e6d2f5048488",
+      "mode": "lf"
+    },
+    "reliable-v6/probe_helper.py": {
+      "sha256": "992784eb694a386c3ddd0d210fd2f2d2a36245b2d2cac73c7712ec098ce60d3d",
+      "mode": "lf"
+    },
+    "reliable-v6/test-auto.cjs": {
+      "sha256": "c63ab1092d6d801e3eb38cdfcd7fe39288f359d95a05c2237cad741656969746",
+      "mode": "lf"
+    },
+    "reliable-v6/verify_baseline.py": {
+      "sha256": "5220a86296a18afd714fb8846310a0ce1430717d9f52b9a0ce464fb1bf7af9cd",
+      "mode": "lf"
+    },
+    "render.yaml": {
+      "sha256": "36600f4ec2645551f553c94574f48fabadf468b53c9e4a5039948a7e58599a55",
+      "mode": "lf"
+    },
+    "renderer-v6/Measure-WebViewRoles.ps1": {
+      "sha256": "fcb14c69a824226bc3888cd044ddf2aa0cbf4d2fbe23be968cf80b4629d1c951",
+      "mode": "lf"
+    },
+    "renderer-v6/README.md": {
+      "sha256": "2bb7ef6561d22b44e72bb735c1cee64fb1af4b2bd1e35c1ea663f2e5f55397d2",
+      "mode": "lf"
+    },
+    "renderer-v6/baseline.json": {
+      "sha256": "df7f94877993fd879c5ac4b3a7cafaa7cbe9c9f6351d2cb93c10f5994ddeba72",
+      "mode": "lf"
+    },
+    "renderer-v6/halo-preview/Cargo.toml": {
+      "sha256": "b2b84c3899ffdb95849d65817fd814a3a2a6588bee07367fb0e9aaa39d6361ab",
+      "mode": "lf"
+    },
+    "renderer-v6/halo-preview/src/main.rs": {
+      "sha256": "b337584cf77ea216fe0d5a6b479e0a98ed9eb89408515005ffda8d6195fb9f2d",
+      "mode": "lf"
+    },
+    "renderer-v6/test-renderer.cjs": {
+      "sha256": "0a89dabcb89a3f153f6520bfcf1aff750d7a07b81f105845ccbd89ba7be8e22a",
+      "mode": "lf"
+    },
+    "renderer-v6/verify_baseline.py": {
+      "sha256": "b235db1c85837808e3d09ba190b0fd9280f3c5762ccfd225f794762f4f8b24a6",
+      "mode": "lf"
+    },
+    "socket-v6/README.md": {
+      "sha256": "ade2d1afbf7579d2e6d51058ab27344b682be0155114e6595ef5f12c36219fa8",
+      "mode": "lf"
+    },
+    "socket-v6/Run-Automatic-Benchmark.cmd": {
+      "sha256": "93dc354e8a1fded7beeaaadcf89fe37fcd54c92bf56afb9441abe537a3846080",
+      "mode": "lf"
+    },
+    "socket-v6/Run-Quick-Benchmark.cmd": {
+      "sha256": "9c989e77bce4dcf5d1a49e94017f602e7b526bba4d88625ad3c3acb18ed612dc",
+      "mode": "lf"
+    },
+    "socket-v6/baseline.json": {
+      "sha256": "643d51fd74dac011ab9e220fca7ef3bcb9dd49cc5c3c5368ac3005e4cc167622",
+      "mode": "lf"
+    },
+    "socket-v6/benchmark/Automatic.ps1": {
+      "sha256": "a843e4bce3c518676ba3dadaf1467ebe6bcc10b579f1395f4e175d9360e92e1a",
+      "mode": "lf"
+    },
+    "socket-v6/benchmark/Core.ps1": {
+      "sha256": "df5192f7ca5a848ac3cd4a974bd48b01f6ad6c69dec92390ebd113b460c2a2f8",
+      "mode": "lf"
+    },
+    "socket-v6/benchmark/GpuWorker.ps1": {
+      "sha256": "295374c729451519f9dd1c709dc527d549a28872e69018206de08a2585adeec1",
+      "mode": "lf"
+    },
+    "socket-v6/benchmark/Native.cs": {
+      "sha256": "1dc76958dbd8784a2ef652b1b49fda87e710894156f4e592f6c7e49c179c161f",
+      "mode": "lf"
+    },
+    "socket-v6/benchmark/Run-Automatic-Benchmark.cmd": {
+      "sha256": "c9a4d9eb0f0314e93c1ae88cd6db906aec3ed60ac19f1e6147eaed6e1c2256c6",
+      "mode": "lf"
+    },
+    "socket-v6/benchmark/Run-Quick-Benchmark.cmd": {
+      "sha256": "f9ad80eacdac027b217847d92d43d4347bd1e55cf907c833fe3fe453add53da0",
+      "mode": "lf"
+    },
+    "socket-v6/benchmark/Self-Test.ps1": {
+      "sha256": "eb3cae40f853ef9f0ff8076d0cb2b969edba60ec9ba23c119b2dac910e3f7d00",
+      "mode": "lf"
+    },
+    "socket-v6/benchmark/SocketIpc.cs": {
+      "sha256": "b7745b07f3a09d72bebd831ead8ce328348adfc03034148837a27db4ee6fc6f2",
+      "mode": "lf"
+    },
+    "socket-v6/benchmark/Test-Reliability.ps1": {
+      "sha256": "198ba6ae9311be94ae11b50fede7d50c4f53cde130c848cf63f27a8fc9d43208",
+      "mode": "lf"
+    },
+    "socket-v6/benchmark/Test-SocketClient.ps1": {
+      "sha256": "e2ee19edef09f1466d57bacb4c7749196ea1f0cfc9d872d8aa552cd894d5cfcf",
+      "mode": "lf"
+    },
+    "socket-v6/probe_helper.py": {
+      "sha256": "992784eb694a386c3ddd0d210fd2f2d2a36245b2d2cac73c7712ec098ce60d3d",
+      "mode": "lf"
+    },
+    "socket-v6/test-auto.cjs": {
+      "sha256": "c63ab1092d6d801e3eb38cdfcd7fe39288f359d95a05c2237cad741656969746",
+      "mode": "lf"
+    },
+    "socket-v6/verify_baseline.py": {
+      "sha256": "04c2566c2ab137282e7406c8d3958615cd90e364cafdc905831bf7b01cca5de3",
+      "mode": "lf"
+    }
+  }
+}
