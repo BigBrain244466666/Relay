@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [native-v6]
-    paths: ['native-v6/**', '.github/workflows/ci-native-v6.yml']
+    paths: ['native-v6/**', '.github/workflows/ci-native-v6.yml', '.gitattributes']
 permissions:
   contents: read
 jobs:
