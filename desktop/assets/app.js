@@ -42,7 +42,7 @@ const headphoneRoute={connected:null,pending:null};
 let powerEpoch=0,powerHold=false;
 function holdForPower(epoch){
  if(!prefs.protectHeadphoneVolume||epoch<=powerEpoch)return;
- powerEpoch=epoch;powerHold=true;globalThis.window?.relayCrossfadeStop?.();globalThis.window?.relayStudioStop?.();cancelRouteResume();applyVolume();
+ powerEpoch=epoch;powerHold=true;globalThis.window?.relay29StopNative?.();globalThis.window?.relayCrossfadeStop?.();globalThis.window?.relayStudioStop?.();cancelRouteResume();applyVolume();
  localAudio.pause();directAudio.pause();
  toast('Sleep/wake detected · check headphone volume before resuming');
 }
@@ -113,7 +113,7 @@ async function readLocalHeadphones(){
 }
 let routeBusy=false;
 async function checkLocalHeadphones(){if(routeBusy)return;routeBusy=true;try{
- const connected=await readLocalHeadphones();const token=routeToken();
+ const connected=await readLocalHeadphones();if(globalThis.window?.relay29NativeActive&&headphoneRoute.connected!==null&&connected!==null&&connected!==headphoneRoute.connected)globalThis.window?.relay29StopNative?.();const token=routeToken();
  const action=routeTransition(headphoneRoute,connected,!!token&&(!audio.paused&&!audio.ended||otherMedia.pending===token)&&!$('videoDialog').open,token);
  if(action==='pause'){audio.pause();toast('Audio output changed · paused for safe reconnect');globalThis.window?.relayCrossfadeStop?.()}
  if(action==='resume'&&!powerHold&&!otherMedia.pending&&token&&audio.paused&&!audio.ended&&audio.hasAttribute('src')&&!$('videoDialog').open){applyVolume();playAudio()}
@@ -401,7 +401,7 @@ async function handleOnlineFailure(a){
  if(a.mode!=='mp3'){toast('Native audio failed. Switching to compatible MP3…');$('nowState').textContent='Switching to compatible audio…';startOnlineAttempt(a,'mp3');return}
  a.failed=true;toast(detail?.error||'Online audio failed even in MP3 mode. Check Settings > Diagnostics or retry.');$('nowState').textContent='Online playback failed';
 }
-function playAudio(){if(powerHold&&prefs.protectHeadphoneVolume){toast('Playback held · press Play after checking headphone volume');return}globalThis.window?.relayStudioStop?.();levelGeneration++;cancelRouteResume();if($('videoDialog').open)return;if(activeOnline(onlineAttempt)&&onlineAttempt.failed){playOnline(current,true);return}const el=audio,src=el.getAttribute('src'),token=playToken;try{el.preservesPitch=preservePitch(prefs.rate,prefs.speedMode);el.playbackRate=prefs.rate}catch{};if(el===localAudio)resumeVisualAudio();const starting=el.paused;if(starting){cancelTransportFade(0);applyVolume()}el.play().then(()=>{if(starting&&el===audio&&src===el.getAttribute('src')&&token===playToken&&!el.paused&&!pausePending&&!powerHold)rampTransportFade(1,180)}).catch(e=>{if(el!==audio||src!==el.getAttribute('src')||token!==playToken)return;if(e.name==='NotAllowedError')toast('Tap play to start audio.');else if(e.name!=='AbortError'){if(activeOnline(onlineAttempt))handleOnlineFailure(onlineAttempt);else toast('This audio could not be played by your browser.')}})}
+function playAudio(){if(powerHold&&prefs.protectHeadphoneVolume){toast('Playback held · press Play after checking headphone volume');return}if(globalThis.window?.relay29NativeActive)return;globalThis.window?.relayStudioStop?.();levelGeneration++;cancelRouteResume();if($('videoDialog').open)return;if(activeOnline(onlineAttempt)&&onlineAttempt.failed){playOnline(current,true);return}const el=audio,src=el.getAttribute('src'),token=playToken;try{el.preservesPitch=preservePitch(prefs.rate,prefs.speedMode);el.playbackRate=prefs.rate}catch{};if(el===localAudio)resumeVisualAudio();const starting=el.paused;if(starting){cancelTransportFade(0);applyVolume()}el.play().then(()=>{if(starting&&el===audio&&src===el.getAttribute('src')&&token===playToken&&!el.paused&&!pausePending&&!powerHold)rampTransportFade(1,180)}).catch(e=>{if(el!==audio||src!==el.getAttribute('src')||token!==playToken)return;if(e.name==='NotAllowedError')toast('Tap play to start audio.');else if(e.name!=='AbortError'){if(activeOnline(onlineAttempt))handleOnlineFailure(onlineAttempt);else toast('This audio could not be played by your browser.')}})}
 function loadAudio(t,entry,autoplay=true,restore=false){resetSeek();liveId=null;if(entry?.track?.audioInfo){t.audioInfo=entry.track.audioInfo;$('nowArtist').textContent=t.artist+' · '+audioLabel(t.audioInfo.output);}loadedId=null;audio.pause();audio.removeAttribute('src');audio.load();audio=entry||t.disk?localAudio:directAudio;applyVolume();audio.preservesPitch=preservePitch(prefs.rate,prefs.speedMode);audio.playbackRate=prefs.rate;if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}audio.removeAttribute('src');if(entry?.native){audio.src=nativeUrl(entry.id)}else if(entry){objectUrl=URL.createObjectURL(entry.blob);audio.src=objectUrl}else if(t.disk)audio.src='/api/local-audio?id='+encodeURIComponent(t.id);else if(t.url)audio.src=t.url;pendingResume=restore&&prefs.resume?(library[t.id]?.position||0):0;loadedId=t.id;audio.load();if(audio.hasAttribute('src')){startLeveledAudio(t,entry,autoplay)}else toast('This local file has been removed. Import it again.')}
 let liveId=null;
 localAudio.addEventListener('playing',()=>{if(activeOnline(onlineAttempt)&&!onlineAttempt.startedPlayback){onlineAttempt.startedPlayback=true;console.info('Relay online startup: '+(Date.now()-onlineAttempt.requested)+' ms')}if(audio===localAudio){const id=current?.id;setTimeout(()=>{if(current?.id===id&&!audio.paused)ensureInlineLyrics()},600)}});
@@ -916,7 +916,7 @@ let relayRenderDiagnostic=null;
 function relayFrameMetric(started,realDt,stageMs,lightMs,w,h){if(!relayRenderDiagnostic)return;const a=relayRenderDiagnostic.current;if(!a)return;a.backend=raveStageBackend;a.frames++;a.drawSum+=performance.now()-started;a.stageSum+=stageMs;a.lightSum+=lightMs;a.max=Math.max(a.max,performance.now()-started);if(realDt>.040)a.late++;a.pixels=Math.max(a.pixels,w*h);}
 let visualLastDraw=-1,visualSlowFrames=0,visualFastFrames=0,visualFramePeriod=0;
 function updateVisualTransport(){$('visualPlay').dataset.state=audio.paused?'play':'pause';$('visualPlay').setAttribute('aria-label',audio.paused?'Play':'Pause');if(!scrubbing.has($('visualSeek')))$('visualTime').textContent=fmt(audio.currentTime);$('visualDuration').textContent=trackDuration()?fmt(trackDuration()):'LIVE';if(!scrubbing.has($('visualSeek')))$('visualSeek').value=trackDuration()?Math.min(1000,1000*audio.currentTime/trackDuration()):0;$('visualSeek').disabled=!canSeek();}
-function visualTick(){visualFrame=0;const d=$('visualDialog');if(d.hidden||document.hidden){releaseVisualSurfaces();visualLastDraw=-1;return}const started=performance.now(),now=started/1000;
+function visualTick(){visualFrame=0;if(globalThis.window?.relay29NativeActive)return;const d=$('visualDialog');if(d.hidden||document.hidden){releaseVisualSurfaces();visualLastDraw=-1;return}const started=performance.now(),now=started/1000;
 if(readingLyrics()){
  if(audio.paused||now-visualUiAt>.075){visualUiAt=now;updateVisualTransport();renderTimedLyrics();if(!timedLyrics.length)readerStatus()}
  if(!audio.paused)visualFrame=requestAnimationFrame(visualTick);
@@ -2331,6 +2331,73 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
   document.body.classList.toggle('browsingSongs',y>120&&y>previous);previous=y
  },{passive:true})
 }
+// Alpha 2.9: explicitly opt-in native output. Web Audio is the normal DSP/Halo path.
+(function relay29NativeOutput(){
+ let active=false,busy=false,closing=false,dialog=null,timer=null,track=null,last=0,wasPlaying=false,previous=null;
+ const bridge=()=>window.pywebview?.api?.native_output;
+ const call=async(action,value=null)=>{const fn=bridge();if(!fn)throw Error('Native helper unavailable');const result=await fn(action,value);if(!result?.ok)throw Error(result?.error||'Native command failed');return result;};
+ function localTrack(){
+  if(!current||audio!==localAudio||liveId||loadedId!==current.id)return null;
+  const u=new URL(audio.src,location.href);
+  if(u.origin!==location.origin||!['/api/local-audio','/api/saved-audio'].includes(u.pathname)||u.searchParams.get('id')!==current.id)return null;
+  return {id:current.id,local:u.pathname==='/api/local-audio',position:Number.isFinite(audio.currentTime)?audio.currentTime:0};
+ }
+ async function finish(reason,resume){
+  if(!active||closing)return;closing=true;clearTimeout(timer);
+  try{await call('stop')}catch(e){dialog.querySelector('[data-message]').textContent='Could not confirm native output stopped. Close Relay before normal playback: '+e.message;closing=false;return}
+  active=false;window.relay29NativeActive=false;closing=false;busy=false;
+  if(dialog.open)dialog.close();
+  if(previous===audio&&current?.id===track?.id){try{audio.currentTime=last}catch{}if(resume)playAudio()}
+  if(!$("visualDialog").hidden)startVisual();if(reason)toast(reason);
+ }
+ async function run(action,value){
+  if(!active||busy||closing)return;
+  busy=true;
+  try{
+   const r=await call(action,value);if(!active||closing)return;
+   if(Number.isFinite(r.position))last=r.position;
+   const seek=dialog.querySelector('[data-seek]'),label=dialog.querySelector('[data-message]');
+   seek.disabled=!(r.duration>0);seek.max=r.duration>0?r.duration:1;if(document.activeElement!==seek)seek.value=last;
+   label.textContent=fmt(last)+' / '+(r.duration>0?fmt(r.duration):'Unknown')+(r.playing?' - playing':r.paused?' - paused':'')+' | underruns: '+(r.starvation||0);
+   if(r.finished){busy=false;await finish('Native track ended. Normal player restored.',false);return}
+  }catch(e){busy=false;await finish('Native audio fallback: '+e.message,wasPlaying);return}
+  busy=false;
+ }
+ function poll(){if(!active||closing)return;run('status').finally(()=>{if(active&&!closing)timer=setTimeout(poll,300)})}
+ async function open(){
+  if(active)return;
+  if(powerHold){toast("Playback held. Check audio output first.");return}
+  track=localTrack();if(!track){toast('Select a saved or scanned local track first.');return}
+  if(!confirm('Try experimental native output? EQ, reverb, speed, fades, device protection and live Halo remain available in normal playback only. Native volume is capped at 20%.'))return;
+  previous=audio;wasPlaying=!audio.paused;last=track.position;active=true;window.relay29NativeActive=true;busy=true;
+  window.relayCrossfadeStop?.();window.relayStudioStop?.();audio.pause();levelGeneration++;cancelAnimationFrame(visualFrame);visualFrame=0;releaseVisualSurfaces(true);
+  $('visualMoreDialog')?.close();
+  dialog=document.createElement('dialog');
+  dialog.innerHTML='<div class="dialog-head"><h2>Native audio experiment</h2></div><p>Rust streaming output. Normal Relay restores all effects and Halo.</p><p data-message>Opening local track...</p><input type="range" data-seek min="0" max="1" step="0.1" disabled aria-label="Native position"><div class="transport"><button data-pause>Pause</button><button data-resume>Play</button><label>Volume <input data-volume type="range" min="0" max="0.2" step="0.01" value="0.15"></label></div><button data-return class="primary">Return to normal playback</button><button data-stop>Stop native output</button>';
+  document.body.append(dialog);dialog.showModal();
+  dialog.addEventListener('cancel',e=>{e.preventDefault();finish('',false)});
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  dialog.querySelector('[data-pause]').onclick=()=>run('pause');
+  dialog.querySelector('[data-resume]').onclick=()=>run('resume');
+  dialog.querySelector('[data-seek]').onchange=e=>run('seek',Number(e.target.value));
+  dialog.querySelector('[data-volume]').onchange=e=>run('volume',Number(e.target.value));
+  dialog.querySelector('[data-return]').onclick=()=>finish('',true);
+  dialog.querySelector('[data-stop]').onclick=()=>finish('',false);
+  try{await call('start',track);if(!active||closing)return;busy=false;await run('resume');poll()}catch(e){busy=false;await finish('Native audio fallback: '+e.message,wasPlaying)}
+ }
+ window.relay29StopNative=()=>finish("Native output stopped after device or power change.",false);
+ // Prevent standard player starts while native output owns the experiment.
+ for(const el of [localAudio,directAudio])el.addEventListener('play',()=>{if(active){el.pause();finish('Normal player interrupted native experiment; stopped for safety.',false)}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)finish('Native output stopped while hidden.',false)});
+ async function install(){
+  try{if(!bridge()||!(await call('available')).available||document.getElementById('relay29Native'))return;
+   const panel=$('visualMoreDialog');if(!panel)return;
+   const b=document.createElement('button');b.id='relay29Native';b.className='subtle';b.textContent='Try native audio (experimental)';b.onclick=open;panel.append(b);
+  }catch{}
+ }
+ window.addEventListener('pywebviewready',install);install();
+})();
+
 /* Alpha 2.7.1: isolated, opt-in benchmark controller. Renderer unchanged. */
 (()=>{
  if(!new URLSearchParams(location.search).has('autoBenchmark'))return;
@@ -2375,7 +2442,7 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
   if(!enabled)return {ok:false,error:'Automation disabled'};
   try{
    switch(req.action){
-    case 'ping':return {ok:true,version:'6.0.0-alpha.2.8'};
+    case 'ping':return {ok:true,version:'6.0.0-alpha.2.9'};
     case 'prepare':if(!Object.hasOwn(phaseConfig,req.phase)||transition)throw Error('Invalid or busy phase');prepare(req.phase);return {ok:true};
     case 'status':return status();
     case 'seek':if(!status().valid)return {ok:true,accepted:false,status:status()};audio.currentTime=10;return {ok:true,accepted:true};
@@ -2392,3 +2459,4 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
   }catch(e){return {ok:false,error:String(e.message||e)}}
  };
 })();
+

@@ -1,0 +1,920 @@
+[
+  {
+    "file": "relay-auto-20261231-140016-3c032a.json",
+    "sha256": "f2465fdfe64bb6654d192c89401c38875738122e5b425e546ea1628dce8c901c",
+    "fixture": {
+      "fixture": "synthetic-test-signal-v1",
+      "sha256": "1b0ed565f4dbb269fe2b4edf0bc0f1b00934edb4e968cb56c1eaa293da5023c3",
+      "duration": 85,
+      "rate": 24000
+    },
+    "status": "completed",
+    "phases": [
+      {
+        "id": "halo_browser",
+        "status": "completed",
+        "memory_samples": 13,
+        "cpu_samples": 12,
+        "private_mib": 517.921,
+        "cpu_pct": 6.598,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 1.199,
+            "cpu_pct": 0
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 424.745,
+            "cpu_pct": 5.996
+          },
+          "python.exe": {
+            "private_mib": 69.618,
+            "cpu_pct": 0.603
+          },
+          "relayauto6274.exe": {
+            "private_mib": 22.359,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 4,
+        "gpu_per_role_max": {
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 24.616,
+              "observations": 4
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 4
+            },
+            "shared_bytes": {
+              "mean_max": 173.477,
+              "observations": 4
+            }
+          }
+        },
+        "frame_p95_ms": 17.10000002384149
+      },
+      {
+        "id": "halo_rust_quiet",
+        "status": "completed",
+        "memory_samples": 13,
+        "cpu_samples": 12,
+        "private_mib": 566.143,
+        "cpu_pct": 5.94,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 2.369,
+            "cpu_pct": 0.016
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 355.678,
+            "cpu_pct": 2.31
+          },
+          "python.exe": {
+            "private_mib": 70.052,
+            "cpu_pct": 0.993
+          },
+          "relay-halo-live.exe": {
+            "private_mib": 115.684,
+            "cpu_pct": 2.621
+          },
+          "relayauto6274.exe": {
+            "private_mib": 22.359,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 5,
+        "gpu_per_role_max": {
+          "relay-halo-live.exe": {
+            "engine_pct": {
+              "mean_max": 12.296,
+              "observations": 5
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 5
+            },
+            "shared_bytes": {
+              "mean_max": 84.758,
+              "observations": 5
+            }
+          },
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 0.324,
+              "observations": 5
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 5
+            },
+            "shared_bytes": {
+              "mean_max": 105.102,
+              "observations": 5
+            }
+          }
+        },
+        "frame_p95_ms": 17.19999998807964
+      },
+      {
+        "id": "halo_trim",
+        "status": "completed",
+        "memory_samples": 13,
+        "cpu_samples": 12,
+        "private_mib": 578.282,
+        "cpu_pct": 6.623,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 2.359,
+            "cpu_pct": 0
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 367.389,
+            "cpu_pct": 2.719
+          },
+          "python.exe": {
+            "private_mib": 70.291,
+            "cpu_pct": 0.942
+          },
+          "relay-halo-live.exe": {
+            "private_mib": 115.896,
+            "cpu_pct": 2.962
+          },
+          "relayauto6274.exe": {
+            "private_mib": 22.347,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 5,
+        "gpu_per_role_max": {
+          "relay-halo-live.exe": {
+            "engine_pct": {
+              "mean_max": 12.317,
+              "observations": 5
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 5
+            },
+            "shared_bytes": {
+              "mean_max": 84.764,
+              "observations": 5
+            }
+          },
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 0.335,
+              "observations": 5
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 5
+            },
+            "shared_bytes": {
+              "mean_max": 105.954,
+              "observations": 5
+            }
+          }
+        },
+        "frame_p95_ms": 17.19999998807964
+      },
+      {
+        "id": "halo_fft",
+        "status": "completed",
+        "memory_samples": 13,
+        "cpu_samples": 12,
+        "private_mib": 574.303,
+        "cpu_pct": 7.241,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 2.355,
+            "cpu_pct": 0
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 362.441,
+            "cpu_pct": 3.205
+          },
+          "python.exe": {
+            "private_mib": 71.674,
+            "cpu_pct": 1.339
+          },
+          "relay-halo-live.exe": {
+            "private_mib": 115.523,
+            "cpu_pct": 2.697
+          },
+          "relayauto6274.exe": {
+            "private_mib": 22.31,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 5,
+        "gpu_per_role_max": {
+          "relay-halo-live.exe": {
+            "engine_pct": {
+              "mean_max": 12.054,
+              "observations": 5
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 5
+            },
+            "shared_bytes": {
+              "mean_max": 84.758,
+              "observations": 5
+            }
+          },
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 0.323,
+              "observations": 5
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 5
+            },
+            "shared_bytes": {
+              "mean_max": 106.084,
+              "observations": 5
+            }
+          }
+        },
+        "frame_p95_ms": 17.39999997616337
+      },
+      {
+        "id": "halo_fft_fast",
+        "status": "completed",
+        "memory_samples": 13,
+        "cpu_samples": 12,
+        "private_mib": 570.496,
+        "cpu_pct": 8.9,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 2.367,
+            "cpu_pct": 0
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 357.004,
+            "cpu_pct": 4.267
+          },
+          "python.exe": {
+            "private_mib": 72.998,
+            "cpu_pct": 1.592
+          },
+          "relay-halo-live.exe": {
+            "private_mib": 115.825,
+            "cpu_pct": 3.042
+          },
+          "relayauto6274.exe": {
+            "private_mib": 22.301,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 5,
+        "gpu_per_role_max": {
+          "relay-halo-live.exe": {
+            "engine_pct": {
+              "mean_max": 12.815,
+              "observations": 5
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 5
+            },
+            "shared_bytes": {
+              "mean_max": 84.758,
+              "observations": 5
+            }
+          },
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 0.415,
+              "observations": 5
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 5
+            },
+            "shared_bytes": {
+              "mean_max": 106.62,
+              "observations": 5
+            }
+          }
+        },
+        "frame_p95_ms": 17.60000002384743
+      },
+      {
+        "id": "halo_native_lights",
+        "status": "completed",
+        "memory_samples": 13,
+        "cpu_samples": 12,
+        "private_mib": 574.244,
+        "cpu_pct": 7.877,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 2.363,
+            "cpu_pct": 0
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 359.616,
+            "cpu_pct": 3.508
+          },
+          "python.exe": {
+            "private_mib": 73.995,
+            "cpu_pct": 1.43
+          },
+          "relay-halo-live.exe": {
+            "private_mib": 115.969,
+            "cpu_pct": 2.939
+          },
+          "relayauto6274.exe": {
+            "private_mib": 22.301,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 5,
+        "gpu_per_role_max": {
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 0.299,
+              "observations": 5
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 5
+            },
+            "shared_bytes": {
+              "mean_max": 105.952,
+              "observations": 5
+            }
+          },
+          "relay-halo-live.exe": {
+            "engine_pct": {
+              "mean_max": 15.053,
+              "observations": 5
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 5
+            },
+            "shared_bytes": {
+              "mean_max": 84.758,
+              "observations": 5
+            }
+          }
+        },
+        "frame_p95_ms": 17.600000023833218
+      },
+      {
+        "id": "halo_integrated",
+        "status": "completed",
+        "memory_samples": 13,
+        "cpu_samples": 10,
+        "private_mib": 492.04,
+        "cpu_pct": 7.569,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 2.367,
+            "cpu_pct": 0
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 391.166,
+            "cpu_pct": 6.534
+          },
+          "python.exe": {
+            "private_mib": 74.375,
+            "cpu_pct": 0.722
+          },
+          "relay-halo-live.exe": {
+            "private_mib": 1.84,
+            "cpu_pct": 0.313
+          },
+          "relayauto6274.exe": {
+            "private_mib": 22.291,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 4,
+        "gpu_per_role_max": {
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 23.79,
+              "observations": 4
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 4
+            },
+            "shared_bytes": {
+              "mean_max": 167.612,
+              "observations": 4
+            }
+          }
+        },
+        "frame_p95_ms": 17.19999998807964
+      },
+      {
+        "id": "halo_browser_repeat",
+        "status": "completed",
+        "memory_samples": 13,
+        "cpu_samples": 12,
+        "private_mib": 476.822,
+        "cpu_pct": 5.684,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 1.164,
+            "cpu_pct": 0
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 378.239,
+            "cpu_pct": 4.836
+          },
+          "python.exe": {
+            "private_mib": 75.149,
+            "cpu_pct": 0.848
+          },
+          "relayauto6274.exe": {
+            "private_mib": 22.27,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 5,
+        "gpu_per_role_max": {
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 25.466,
+              "observations": 5
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 5
+            },
+            "shared_bytes": {
+              "mean_max": 152.565,
+              "observations": 5
+            }
+          }
+        },
+        "frame_p95_ms": 17.19999998809385
+      }
+    ]
+  },
+  {
+    "file": "relay-auto-20261231-140429-2a2849.json",
+    "sha256": "72f82da5a12f0108bd8784d35cb036ea916f615d95fc1f4b0a5685deb15a59d1",
+    "fixture": {
+      "fixture": "synthetic-test-signal-v1",
+      "sha256": "1b0ed565f4dbb269fe2b4edf0bc0f1b00934edb4e968cb56c1eaa293da5023c3",
+      "duration": 85,
+      "rate": 24000
+    },
+    "status": "completed",
+    "phases": [
+      {
+        "id": "halo_browser",
+        "status": "completed",
+        "memory_samples": 61,
+        "cpu_samples": 60,
+        "private_mib": 476.261,
+        "cpu_pct": 6.588,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 1.186,
+            "cpu_pct": 0.003
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 383.389,
+            "cpu_pct": 5.784
+          },
+          "python.exe": {
+            "private_mib": 69.84,
+            "cpu_pct": 0.801
+          },
+          "relayauto6274.exe": {
+            "private_mib": 21.846,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 28,
+        "gpu_per_role_max": {
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 25.671,
+              "observations": 28
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 28
+            },
+            "shared_bytes": {
+              "mean_max": 179.831,
+              "observations": 28
+            }
+          }
+        },
+        "frame_p95_ms": 17.000000000003013
+      },
+      {
+        "id": "halo_rust_quiet",
+        "status": "completed",
+        "memory_samples": 61,
+        "cpu_samples": 60,
+        "private_mib": 541.347,
+        "cpu_pct": 7.086,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 2.349,
+            "cpu_pct": 0
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 325.588,
+            "cpu_pct": 2.983
+          },
+          "python.exe": {
+            "private_mib": 72.619,
+            "cpu_pct": 1.093
+          },
+          "relay-halo-live.exe": {
+            "private_mib": 119.042,
+            "cpu_pct": 3.01
+          },
+          "relayauto6274.exe": {
+            "private_mib": 21.749,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 27,
+        "gpu_per_role_max": {
+          "relay-halo-live.exe": {
+            "engine_pct": {
+              "mean_max": 12.713,
+              "observations": 27
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 27
+            },
+            "shared_bytes": {
+              "mean_max": 84.765,
+              "observations": 27
+            }
+          },
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 0.341,
+              "observations": 27
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 27
+            },
+            "shared_bytes": {
+              "mean_max": 102.822,
+              "observations": 27
+            }
+          }
+        },
+        "frame_p95_ms": 17.000000000010118
+      },
+      {
+        "id": "halo_trim",
+        "status": "completed",
+        "memory_samples": 61,
+        "cpu_samples": 60,
+        "private_mib": 542.121,
+        "cpu_pct": 7.228,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 2.345,
+            "cpu_pct": 0.003
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 326.045,
+            "cpu_pct": 3.174
+          },
+          "python.exe": {
+            "private_mib": 73.034,
+            "cpu_pct": 1.053
+          },
+          "relay-halo-live.exe": {
+            "private_mib": 119.792,
+            "cpu_pct": 2.997
+          },
+          "relayauto6274.exe": {
+            "private_mib": 20.904,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 28,
+        "gpu_per_role_max": {
+          "relay-halo-live.exe": {
+            "engine_pct": {
+              "mean_max": 12.984,
+              "observations": 28
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 28
+            },
+            "shared_bytes": {
+              "mean_max": 84.765,
+              "observations": 28
+            }
+          },
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 0.353,
+              "observations": 28
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 28
+            },
+            "shared_bytes": {
+              "mean_max": 93.573,
+              "observations": 28
+            }
+          }
+        },
+        "frame_p95_ms": 16.999999999995907
+      },
+      {
+        "id": "halo_fft",
+        "status": "completed",
+        "memory_samples": 61,
+        "cpu_samples": 60,
+        "private_mib": 531.275,
+        "cpu_pct": 8.156,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 2.365,
+            "cpu_pct": 0.013
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 317.069,
+            "cpu_pct": 3.617
+          },
+          "python.exe": {
+            "private_mib": 72.448,
+            "cpu_pct": 1.273
+          },
+          "relay-halo-live.exe": {
+            "private_mib": 119.495,
+            "cpu_pct": 3.254
+          },
+          "relayauto6274.exe": {
+            "private_mib": 19.898,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 28,
+        "gpu_per_role_max": {
+          "relay-halo-live.exe": {
+            "engine_pct": {
+              "mean_max": 13.265,
+              "observations": 28
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 28
+            },
+            "shared_bytes": {
+              "mean_max": 84.768,
+              "observations": 28
+            }
+          },
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 0.358,
+              "observations": 28
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 28
+            },
+            "shared_bytes": {
+              "mean_max": 88.025,
+              "observations": 28
+            }
+          }
+        },
+        "frame_p95_ms": 16.999999999995907
+      },
+      {
+        "id": "halo_fft_fast",
+        "status": "completed",
+        "memory_samples": 61,
+        "cpu_samples": 60,
+        "private_mib": 527.364,
+        "cpu_pct": 8.15,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 2.443,
+            "cpu_pct": 0.007
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 311.504,
+            "cpu_pct": 3.279
+          },
+          "python.exe": {
+            "private_mib": 76.064,
+            "cpu_pct": 1.489
+          },
+          "relay-halo-live.exe": {
+            "private_mib": 119.653,
+            "cpu_pct": 3.376
+          },
+          "relayauto6274.exe": {
+            "private_mib": 17.699,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 28,
+        "gpu_per_role_max": {
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 0.298,
+              "observations": 28
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 28
+            },
+            "shared_bytes": {
+              "mean_max": 88.021,
+              "observations": 28
+            }
+          },
+          "relay-halo-live.exe": {
+            "engine_pct": {
+              "mean_max": 13.23,
+              "observations": 28
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 28
+            },
+            "shared_bytes": {
+              "mean_max": 84.769,
+              "observations": 28
+            }
+          }
+        },
+        "frame_p95_ms": 16.999999999995907
+      },
+      {
+        "id": "halo_native_lights",
+        "status": "completed",
+        "memory_samples": 61,
+        "cpu_samples": 60,
+        "private_mib": 534.192,
+        "cpu_pct": 7.82,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 2.404,
+            "cpu_pct": 0.003
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 318.085,
+            "cpu_pct": 3.56
+          },
+          "python.exe": {
+            "private_mib": 76.652,
+            "cpu_pct": 1.377
+          },
+          "relay-halo-live.exe": {
+            "private_mib": 119.879,
+            "cpu_pct": 2.879
+          },
+          "relayauto6274.exe": {
+            "private_mib": 17.172,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 26,
+        "gpu_per_role_max": {
+          "relay-halo-live.exe": {
+            "engine_pct": {
+              "mean_max": 16.488,
+              "observations": 26
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 26
+            },
+            "shared_bytes": {
+              "mean_max": 84.758,
+              "observations": 26
+            }
+          },
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 0.329,
+              "observations": 26
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 26
+            },
+            "shared_bytes": {
+              "mean_max": 89.209,
+              "observations": 26
+            }
+          }
+        },
+        "frame_p95_ms": 16.999999999995907
+      },
+      {
+        "id": "halo_integrated",
+        "status": "completed",
+        "memory_samples": 61,
+        "cpu_samples": 60,
+        "private_mib": 475.53,
+        "cpu_pct": 8.4,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 2.365,
+            "cpu_pct": 0
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 377.055,
+            "cpu_pct": 7.104
+          },
+          "python.exe": {
+            "private_mib": 77.184,
+            "cpu_pct": 1.166
+          },
+          "relay-halo-live.exe": {
+            "private_mib": 1.872,
+            "cpu_pct": 0.13
+          },
+          "relayauto6274.exe": {
+            "private_mib": 17.054,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 26,
+        "gpu_per_role_max": {
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 23.143,
+              "observations": 26
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 26
+            },
+            "shared_bytes": {
+              "mean_max": 151.75,
+              "observations": 26
+            }
+          }
+        },
+        "frame_p95_ms": 16.90000003577552
+      },
+      {
+        "id": "halo_browser_repeat",
+        "status": "completed",
+        "memory_samples": 61,
+        "cpu_samples": 60,
+        "private_mib": 458.441,
+        "cpu_pct": 6.251,
+        "roles": {
+          "conhost.exe": {
+            "private_mib": 1.188,
+            "cpu_pct": 0
+          },
+          "msedgewebview2.exe": {
+            "private_mib": 361.946,
+            "cpu_pct": 5.37
+          },
+          "python.exe": {
+            "private_mib": 78.244,
+            "cpu_pct": 0.881
+          },
+          "relayauto6274.exe": {
+            "private_mib": 17.065,
+            "cpu_pct": 0
+          }
+        },
+        "gpu_ok_samples": 27,
+        "gpu_per_role_max": {
+          "msedgewebview2.exe": {
+            "engine_pct": {
+              "mean_max": 23.181,
+              "observations": 27
+            },
+            "dedicated_bytes": {
+              "mean_max": 0.0,
+              "observations": 27
+            },
+            "shared_bytes": {
+              "mean_max": 151.746,
+              "observations": 27
+            }
+          }
+        },
+        "frame_p95_ms": 16.90000003577552
+      }
+    ]
+  }
+]

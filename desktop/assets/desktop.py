@@ -439,6 +439,9 @@ def install_power_monitor():
         from audio_route import power_event
         def on_power(sender, event):
             if event.Mode not in (PowerModes.Suspend, PowerModes.Resume): return
+            if event.Mode == PowerModes.Suspend:
+                from native_output import SESSION
+                threading.Thread(target=SESSION.stop,daemon=True).start()
             epoch = power_event(event.Mode == PowerModes.Suspend)
             def notify():
                 try: window.evaluate_js('window.relayPowerEvent && window.relayPowerEvent('+str(epoch)+')')

@@ -219,7 +219,7 @@ impl Drop for Engine {fn drop(&mut self){self.stop();}}
 #[derive(Clone,Default)]
 struct Snapshot { generation:u64, playing:bool, paused:bool, finished:bool, position:f32, duration:f32, level:f32, starvation:u64 }
 enum Command {
-    Open(u64,PathBuf,Cancel), Prefetch(PathBuf), Clear(u64), Stop(u64), Pause, Toggle, Volume(f32),
+    Open(u64,PathBuf,Cancel), OpenPaused(u64,PathBuf,f32,Cancel), Prefetch(PathBuf), Clear(u64), Stop(u64), Pause, Resume, Toggle, Volume(f32),
     Seek(u64,f32,Cancel), Remove(PathBuf), Shutdown
 }
 enum Response { Open(u64,Result<OpenStats,OpenError>), Seek(u64,Result<f64,String>), StreamError(u64,String) }
@@ -251,10 +251,16 @@ impl Player {
                         worker_pull.store(0,Ordering::Relaxed);let result=engine.open(&path,&token);generation=id;
                         response=Some(Response::Open(id,result));
                     }},
+                    Some(Command::OpenPaused(id,path,offset,token))=>{if !streaming::cancelled(&token){
+                        let started=Instant::now();
+                        let result=prepare(&path,offset,None,&token).and_then(|p|engine.install(&path,p,started,false,true,&token));
+                        generation=id;response=Some(Response::Open(id,result));
+                    }},
                     Some(Command::Prefetch(path))=>engine.prefetch(path),
                     Some(Command::Clear(id))=>{engine.clear_track();generation=id;},
                     Some(Command::Stop(id))=>{engine.stop();generation=id;},
                     Some(Command::Pause)=>engine.pause(),
+                    Some(Command::Resume)=>{if let Some(s)=&engine.sink{s.play()}},
                     Some(Command::Toggle)=>engine.toggle(),
                     Some(Command::Volume(v))=>engine.set_volume(v),
                     Some(Command::Seek(id,v,token))=>{if !streaming::cancelled(&token){let result=engine.seek(v,&token);generation=id;response=Some(Response::Seek(id,result));}},
@@ -302,6 +308,12 @@ impl Player {
         self.tx.send(Command::Open(id,path.to_owned(),self.request.clone())).map_err(|e|e.to_string())?;
         self.opening=true;Ok(())
     }
+    pub fn request_paused(&mut self,path:&Path,offset:f32)->Result<(),String>{
+        if !offset.is_finite()||offset<0.0{return Err("Invalid offset".into())}
+        let id=self.next_request();
+        self.tx.send(Command::OpenPaused(id,path.to_owned(),offset,self.request.clone())).map_err(|e|e.to_string())?;
+        self.opening=true;Ok(())
+    }
     pub fn prefetch(&self,path:&Path){let _=self.tx.send(Command::Prefetch(path.to_owned()));}
     pub fn opening(&self)->bool{self.opening}
     pub fn seeking(&self)->bool{self.seeking}
@@ -311,6 +323,7 @@ impl Player {
     pub fn stop(&mut self){let id=self.next_request();let _=self.tx.send(Command::Stop(id));self.cached.playing=false;self.cached.paused=false;self.cached.finished=false;self.cached.position=0.0;self.duration=0.0;}
     pub fn remove_after_stop(&self,p:PathBuf){let _=self.tx.send(Command::Remove(p));}
     pub fn pause(&self){let _=self.tx.send(Command::Pause);}
+    pub fn resume(&self){let _=self.tx.send(Command::Resume);}
     pub fn toggle(&self)->bool{if self.playing()||self.paused(){self.tx.send(Command::Toggle).is_ok()}else{false}}
     pub fn playing(&self)->bool{self.cached.playing}
     pub fn paused(&self)->bool{self.cached.paused}

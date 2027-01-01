@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-//go:embed assets/README.md assets/app.js assets/icon-192.png assets/icon-512.png assets/icon.svg assets/index.html assets/manifest.webmanifest assets/provider-config.example.json assets/providers.py assets/devices.py assets/internet_connect.py assets/shares.py assets/server.py assets/caption_cache.py assets/local_captions.py assets/speech_setup.py assets/stems.py assets/streaming.py assets/media_proxy.py assets/transfers.py assets/nearby.py assets/offline_sync.py assets/desktop.py assets/auto_benchmark.py assets/heap_probe.py assets/halo_live.py assets/windows_identity.py assets/audio_route.py assets/audio_activity.py assets/core_audio_abi.py assets/release_update.py assets/release-ui.js assets/release.json assets/local_music.py assets/disk_library.py assets/track_level.py assets/effect_export.py assets/pc_transfer.py assets/relay.ico assets/qr-lib.zip assets/style.css assets/sw.js
+//go:embed assets/README.md assets/app.js assets/icon-192.png assets/icon-512.png assets/icon.svg assets/index.html assets/manifest.webmanifest assets/provider-config.example.json assets/providers.py assets/devices.py assets/internet_connect.py assets/shares.py assets/server.py assets/caption_cache.py assets/local_captions.py assets/speech_setup.py assets/stems.py assets/streaming.py assets/media_proxy.py assets/transfers.py assets/nearby.py assets/offline_sync.py assets/desktop.py assets/auto_benchmark.py assets/native_output.py assets/heap_probe.py assets/halo_live.py assets/windows_identity.py assets/audio_route.py assets/audio_activity.py assets/core_audio_abi.py assets/release_update.py assets/release-ui.js assets/release.json assets/local_music.py assets/disk_library.py assets/track_level.py assets/effect_export.py assets/pc_transfer.py assets/relay.ico assets/qr-lib.zip assets/style.css assets/sw.js
 var assets embed.FS
 
 const appVersion = "5.21.2"
@@ -568,7 +568,7 @@ func startCobalt(base string) (*process, string, error) {
 	return p, url, nil
 }
 func benchmarkBase() string {
- if os.Getenv("RELAY_AUTO_DIR") != "" { return filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayPerfHaloAlphaBenchmark", "native") }; return filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayPerfHaloAlpha", "native")
+ if os.Getenv("RELAY_AUTO_DIR") != "" { return filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayNativeAudioAlphaBenchmark", "native") }; return filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayNativeAudioAlpha", "native")
 }
 func start() error {
 	base := benchmarkBase()
@@ -694,13 +694,17 @@ func main() {
 	// Portable migration build: never replace the installed 5.21.2 launcher.
     _ = os.Setenv("RELAY_MIGRATION_ALPHA", "1")
     if os.Getenv("LOCALAPPDATA") == "" { alert("LOCALAPPDATA not found"); return }
-    _ = os.Setenv("RELAY_MUSIC_DIR", filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayPerfHaloAlpha", "music"))
+    _ = os.Setenv("RELAY_MUSIC_DIR", filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayNativeAudioAlpha", "music"))
     if dir := os.Getenv("RELAY_AUTO_DIR"); dir != "" { _ = os.Setenv("RELAY_MUSIC_DIR", filepath.Join(dir,"music")) }
     launcher, _ := os.Executable()
     _ = os.Unsetenv("RELAY_HALO_LIVE_EXE")
     liveHalo := filepath.Join(filepath.Dir(launcher), "relay-halo-live.exe")
     if exists(liveHalo) { _ = os.Setenv("RELAY_HALO_LIVE_EXE", liveHalo) }
     helper := filepath.Join(filepath.Dir(launcher), "relay-rust-audio.exe")
+    _ = os.Unsetenv("RELAY_RUST_AUDIO")
+    if exists(helper) {
+        _ = os.Setenv("RELAY_RUST_AUDIO", helper)
+    }
     if exists(helper) && os.Getenv("RELAY_RUST_ANALYSIS") != "0" {
         _ = os.Setenv("RELAY_RUST_AUDIO", helper)
         _ = os.Setenv("RELAY_RUST_ANALYSIS", "1")
