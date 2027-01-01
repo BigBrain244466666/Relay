@@ -6,19 +6,29 @@ class NativeSession:
         self.lock=threading.RLock()
         self.proc=None
         self.responses=None
+    def diagnostics(self):
+        raw=os.environ.get('RELAY_RUST_AUDIO','')
+        launcher=os.environ.get('RELAY_LAUNCHER_EXE','')
+        p=pathlib.Path(raw)
+        enabled=os.environ.get('RELAY_MIGRATION_ALPHA')=='1'
+        exists=bool(raw and p.is_absolute() and p.is_file())
+        reason=None if enabled and exists else 'Migration mode not enabled' if not enabled else 'RELAY_RUST_AUDIO not configured' if not raw else 'Helper path not absolute' if not p.is_absolute() else 'Helper executable missing'
+        return {'ok':True,'available':enabled and exists,'reason':reason,'helper_path':raw,'launcher_path':launcher,'helper_exists':exists,'migration_enabled':enabled,'host_pid':os.getpid(),'benchmark_isolated':bool(os.environ.get('RELAY_AUTO_DIR'))}
     def available(self):
-        p=pathlib.Path(os.environ.get('RELAY_RUST_AUDIO',''))
-        return os.environ.get('RELAY_MIGRATION_ALPHA')=='1' and p.is_absolute() and p.is_file()
+        return self.diagnostics()['available']
     def _close(self):
         p=self.proc
-        self.proc=None
         if not p:return
         try:
-            p.stdin.close()
+            try:p.stdin.close()
+            except OSError:pass
             try:p.wait(timeout=3)
             except subprocess.TimeoutExpired:p.kill();p.wait(timeout=3)
         finally:
-            p.stdout.close()
+            if p.poll() is not None:
+                self.proc=None
+                p.stdout.close()
+                if p.stderr:p.stderr.close()
     def stop(self):
         with self.lock:
             self._close()
@@ -34,11 +44,26 @@ class NativeSession:
             try:q.put_nowait({'ok':False,'error':'Native helper closed'})
             except queue.Full:pass
     def _read(self,timeout):
-        value=self.responses.get(timeout=timeout)
+        try:value=self.responses.get(timeout=timeout)
+        except queue.Empty:raise RuntimeError('Native helper response timed out') from None
         if not isinstance(value,dict) or value.get('ok') is not True:raise RuntimeError(str(value.get('error','Native playback failed'))[:200] if isinstance(value,dict) else 'Invalid native response')
         if value.get('error'):raise RuntimeError(str(value['error'])[:200])
         if self.proc:value["helper_pid"]=self.proc.pid
         return value
+    def _stderr(self,p,tail):
+        try:
+            while True:
+                b=p.stderr.read(512)
+                if not b:break
+                tail.extend(b)
+                if len(tail)>2048:del tail[:-2048]
+        except (OSError,ValueError):pass
+    def _fail(self,exc):
+        p=self.proc
+        self._close()
+        tail=bytes(getattr(self,'stderr_tail',b'')).decode('utf8','replace').strip()
+        code=p.poll() if p else None
+        return RuntimeError(f'{exc} (helper exit={code})'+(': '+tail[-1000:] if tail else ''))
     def start_file(self,path,offset):
         with self.lock:
             self._close()
@@ -47,12 +72,13 @@ class NativeSession:
                 self.responses=queue.Queue(2)
                 env=os.environ.copy()
                 if env.get('RELAY_MUSIC_DIR'):env['RELAY_NATIVE_CACHE_DB']=str(pathlib.Path(env['RELAY_MUSIC_DIR'])/'native-metadata-cache.sqlite')
-                self.proc=subprocess.Popen([*cmd,str(path),str(offset)],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                self.proc=subprocess.Popen([*cmd,str(path),str(offset)],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                self.stderr_tail=bytearray()
+                threading.Thread(target=self._stderr,args=(self.proc,self.stderr_tail),daemon=True).start()
                 threading.Thread(target=self._reader,args=(self.proc,self.responses),daemon=True).start()
                 return self._read(18)
-            except Exception:
-                self._close()
-                raise
+            except Exception as exc:
+                raise self._fail(exc) from exc
     def request(self,action,value=None):
         if action not in ('status','spectrum','pause','resume','seek','volume','stop','dsp','speed','open','prefetch','metadata'):raise ValueError('Invalid action')
         if action=='stop':return self.stop()
@@ -66,11 +92,10 @@ class NativeSession:
             try:
                 self.proc.stdin.write((json.dumps({'action':action,'value':value})+'\n').encode('utf8'));self.proc.stdin.flush()
                 return self._read(18 if action in ('seek','open','metadata') else 3)
-            except Exception:
-                self._close()
-                raise
+            except Exception as exc:
+                raise self._fail(exc) from exc
     def start(self,ident,local,offset,operation="start"):
-        if not self.available():raise RuntimeError('Native output unavailable')
+        if not self.available():raise RuntimeError(self.diagnostics()['reason'])
         if not isinstance(ident,str) or not 0<len(ident)<=8192 or type(local) is not bool or type(offset) not in (int,float) or not math.isfinite(offset) or not 0<=offset<=1e9:raise ValueError('Invalid track request')
         if os.environ.get('RELAY_AUTO_DIR') and (ident!='relay-auto-test-v1' or local):raise ValueError('Benchmark fixture only')
         from local_music import CATALOG
@@ -83,3 +108,23 @@ class NativeSession:
             if operation=='open':return self.request('open',{'path':str(path),'position':offset})
             return self.start_file(path,offset)
 SESSION=NativeSession()
+
+def bridge_command(action,value=None,session=None):
+    """Single allowlisted WebView bridge; never accepts a filesystem path."""
+    session=SESSION if session is None else session
+    try:
+        if action=='available':return session.diagnostics()
+        if action=='stop':return session.stop()  # even if helper discovery now fails
+        if action in ('start','open','prefetch'):
+            if not isinstance(value,dict) or set(value)!={'id','local','position'}:
+                raise ValueError('Invalid catalogue request')
+            return session.start(value['id'],value['local'],value['position'],action)
+        if action not in ('status','spectrum','pause','resume','seek','volume','dsp','speed','metadata'):
+            raise ValueError('Invalid native action')
+        return session.request(action,value)
+    except Exception as exc:
+        # Report a confirmed stopped session, not merely an exception; browser must
+        # not resume if termination could not be established.
+        return {'ok':False,'error':str(exc)[:1500] or type(exc).__name__,'action':str(action)[:40],
+                'session_alive':session.proc is not None,'diagnostics':session.diagnostics()}
+

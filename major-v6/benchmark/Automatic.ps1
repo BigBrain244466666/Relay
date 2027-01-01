@@ -6,9 +6,9 @@ if([string]::IsNullOrWhiteSpace($OutputDir)){$OutputDir=Join-Path $PSScriptRoot 
 if($SelfTest){Write-Output $OutputDir;return}
 Add-Type -Path "$PSScriptRoot/Native.cs"
 Add-Type -Path "$PSScriptRoot/SocketIpc.cs"
-$exe=Join-Path (Split-Path $PSScriptRoot -Parent) 'RelayAuto630.exe'
-if(!(Test-Path -LiteralPath $exe)){throw 'Extract the complete CI artifact; RelayAuto630.exe must be next to benchmark folder.'}
-if(!(Test-Path -LiteralPath (Join-Path (Split-Path $exe) 'relay-halo-live.exe'))){throw 'Missing Alpha 3.0 native helper; use the complete CI artifact.'}
+$exe=Join-Path (Split-Path $PSScriptRoot -Parent) 'RelayAuto6301.exe'
+if(!(Test-Path -LiteralPath $exe)){throw 'Extract the complete CI artifact; RelayAuto6301.exe must be next to benchmark folder.'}
+if(!(Test-Path -LiteralPath (Join-Path (Split-Path $exe) 'relay-halo-live.exe'))){throw 'Missing Alpha 3.0.1 native helper; use the complete CI artifact.'}
 # Do not attempt to stop unrelated Relay processes.
 $c=New-Object Net.Sockets.TcpClient
 try{$a=$c.BeginConnect('localhost',8765,$null,$null);if($a.AsyncWaitHandle.WaitOne(500)){try{$c.EndConnect($a)}catch{};if($c.Connected){throw 'Quit all other Relay applications from the system tray before running automatic benchmark.'}}}finally{$c.Dispose()}
@@ -20,7 +20,7 @@ $gpuJob=$null;$gpuSeen=@{};$gpuDir=Join-Path $run 'gpu';$gpuTarget=Join-Path $ru
 $seconds=if($Quick){12}else{60};$warm=if($Quick){3}else{6}
 $phases=@('halo_browser','halo_rust_quiet','halo_trim','halo_fft','halo_fft_fast','halo_native_lights','halo_integrated','halo_browser_repeat')
 if($NativeComparison){$phases=@('halo_browser','halo_native_audio','halo_browser_repeat')}
-$report=[ordered]@{schema='relay-tree-benchmark-1';tool_version='1.4.0-alpha30';label='Relay Alpha 3.0 automated';recorded_utc=[DateTime]::UtcNow.ToString('o');logical_processors=$cpus;quick=[bool]$Quick;native_comparison=[bool]$NativeComparison;gpu_requested=(!$NoGpu);measurement_seconds=$seconds;warmup_seconds=$warm;interval_seconds=1;status='in_progress';fixture=$null;roots=@();phases=@();notes='Synthetic local signal, isolated profile, fixed 10s seek; CPU machine-normalized, private commit not physical RAM. GPU sampled asynchronously; per-instance values not additive, only identity-verified process counters, no synchronous CPU sampling delay. Stage submission is not displayed FPS. Parity probe occurs after performance measurement. Partial observations flagged.'}
+$report=[ordered]@{schema='relay-tree-benchmark-1';tool_version='1.4.0-alpha301';label='Relay Alpha 3.0.1 automated';recorded_utc=[DateTime]::UtcNow.ToString('o');logical_processors=$cpus;quick=[bool]$Quick;native_comparison=[bool]$NativeComparison;native_preflight=$null;gpu_requested=(!$NoGpu);measurement_seconds=$seconds;warmup_seconds=$warm;interval_seconds=1;status='in_progress';fixture=$null;roots=@();phases=@();notes='Synthetic local signal, isolated profile, fixed 10s seek; CPU machine-normalized, private commit not physical RAM. GPU sampled asynchronously; per-instance values not additive, only identity-verified process counters, no synchronous CPU sampling delay. Stage submission is not displayed FPS. Parity probe occurs after performance measurement. Partial observations flagged.'}
 function Invoke-Relay([string]$Action,[string]$Phase='', [int]$Timeout=10){
  $script:id++;$requestId=$script:id
  $req=@{id=$requestId;action=$Action;phase=$Phase;token=$ipcSecret}|ConvertTo-Json -Compress
@@ -48,7 +48,22 @@ function Wait-Valid([int]$Timeout=25,[switch]$AfterSeek){
  do{$st=Invoke-Relay status;$script:lastState=$st;if($st.problem){throw $st.problem};if(!$st.transition -and $st.valid -and (!$AfterSeek -or ($st.time -ge 9.9 -and $st.time -lt 11.8))){$stable++;if($stable -ge 2){return $st}}else{$stable=0};Start-Sleep -Milliseconds 150}while($timer.Elapsed.TotalSeconds -lt $Timeout)
  throw 'Playback / requested renderer did not become stably ready'
 }
+function Invoke-NativePreflight {
+ $null=Invoke-Relay native_preflight
+ $clock=[Diagnostics.Stopwatch]::StartNew()
+ do {
+  $probe=Invoke-Relay native_preflight_status
+  if($probe.state -in @('passed','failed')){return $probe}
+  Start-Sleep -Milliseconds 200
+ }while($clock.Elapsed.TotalSeconds -lt 35)
+ return @{state='failed';error='Native preflight timed out'}
+}
 function Start-Phase([string]$Phase){
+ if($Phase -eq 'halo_native_audio'){
+  if($report.native_preflight.state -ne 'passed'){$report.native_preflight=Invoke-NativePreflight}
+  if($report.native_preflight.state -ne 'passed'){throw ('Native integration preflight: '+$report.native_preflight.error)}
+ }
+
  $null=Invoke-Relay prepare $Phase;$null=Wait-Valid 50;Start-Sleep -Seconds $warm
  for($i=0;$i -lt 3;$i++){
   try{$null=Wait-Valid 8;$seek=Invoke-Relay seek;if(!$seek.accepted){$script:lastState=$seek.status;throw 'Seek readiness changed'};$null=Wait-Valid 4 -AfterSeek;return (Invoke-Relay measure)}catch{if($i -eq 2){throw};Start-Sleep -Milliseconds 350}
@@ -72,7 +87,8 @@ function Collect-Gpu([string]$Phase,[string]$Token){
  }
 }
 function Write-TextSummary {
- $lines=@('Relay Alpha 3.0 automated benchmark',('Status: '+$report.status),'Only complete samples used for primary mean values. Failed phase means are partial, not comparison results. GPU unavailable is flagged.','')
+ $lines=@('Relay Alpha 3.0.1 automated benchmark',('Status: '+$report.status),'Only complete samples used for primary mean values. Failed phase means are partial, not comparison results. GPU unavailable is flagged.','')
+ if($report.native_preflight){$lines+=('Native integration preflight: '+$report.native_preflight.state+' '+$report.native_preflight.error)}
  foreach($p in $report.phases){
   $mem=if($null -ne $p.complete_private_mib){'{0:F1} MiB' -f $p.complete_private_mib.mean}else{'n/a'}
   $cpu=if($null -ne $p.complete_cpu_pct){'{0:F2}%' -f $p.complete_cpu_pct.mean}else{'n/a'}
@@ -89,10 +105,11 @@ try{
  $key=Get-Key $row[0];$known[$key]=$true;$rootKeys=@($key);$report.roots=@(@{pid=$launcher.Id;identity=$key;name=$row[0].Name})
  Write-Host 'Preparing isolated Relay benchmark (first setup may take several minutes)...'
  $ready=[Diagnostics.Stopwatch]::StartNew();$ping=$null
- while($ready.Elapsed.TotalSeconds -lt 420){try{$ping=Invoke-Relay ping '' 4;if($ping.version -eq '6.0.0-alpha.3.0'){break}}catch{if($launcher.HasExited){throw};$null=Resolve-Tree ([RelayBench.Native]::Snapshot()) $known};Start-Sleep -Seconds 1}
- if(!$ping -or $ping.version -ne '6.0.0-alpha.3.0'){throw 'Benchmark UI did not become ready'}
+ while($ready.Elapsed.TotalSeconds -lt 420){try{$ping=Invoke-Relay ping '' 4;if($ping.version -eq '6.0.0-alpha.3.0.1'){break}}catch{if($launcher.HasExited){throw};$null=Resolve-Tree ([RelayBench.Native]::Snapshot()) $known};Start-Sleep -Seconds 1}
+ if(!$ping -or $ping.version -ne '6.0.0-alpha.3.0.1'){throw 'Benchmark UI did not become ready'}
  Start-GpuWorker
  $report.fixture=Get-Content (Join-Path $run 'fixture.json') -Raw|ConvertFrom-Json
+ if($NativeComparison){try{$report.native_preflight=Invoke-NativePreflight}catch{$report.native_preflight=@{state='failed';error=$_.Exception.Message}};Write-Host ('Native integration preflight: '+$report.native_preflight.state)}
  Save-Json $report $path
  foreach($pass in 1..2){
  foreach($phase in @(Get-PendingPhases $phases $report.phases)){

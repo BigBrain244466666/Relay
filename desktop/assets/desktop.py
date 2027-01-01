@@ -34,6 +34,9 @@ webview.settings['ALLOW_DOWNLOADS'] = True
 webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
 webview.settings['OPEN_DEVTOOLS_IN_DEBUG'] = False
 class Bridge:
+    def native_output(self,action,value=None):
+        from native_output import bridge_command
+        return bridge_command(action,value)
     def music_folder(self,action='status'):
         # A web caller can request a native picker, never supply a filesystem path.
         from disk_library import LIBRARY
@@ -488,6 +491,9 @@ window.events.loaded += ready
 try:
     webview.start(gui='edgechromium' if os.name=='nt' else None, private_mode=False, storage_path=str(pathlib.Path(os.environ['RELAY_AUTO_DIR'])/'profile' if os.environ.get('RELAY_AUTO_DIR') else root/'desktop-profile'), debug=False)
 finally:
+    from native_output import SESSION
+    try:SESSION.stop()
+    except Exception as e:print("Native shutdown:",e,flush=True)
     import halo_live
     halo_live.shutdown()
     if _local_server is not None:

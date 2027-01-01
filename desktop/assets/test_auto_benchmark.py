@@ -34,8 +34,10 @@ class AutoTest(unittest.TestCase):
                         self.assertTrue(wire(port,req(1,'ping'))['result']['ok'])
                         self.assertFalse(wire(port,req(2,'prepare','evil'))['result']['ok'])
                         self.assertTrue(wire(port,req(3,'prepare','halo_integrated'))['result']['ok'])
-                        self.assertTrue(wire(port,req(4,'quit'))['result']['ok'])
-                        self.assertTrue(done.wait(2));self.assertEqual(len(calls),2)
+                        self.assertTrue(wire(port,req(4,'native_preflight'))['result']['ok'])
+                        self.assertTrue(wire(port,req(5,'native_preflight_status'))['result']['ok'])
+                        self.assertTrue(wire(port,req(6,'quit'))['result']['ok'])
+                        self.assertTrue(done.wait(2));self.assertEqual(len(calls),4)
                         self.assertFalse((root/'response.json').exists())
                     finally:server.shutdown();server.server_close()
 

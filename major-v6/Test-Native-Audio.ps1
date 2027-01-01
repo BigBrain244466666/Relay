@@ -5,7 +5,7 @@ $exe=Join-Path $PSScriptRoot 'relay-rust-audio.exe'
 if(!(Test-Path $exe)){throw 'Keep both executables in the extracted artifact.'}
 New-Item -ItemType Directory -Force $OutputDir|Out-Null
 $fixture=Join-Path ([IO.Path]::GetTempPath()) ('relay29-'+[Guid]::NewGuid().ToString('N')+'.wav')
-$report=[ordered]@{schema='relay-native-output-smoke-1';version='alpha.3.0';status='failed';checks=@();error=$null}
+$report=[ordered]@{schema='relay-native-output-smoke-1';version='alpha.3.0.1';status='failed';checks=@();error=$null}
 $p=$null
 function Read-Reply {
  $task=$p.StandardOutput.ReadLineAsync()

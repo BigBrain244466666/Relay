@@ -1,5 +1,7 @@
 import unittest, tempfile, pathlib, sys, textwrap
-from native_output import NativeSession
+from native_output import NativeSession,bridge_command
+from unittest.mock import patch
+import ast,os
 FAKE="""import sys,json,time
 print(json.dumps({'ok':True,'paused':True,'position':0,'duration':8}),flush=True)
 for line in sys.stdin:
@@ -53,4 +55,26 @@ class NativeOutputTests(unittest.TestCase):
         self.assertEqual(self.s.request('dsp',{'gain':1,'bass':1,'treble':1,'width':1,'reverb':0})['helper_pid'],first)
         with self.assertRaises(ValueError):self.s.request('dsp',{'gain':float('nan')})
         self.assertEqual(self.s.proc.pid,first)
+    def test_bridge_exposed_in_actual_desktop_class(self):
+        # Execute the exact Bridge class without booting WebView or touching user data.
+        tree=ast.parse(pathlib.Path(__file__).with_name('desktop.py').read_text(encoding='utf8'))
+        cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='Bridge')
+        ns={};exec(compile(ast.Module(body=[cls],type_ignores=[]),'desktop.py','exec'),ns)
+        with patch('native_output.SESSION',self.s):
+            b=ns['Bridge']()
+            with patch.dict(os.environ,{'RELAY_MIGRATION_ALPHA':'1','RELAY_RUST_AUDIO':str(self.root/'missing.exe')}):
+                self.assertFalse(b.native_output('available')['available'])
+                self.assertFalse(b.native_output('start',{'id':'x','local':False,'position':0})['ok'])
+                self.assertTrue(b.native_output('stop')['ok'])
+                self.assertFalse(b.native_output('start',{'path':'C:/secret'})['ok'])
+            self.s.start_file(self.root/'test.wav',0)
+            self.assertTrue(b.native_output('resume')['ok'])
+            err=b.native_output('seek',7)
+            self.assertFalse(err['ok']);self.assertFalse(err['session_alive'])
+            self.assertTrue(b.native_output('stop')['ok'])
+            self.s.start_file(self.root/'test.wav',0)
+            self.assertTrue(b.native_output('stop')['ok'])
+    def test_bridge_rejects_non_catalogue_actions(self):
+        for action,val in [('exec','x'),('open',{'path':'x'}),('prefetch',{'id':'a','local':False,'position':0,'path':'x'})]:
+            self.assertFalse(bridge_command(action,val,self.s)['ok'])
 if __name__=='__main__':unittest.main()

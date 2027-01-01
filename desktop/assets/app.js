@@ -2342,7 +2342,7 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
   if(!$("visualDialog").hidden)startVisual();
  }
  const bridge=()=>window.pywebview?.api?.native_output;
- const call=async(action,value=null)=>{const fn=bridge();if(!fn)throw Error('Native helper unavailable');const result=await fn(action,value);if(!result?.ok)throw Error(result?.error||'Native command failed');return result;};
+ const call=async(action,value=null)=>{const fn=bridge();if(!fn)throw Error('Native WebView bridge method missing');const result=await fn(action,value);if(!result?.ok){const e=Error(result?.error||'Native command failed');e.detail=result;throw e}return result;};
  function localTrack(){
   if(!current||audio!==localAudio||liveId||loadedId!==current.id)return null;
   const u=new URL(audio.src,location.href);
@@ -2407,11 +2407,40 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
   dialog.querySelector('[data-stop]').onclick=()=>finish('',false);
   try{await call('start',track);if(!active||closing)return;busy=false;await run('resume');if(typeof queue!=='undefined')await prefetchNext();poll()}catch(e){busy=false;await finish('Native audio fallback: '+e.message,wasPlaying)}
  }
- let autoBusy=false,autoRunning=false,autoTimer=null,autoStopPromise=null;
- async function autoPoll(){if(!autoRunning)return;try{if(!autoBusy){autoBusy=true;const r=await call('spectrum');if(autoRunning)publish(r);autoBusy=false}}catch(e){autoBusy=false;window.relay30State={error:e.message,received:performance.now()};autoRunning=false}if(autoRunning)autoTimer=setTimeout(autoPoll,50)}
- window.relay30AutoStop=()=>{if(autoStopPromise)return autoStopPromise;if(!autoRunning&&!window.relay29NativeActive)return Promise.resolve();autoRunning=false;clearTimeout(autoTimer);autoStopPromise=call('stop').then(()=>{window.relay29NativeActive=false;window.relay30State=null}).finally(()=>{autoStopPromise=null});return autoStopPromise};
- window.relay30AutoStart=async()=>{await window.relay30AutoStop();audio.pause();window.relay29NativeActive=true;await call('start',{id:'relay-auto-test-v1',local:false,position:0});await call('volume',.04);await call('resume');autoRunning=true;autoPoll()};
- window.relay30AutoSeek=async()=>{autoBusy=true;try{await call('seek',10);const r=await call('spectrum');publish(r)}finally{autoBusy=false}};
+ let autoBusy=false,autoRunning=false,autoTimer=null,autoStopPromise=null,autoOwned=false,autoEpoch=0;
+ let preflight={state:'not_run'};
+ async function autoPoll(epoch){if(!autoRunning||epoch!==autoEpoch)return;try{if(!autoBusy){autoBusy=true;const r=await call('spectrum');if(autoRunning&&epoch===autoEpoch)publish(r);autoBusy=false}}catch(e){autoBusy=false;if(epoch===autoEpoch){window.relay30State={error:e.message,received:performance.now()};autoRunning=false}}if(autoRunning&&epoch===autoEpoch)autoTimer=setTimeout(()=>autoPoll(epoch),50)}
+ function resetAuto(){autoOwned=false;window.relay29NativeActive=false;window.relay30State=null;autoBusy=false}
+ window.relay30AutoStop=()=>{
+  if(autoStopPromise)return autoStopPromise;
+  autoEpoch++;autoRunning=false;clearTimeout(autoTimer);
+  if(!autoOwned){resetAuto();return Promise.resolve()}
+  autoStopPromise=call('stop').then(resetAuto).finally(()=>{autoStopPromise=null});return autoStopPromise;
+ };
+ async function autoOpen(){
+  await window.relay30AutoStop();
+  const epoch=++autoEpoch;const ready=await call('available');if(epoch!==autoEpoch)throw Error('Native start cancelled');if(!ready.available){const e=Error(ready.reason||'Native helper not configured');e.detail=ready;throw e}
+  autoOwned=true;audio.pause();window.relay29NativeActive=true;
+  try{const r=await call('start',{id:'relay-auto-test-v1',local:false,position:0});if(epoch!==autoEpoch)throw Error('Native start cancelled');return {r,epoch,ready}}
+  catch(e){if(e.detail?.session_alive===false)resetAuto();await window.relay30AutoStop();throw e}
+ }
+ window.relay30AutoStart=async()=>{
+  try{const {epoch}=await autoOpen();await call('volume',.04);if(epoch!==autoEpoch)throw Error('Native start cancelled');await call('resume');if(epoch!==autoEpoch)throw Error('Native start cancelled');autoRunning=true;autoPoll(epoch)}
+  catch(e){await window.relay30AutoStop();throw e}
+ };
+ window.relay30AutoSeek=async()=>{const epoch=autoEpoch;autoBusy=true;try{await call('seek',10);const r=await call('spectrum');if(epoch===autoEpoch)publish(r)}finally{autoBusy=false}};
+ window.relay30PreflightStatus=()=>preflight;
+ window.relay30Preflight=()=>{
+  if(preflight.state==='running')return;
+  preflight={state:'running',bridge_exposed:typeof bridge()==='function'};
+  (async()=>{try{const {r,ready}=await autoOpen();preflight.diagnostics=ready;preflight.helper_pid=r.helper_pid;
+    if(!r.paused||r.playing||!(r.duration>0)||!r.helper_pid)throw Error('Native paused-open handshake invalid');
+    await window.relay30AutoStop();preflight.state='passed';
+   }catch(e){preflight.error=e.message;preflight.diagnostics=e.detail?.diagnostics||e.detail||preflight.diagnostics||null;
+    try{await window.relay30AutoStop()}catch(stopError){preflight.cleanup_error=stopError.message}
+    preflight.state='failed';
+   }})();
+ };
  window.relay29StopNative=()=>finish("Native output stopped after device or power change.",false);
  // Prevent standard player starts while native output owns the experiment.
  for(const el of [localAudio,directAudio])el.addEventListener('play',()=>{if(active){el.pause();finish('Normal player interrupted native experiment; stopped for safety.',false)}});
@@ -2441,7 +2470,7 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
   const cfg=phaseConfig[phase]||{},s=relay25Session;
   if(cfg.audio){const n=window.relay30State,sp=n?.spectrum,valid=!!(window.relay29NativeActive&&n?.playing&&sp&&performance.now()-n.received<250&&!document.hidden&&!$('visualDialog').hidden&&!raveReduced());return {ok:true,valid,transition,problem:problem||n?.error||null,phase,playing:!!n?.playing,time:n?.position||0,mode:'native-audio',ack:sp?.seq||0,pid:n?.helper_pid||null,fft_active:false,native_pcm_fft:!!sp,fft_compute_us:sp?.compute_us??null,window_center_estimate:sp?.window_center_estimate??null,width:innerWidth,height:innerHeight,dpr:devicePixelRatio,visual_fps:prefs.visualFPS||0,context_rate:sp?.sample_rate||null,starvation:n?.starvation||0};}
 
-  const playback=audio===localAudio&&current?.id==='relay-auto-test-v1'&&!audio.paused&&!audio.ended&&!audio.seeking&&audio.readyState>=2&&visualContext?.state==='running'&&!document.hidden&&!$('visualDialog').hidden&&!raveReduced();
+  const playback=!window.relay29NativeActive&&audio===localAudio&&current?.id==='relay-auto-test-v1'&&!audio.paused&&!audio.ended&&!audio.seeking&&audio.readyState>=2&&visualContext?.state==='running'&&!document.hidden&&!$('visualDialog').hidden&&!raveReduced();
   const native=!!(s&&s.mode===cfg.mode&&s.ack>0&&performance.now()-s.lastAck<600&&s.fft===!!cfg.fft&&s.lights===!!cfg.lights&&s.fast===!!cfg.fast&&(cfg.mode==='socket-integrated'?relay27IntegratedReady()&&!relay25HiddenStage:relay25HiddenStage)&&(!cfg.fft||(s.fftHandshake&&s.fftLast>0&&performance.now()-s.fftLast<1000)));
   const ok=playback&&(cfg.mode?native:!s&&!relay25HiddenStage)&&relay26Quiet===!!cfg.quiet&&relay27Trim===!!cfg.trim;
   return {ok:true,valid:!!ok,transition,problem,phase,playing:!!playback,time:audio.currentTime,mode:s?.mode||'browser',ack:s?.ack||0,pid:s?.pid||null,fft_active:!!s?.fft,fft_replies:s?.fftMs.length||0,hidden_stage:relay25HiddenStage,width:innerWidth,height:innerHeight,dpr:devicePixelRatio,visual_fps:prefs.visualFPS||0,context_rate:visualContext?.sampleRate||null,fft_fallbacks:s?.fftFallbacks||0,fft_handshake:!!s?.fftHandshake,fft_total_replies:s?.fftReplies||0,fft_age_ms:s?.fftLast?performance.now()-s.fftLast:null,fft_failure:s?.fftFailure||null,fft_pending:s?.fftPending?.id||null,fft_requests:s?.fftSeq||0,fft_analyser:s?.fftAnalyser||null,ack_age_ms:s?.lastAck?performance.now()-s.lastAck:null,ready_state:audio.readyState,paused:audio.paused,seeking:audio.seeking,ended:audio.ended,media_error:audio.error?.code||null,context_state:visualContext?.state||null,document_hidden:document.hidden,visual_hidden:$('visualDialog').hidden,reduced:raveReduced(),track:current?.id||null,quiet:relay26Quiet,trim:relay27Trim,fast:!!s?.fast,lights:!!s?.lights,failure,last_renderer:!s&&cfg.mode&&typeof relay25LastReport!=='undefined'&&relay25LastReport?{reason:relay25LastReport.reason,fft_failure:relay25LastReport.fft_failure,fft_requests:relay25LastReport.fft_requests,fft_replies:relay25LastReport.fft_replies}:null}
@@ -2472,8 +2501,10 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
   if(!enabled)return {ok:false,error:'Automation disabled'};
   try{
    switch(req.action){
-    case 'ping':return {ok:true,version:'6.0.0-alpha.3.0'};
-    case 'prepare':if(!Object.hasOwn(phaseConfig,req.phase)||transition)throw Error('Invalid or busy phase');prepare(req.phase);return {ok:true};
+    case 'ping':return {ok:true,version:'6.0.0-alpha.3.0.1'};
+    case 'native_preflight':if(transition||measure)throw Error('Transition busy');window.relay30Preflight();return {ok:true};
+    case 'native_preflight_status':return {ok:true,...window.relay30PreflightStatus()};
+    case 'prepare':if(!Object.hasOwn(phaseConfig,req.phase)||transition||window.relay30PreflightStatus?.().state==='running')throw Error('Invalid or busy phase');prepare(req.phase);return {ok:true};
     case 'status':return status();
     case 'seek':if(!status().valid)return {ok:true,accepted:false,status:status()};if(phaseConfig[phase]?.audio){window.relay30AutoSeek().catch(e=>{problem=e.message});return {ok:true,accepted:true}}audio.currentTime=10;return {ok:true,accepted:true};
     case 'measure':{

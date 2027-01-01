@@ -721,6 +721,7 @@ func main() {
 		os.Stdout = f
 		os.Stderr = f
 	}
+	fmt.Printf("Native audio discovery: launcher=%q helper=%q configured=%t\n", launcher, helper, os.Getenv("RELAY_RUST_AUDIO") != "")
 	openSplash()
 	if e := start(); e != nil {
 		closeSplash()
