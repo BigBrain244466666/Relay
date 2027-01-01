@@ -42,4 +42,15 @@ class NativeOutputTests(unittest.TestCase):
         self.s.start_file(self.root/'test.wav',0)
         self.assertIsNotNone(old.poll())
         self.assertIsNot(self.s.proc,old)
+    def test_persistent_mock_switch_seek_and_dsp(self):
+        first=self.s.start_file(self.root/'test.wav',0)['helper_pid']
+        for i in range(1000):
+            self.assertEqual(self.s.request('open',{'path':str(self.root/'test.wav'),'position':0})['helper_pid'],first)
+            if i%2==0:
+                self.assertEqual(self.s.request('seek',2)['helper_pid'],first)
+        self.assertEqual(self.s.request('prefetch',str(self.root/'test.wav'))['helper_pid'],first)
+        self.assertEqual(self.s.request('spectrum')['helper_pid'],first)
+        self.assertEqual(self.s.request('dsp',{'gain':1,'bass':1,'treble':1,'width':1,'reverb':0})['helper_pid'],first)
+        with self.assertRaises(ValueError):self.s.request('dsp',{'gain':float('nan')})
+        self.assertEqual(self.s.proc.pid,first)
 if __name__=='__main__':unittest.main()

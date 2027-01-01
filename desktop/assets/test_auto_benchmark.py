@@ -84,7 +84,7 @@ class AutoTest(unittest.TestCase):
         server=a.CommandServer(TOKEN,dispatch,lambda:None)
         t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
         try:
-            script=pathlib.Path(__file__).resolve().parents[2]/'audio-v6/benchmark/Test-SocketClient.ps1'
+            script=pathlib.Path(__file__).resolve().parents[2]/'major-v6/benchmark/Test-SocketClient.ps1'
             result=subprocess.run(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),str(server.server_address[1]),TOKEN],capture_output=True,text=True,timeout=90)
             print(result.stdout,result.stderr)
             self.assertEqual(result.returncode,0)

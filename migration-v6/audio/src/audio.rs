@@ -1,4 +1,5 @@
 //! Native output prototype. No system endpoint-volume writes.
+use crate::dsp::{Controls,Tap,DspSource,Params};
 use crate::streaming::{self, Cancel, StreamSource, Stats};
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink, Source};
 use std::{fs::File,io::{BufReader,BufRead},path::{Path,PathBuf},sync::{Arc,atomic::{AtomicU32,AtomicU64,Ordering}},time::{Duration,Instant}};
@@ -91,16 +92,16 @@ struct Prefetch {
 impl Drop for Prefetch { fn drop(&mut self) { streaming::cancel(&self.token); } }
 struct Engine {
     sink:Option<Sink>, output:Option<(OutputStream,OutputStreamHandle)>,
-    meter:Arc<AtomicU32>, first_pull:Arc<AtomicU64>, volume:f32, duration:f32,
+    meter:Arc<AtomicU32>, first_pull:Arc<AtomicU64>, volume:f32, speed:f32, duration:f32,
     source_path:Option<PathBuf>, known_duration:Option<Duration>,
     stream:Option<Arc<Stats>>, offset:f32, starvation_total:u64,
-    prefetch:Option<Prefetch>, retired:Vec<Arc<Stats>>,
+    prefetch:Option<Prefetch>, retired:Vec<Arc<Stats>>, controls:Arc<Controls>, tap:Option<Arc<Tap>>,
 }
 impl Engine {
     fn new()->Self { Self {
         sink:None,output:None,meter:Arc::new(AtomicU32::new(0)),first_pull:Arc::new(AtomicU64::new(0)),
-        volume:0.20,duration:0.0,source_path:None,known_duration:None,stream:None,offset:0.0,
-        starvation_total:0,prefetch:None,retired:vec![],
+        volume:0.20,speed:1.0,duration:0.0,source_path:None,known_duration:None,stream:None,offset:0.0,
+        starvation_total:0,prefetch:None,retired:vec![],controls:Arc::new(Controls::new()),tap:None,
     }}
     fn prefetch(&mut self,path:PathBuf) {
         if self.prefetch.as_ref().map(|p|p.path==path).unwrap_or(false) { return; }
@@ -134,17 +135,18 @@ impl Engine {
             }
         };
         if streaming::cancelled(request) { return Err(error("cancelled","Open superseded")); }
-        sink.pause(); sink.set_volume(self.volume.clamp(0.0,1.0));
+        sink.pause(); sink.set_volume(self.volume.clamp(0.0,1.0));sink.set_speed(self.speed);
         let shared=Arc::new(AtomicU32::new(0)); let first_pull=Arc::new(AtomicU64::new(0));
         let Prepared{source,duration,detected,offset,probe_ms,pcm_start_ms}=prepared;
+        let tap=Arc::new(Tap::new(match &source {AudioSource::Native(d)=>d.sample_rate(),AudioSource::Stream(d)=>d.sample_rate()}));
         let stream_stats=match source {
             AudioSource::Native(decoder)=>{
-                sink.append(Meter{inner:decoder.convert_samples::<f32>(),shared:shared.clone(),first_pull:first_pull.clone(),started,seen:false,sum:0.0,count:0,peak:0.0});
+                sink.append(Meter{inner:DspSource::new(decoder.convert_samples::<f32>(),self.controls.clone(),tap.clone()),shared:shared.clone(),first_pull:first_pull.clone(),started,seen:false,sum:0.0,count:0,peak:0.0});
                 None
             }
             AudioSource::Stream(src)=>{
                 let stats=src.stats.clone();
-                sink.append(Meter{inner:src,shared:shared.clone(),first_pull:first_pull.clone(),started,seen:false,sum:0.0,count:0,peak:0.0});
+                sink.append(Meter{inner:DspSource::new(src,self.controls.clone(),tap.clone()),shared:shared.clone(),first_pull:first_pull.clone(),started,seen:false,sum:0.0,count:0,peak:0.0});
                 Some(stats)
             }
         };
@@ -152,7 +154,7 @@ impl Engine {
         self.clear_track();
         if replacement.is_some(){self.output=replacement;}
         let streamed=stream_stats.is_some();
-        self.stream=stream_stats; self.source_path=Some(path.to_owned()); self.known_duration=duration;
+        self.tap=Some(tap);self.stream=stream_stats; self.source_path=Some(path.to_owned()); self.known_duration=duration;
         self.offset=offset; self.duration=duration.map(|d|d.as_secs_f32()).unwrap_or(0.0);
         if !paused { sink.play(); }
         self.meter=shared; self.first_pull=first_pull; self.sink=Some(sink);
@@ -166,7 +168,7 @@ impl Engine {
             self.retired.push(stats);
         }
         if let Some(s)=self.sink.take(){s.stop();}
-        self.source_path=None;self.known_duration=None;self.offset=0.0;self.duration=0.0;
+        self.tap=None;self.source_path=None;self.known_duration=None;self.offset=0.0;self.duration=0.0;
         self.meter.store(0,Ordering::Relaxed);self.first_pull.store(0,Ordering::Relaxed);
     }
     fn stop(&mut self){self.prefetch=None;self.clear_track();self.output=None;}
@@ -217,9 +219,9 @@ impl Engine {
 impl Drop for Engine {fn drop(&mut self){self.stop();}}
 
 #[derive(Clone,Default)]
-struct Snapshot { generation:u64, playing:bool, paused:bool, finished:bool, position:f32, duration:f32, level:f32, starvation:u64 }
+struct Snapshot { tap:Option<Arc<Tap>>, generation:u64, playing:bool, paused:bool, finished:bool, position:f32, duration:f32, level:f32, starvation:u64 }
 enum Command {
-    Open(u64,PathBuf,Cancel), OpenPaused(u64,PathBuf,f32,Cancel), Prefetch(PathBuf), Clear(u64), Stop(u64), Pause, Resume, Toggle, Volume(f32),
+    Open(u64,PathBuf,Cancel), OpenPaused(u64,PathBuf,f32,Cancel), Prefetch(PathBuf), Clear(u64), Stop(u64), Pause, Resume, Toggle, Volume(f32), Dsp(Params), Speed(f32),
     Seek(u64,f32,Cancel), Remove(PathBuf), Shutdown
 }
 enum Response { Open(u64,Result<OpenStats,OpenError>), Seek(u64,Result<f64,String>), StreamError(u64,String) }
@@ -253,7 +255,9 @@ impl Player {
                     }},
                     Some(Command::OpenPaused(id,path,offset,token))=>{if !streaming::cancelled(&token){
                         let started=Instant::now();
-                        let result=prepare(&path,offset,None,&token).and_then(|p|engine.install(&path,p,started,false,true,&token));
+                        let cached=if offset==0.0{engine.prefetch.take().and_then(|p|if p.path==path{p.rx.try_recv().ok().and_then(Result::ok)}else{None})}else{None};
+                        let prefetched=cached.is_some();
+                        let result=match cached{Some(p)=>Ok(p),None=>prepare(&path,offset,None,&token)}.and_then(|p|engine.install(&path,p,started,prefetched,true,&token));
                         generation=id;response=Some(Response::Open(id,result));
                     }},
                     Some(Command::Prefetch(path))=>engine.prefetch(path),
@@ -263,6 +267,8 @@ impl Player {
                     Some(Command::Resume)=>{if let Some(s)=&engine.sink{s.play()}},
                     Some(Command::Toggle)=>engine.toggle(),
                     Some(Command::Volume(v))=>engine.set_volume(v),
+                    Some(Command::Dsp(p))=>engine.controls.set(p),
+                    Some(Command::Speed(v))=>{engine.speed=v;if let Some(s)=&engine.sink{s.set_speed(v)}},
                     Some(Command::Seek(id,v,token))=>{if !streaming::cancelled(&token){let result=engine.seek(v,&token);generation=id;response=Some(Response::Seek(id,result));}},
                     Some(Command::Remove(p))=>engine.remove_fixture(p),
                     Some(Command::Shutdown)=>break,
@@ -270,7 +276,7 @@ impl Player {
                 }
                 if let Some(ms)=engine.take_first_pull_ms(){worker_pull.store((ms*1000.0) as u64+1,Ordering::Relaxed);}
                 if let Some(e)=engine.take_stream_error(){let _=responses.send(Response::StreamError(generation,e));ctx.request_repaint();}
-                let snap=Snapshot{generation,playing:engine.playing(),paused:engine.paused(),finished:engine.finished(),position:engine.position(),duration:engine.duration,level:engine.level(),starvation:engine.starvation()};
+                let snap=Snapshot{tap:engine.tap.clone(),generation,playing:engine.playing(),paused:engine.paused(),finished:engine.finished(),position:engine.position(),duration:engine.duration,level:engine.level(),starvation:engine.starvation()};
                 let finished=snap.finished;
                 if let Ok(mut state)=worker_shared.lock(){*state=snap;}
                 if let Some(r)=response{if responses.send(r).is_err(){break}}
@@ -319,10 +325,13 @@ impl Player {
     pub fn seeking(&self)->bool{self.seeking}
     pub fn take_open_result(&mut self)->Option<Result<OpenStats,OpenError>>{self.result.take()}
     pub fn take_seek_result(&mut self)->Option<Result<f64,String>>{self.seek_result.take()}
-    pub fn clear_track(&mut self){let id=self.next_request();let _=self.tx.send(Command::Clear(id));self.cached.playing=false;self.cached.paused=false;self.cached.finished=false;self.cached.position=0.0;self.duration=0.0;}
-    pub fn stop(&mut self){let id=self.next_request();let _=self.tx.send(Command::Stop(id));self.cached.playing=false;self.cached.paused=false;self.cached.finished=false;self.cached.position=0.0;self.duration=0.0;}
+    pub fn clear_track(&mut self){let id=self.next_request();let _=self.tx.send(Command::Clear(id));self.cached.playing=false;self.cached.paused=false;self.cached.finished=false;self.cached.position=0.0;self.cached.tap=None;self.duration=0.0;}
+    pub fn stop(&mut self){let id=self.next_request();let _=self.tx.send(Command::Stop(id));self.cached.playing=false;self.cached.paused=false;self.cached.finished=false;self.cached.position=0.0;self.cached.tap=None;self.duration=0.0;}
     pub fn remove_after_stop(&self,p:PathBuf){let _=self.tx.send(Command::Remove(p));}
     pub fn pause(&self){let _=self.tx.send(Command::Pause);}
+    pub fn configure(&self,p:Params){let _=self.tx.send(Command::Dsp(p));}
+    pub fn speed(&self,v:f32){let _=self.tx.send(Command::Speed(v));}
+    pub fn tap(&self)->Option<Arc<Tap>>{self.cached.tap.clone()}
     pub fn resume(&self){let _=self.tx.send(Command::Resume);}
     pub fn toggle(&self)->bool{if self.playing()||self.paused(){self.tx.send(Command::Toggle).is_ok()}else{false}}
     pub fn playing(&self)->bool{self.cached.playing}
@@ -454,4 +463,32 @@ fn pcm_gain(samples:&[i16])->f64{
 #[cfg(test)]mod gain_tests{
     use super::*;
     #[test]fn original_gain_contract(){assert!((pcm_gain(&vec![2294;8000])-2.0).abs()<0.01);assert!((pcm_gain(&vec![9175;8000])-0.5).abs()<0.01);assert_eq!(pcm_gain(&vec![0;8000]),1.0);}
+}
+
+
+#[cfg(test)]
+mod alpha30_stress {
+ use super::*;
+ #[test]
+ fn thousand_decoder_switches_and_five_hundred_seeks(){
+   let tmp=tempfile::tempdir().unwrap();
+   let paths:Vec<_>=(0..2).map(|i|tmp.path().join(format!("fixture-{i}.wav"))).collect();
+   for path in &paths {
+     let rate=8000u32;let samples=rate*2;let bytes=samples*2;
+     use std::io::Write;
+     let mut out=std::fs::File::create(path).unwrap();
+     out.write_all(b"RIFF").unwrap();out.write_all(&(36+bytes).to_le_bytes()).unwrap();out.write_all(b"WAVEfmt ").unwrap();
+     out.write_all(&16u32.to_le_bytes()).unwrap();out.write_all(&1u16.to_le_bytes()).unwrap();out.write_all(&1u16.to_le_bytes()).unwrap();out.write_all(&rate.to_le_bytes()).unwrap();out.write_all(&(rate*2).to_le_bytes()).unwrap();out.write_all(&2u16.to_le_bytes()).unwrap();out.write_all(&16u16.to_le_bytes()).unwrap();out.write_all(b"data").unwrap();out.write_all(&bytes.to_le_bytes()).unwrap();
+     out.write_all(&vec![0;bytes as usize]).unwrap();
+   }
+   let mut seeks=0;
+   for i in 0..1000{
+      let request=streaming::cancel_token();let prepared=prepare(&paths[i%2],0.,Some(Duration::from_secs(2)),&request).unwrap();
+      match prepared.source{
+        AudioSource::Native(mut decoder)=>{if i%2==0{decoder.try_seek(Duration::from_millis(500)).unwrap();seeks+=1;}assert!(decoder.next().is_some());},
+        _=>panic!("WAV fixture should use a native decoder")
+      }
+   }
+   assert_eq!(seeks,500);
+ }
 }

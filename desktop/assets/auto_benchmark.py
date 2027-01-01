@@ -24,7 +24,7 @@ def setup():
     with fixture.open("rb") as f:LIBRARY.save({"id":TRACK["id"],"track":TRACK,"mime":"audio/wav","used":0},f,fixture.stat().st_size)
     (root/"fixture.json").write_text(json.dumps({"fixture":"synthetic-test-signal-v1","sha256":hashlib.sha256(fixture.read_bytes()).hexdigest(),"duration":85,"rate":24000}),encoding="utf8")
 ACTIONS={"ping","prepare","status","seek","measure","end","parity","finish","quit"}
-PHASES={"halo_browser","halo_rust_quiet","halo_trim","halo_fft","halo_fft_fast","halo_native_lights","halo_integrated","halo_browser_repeat"}
+PHASES={"halo_browser","halo_rust_quiet","halo_trim","halo_fft","halo_fft_fast","halo_native_lights","halo_integrated","halo_native_audio","halo_browser_repeat"}
 
 MAX_REQUEST=4096
 MAX_RESPONSE=8*1024*1024

@@ -1,7 +1,10 @@
+mod dsp;
+mod fft;
 mod session;
 mod audio;
 mod streaming;
 mod metadata;
+mod metadata_cache;
 mod resources;
 use std::io::{Read,Write};
 fn run()->Result<(),String>{
