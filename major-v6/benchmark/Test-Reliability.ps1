@@ -1,5 +1,6 @@
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/Core.ps1"
+. "$PSScriptRoot/Telemetry.ps1"
 function Check([bool]$ok,[string]$name){if(!$ok){throw "FAIL: $name"};Write-Host "PASS: $name"}
 $default=& "$PSScriptRoot/Automatic.ps1" -SelfTest
 Check ($default -eq (Join-Path $PSScriptRoot 'reports')) 'PS5.1 default output path after parameter binding'
@@ -37,3 +38,4 @@ $new=[pscustomobject]@{id='b';status='completed';previous_attempt=$old[1]}
 $merged=@(Update-PhaseResults $old $new)
 Check ($merged.Count -eq 3 -and $merged[0] -eq $old[0] -and $merged[2] -eq $old[2] -and $merged[1].previous_attempt.status -eq 'failed') 'Successful phases preserved; failed attempt retained'
 Check (@(Get-PendingPhases @('a','b','c') $merged).Count -eq 0) 'No completed phase repeated'
+

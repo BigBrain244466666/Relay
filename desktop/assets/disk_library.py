@@ -1,5 +1,5 @@
 """User-owned audio files and a durable SQLite index, separate from app/profile updates."""
-import hashlib, json, os, re, sqlite3, tempfile, threading
+import hashlib, json, os, re, sqlite3, tempfile, threading, subprocess
 from pathlib import Path
 from contextlib import closing
 
@@ -58,10 +58,27 @@ class DiskLibrary:
     def row(r):
         id,name,sha,size,mime,metadata,used=r
         return dict(id=id,track=json.loads(metadata),size=size,mime=mime,used=used,sha256=sha,native=True)
+    def _native_rows(self):
+        # Opt-in migration only. The Rust reader cannot mutate SQLite. Legacy
+        # validates every file and remains authoritative for all changes.
+        helper=os.environ.get('RELAY_RUST_AUDIO','')
+        if os.environ.get('RELAY_MIGRATION_ALPHA')!='1' or os.environ.get('RELAY_NATIVE_LIBRARY')!='1' or not helper or not Path(helper).is_absolute():return None
+        try:
+            result=subprocess.run([helper,'library-list',str(self.root/'library.sqlite')],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=5,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            if result.returncode or len(result.stdout)>8*1024*1024+1024:return None
+            data=json.loads(result.stdout)
+            if data.get('ok') is not True or not isinstance(data.get('rows'),list):return None
+            rows=[]
+            for row in data['rows']:
+                if not isinstance(row,list) or len(row)!=7 or not isinstance(row[5],dict):return None
+                row[5]=json.dumps(row[5],ensure_ascii=False,allow_nan=False);rows.append(row)
+            return rows
+        except (OSError,ValueError,TypeError,AttributeError,subprocess.TimeoutExpired):return None
     def list(self):
         with self.lock, closing(self.connect()) as db:
             out=[];missing=[]
-            for r in db.execute('SELECT * FROM tracks ORDER BY used DESC'):
+            rows=self._native_rows()
+            for r in (rows if rows is not None else db.execute('SELECT * FROM tracks ORDER BY used DESC')):
                 try:
                     if self._path(r[1],db).stat().st_size!=r[3]:raise OSError('size mismatch')
                     out.append(self.row(r))

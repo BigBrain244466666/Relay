@@ -1,5 +1,13 @@
 """Bounded native-output experiment. Only catalogue IDs cross the WebView bridge."""
-import json, math, os, pathlib, queue, subprocess, threading
+import json, math, os, pathlib, queue, subprocess, threading, base64, struct
+
+def compact_spectrum(value):
+    q=value.get("spectrum")
+    if isinstance(q,dict):
+        bins=q.get("db10")
+        if isinstance(bins,list) and len(bins)==1024 and all(type(x) is int and -32768<=x<=32767 for x in bins):
+            q=dict(q);q["db10_le"]=base64.b64encode(struct.pack("<1024h",*bins)).decode("ascii");del q["db10"];value=dict(value,spectrum=q)
+    return value
 class NativeSession:
     def __init__(self, command=None):
         self.command=command
@@ -91,7 +99,7 @@ class NativeSession:
             if not self.proc:raise RuntimeError('No native session')
             try:
                 self.proc.stdin.write((json.dumps({'action':action,'value':value})+'\n').encode('utf8'));self.proc.stdin.flush()
-                return self._read(18 if action in ('seek','open','metadata') else 3)
+                return self._read(18 if action in ('seek','open','metadata','speed') else 3)
             except Exception as exc:
                 raise self._fail(exc) from exc
     def start(self,ident,local,offset,operation="start"):
@@ -121,7 +129,8 @@ def bridge_command(action,value=None,session=None):
             return session.start(value['id'],value['local'],value['position'],action)
         if action not in ('status','spectrum','pause','resume','seek','volume','dsp','speed','metadata'):
             raise ValueError('Invalid native action')
-        return session.request(action,value)
+        result=session.request(action,value)
+        return compact_spectrum(result) if action=="spectrum" else result
     except Exception as exc:
         # Report a confirmed stopped session, not merely an exception; browser must
         # not resume if termination could not be established.

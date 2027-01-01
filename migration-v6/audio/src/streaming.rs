@@ -124,12 +124,17 @@ pub struct StreamSource {
 }
 impl StreamSource {
     pub fn start(path: &Path, offset: f32, duration: Option<Duration>, request: &Cancel) -> Result<Self, String> {
+        Self::start_tempo(path,offset,duration,request,1.0)
+    }
+    pub fn start_tempo(path: &Path, offset: f32, duration: Option<Duration>, request: &Cancel, tempo:f32) -> Result<Self,String> {
+        if !tempo.is_finite() || !(0.5..=2.0).contains(&tempo){return Err("Invalid tempo".into())}
         if cancelled(request) { return Err("Cancelled".into()); }
         let mut cmd = command("ffmpeg")?;
         cmd.args(["-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file,pipe"]);
         if offset > 0.0 { cmd.arg("-ss").arg(format!("{offset:.3}")); }
-        cmd.arg("-i").arg(path).args(["-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "2", "-ar", "48000",
-            "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"]);
+        cmd.arg("-i").arg(path).args(["-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "2", "-ar", "48000"]);
+        if tempo != 1.0 {cmd.arg("-af").arg(format!("atempo={tempo:.6}"));}
+        cmd.args(["-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"]);
         let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| e.to_string())?;
         let registration=crate::resources::Guard::new(child.id(),"ffmpeg");
         let Some(stdout) = child.stdout.take() else { let _=child.kill(); let _=child.wait(); return Err("Missing PCM pipe".into()); };
@@ -209,7 +214,7 @@ impl StreamSource {
                 Err(mpsc::RecvTimeoutError::Disconnected)=>break,
             }
         }
-        let remaining = duration.map(|d| d.saturating_sub(Duration::from_secs_f32(offset.max(0.0))));
+        let remaining = duration.map(|d| d.saturating_sub(Duration::from_secs_f32(offset.max(0.0))).div_f32(tempo));
         Ok(Self { rx, block: first, index: 0, silence_right: false, duration: remaining, stats })
     }
 }

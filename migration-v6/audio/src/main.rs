@@ -5,6 +5,7 @@ mod audio;
 mod streaming;
 mod metadata;
 mod metadata_cache;
+mod library;
 mod resources;
 use std::io::{Read,Write};
 fn run()->Result<(),String>{
@@ -17,6 +18,7 @@ fn run()->Result<(),String>{
         let gain=audio::prefix_gain(file.path())?;
         println!("{}",serde_json::json!({"gain":gain}));return Ok(())
     }
+    if sub=="library-list"{return library::run()}
     if sub=="session"{return session::run()}
     if sub=="preview"{
         let path=std::env::args_os().nth(2).ok_or("Choose a local audio file")?;

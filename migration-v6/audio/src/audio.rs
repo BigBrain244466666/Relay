@@ -60,13 +60,16 @@ fn prepare(path:&Path, offset:f32, known:Option<Duration>, request:&Cancel) -> R
     prepare_backend(path,offset,known,request,false)
 }
 fn prepare_backend(path:&Path, offset:f32, known:Option<Duration>, request:&Cancel, force_stream:bool) -> Result<Prepared, OpenError> {
+    prepare_tempo(path,offset,known,request,force_stream,1.0)
+}
+fn prepare_tempo(path:&Path, offset:f32, known:Option<Duration>, request:&Cancel, force_stream:bool, tempo:f32)->Result<Prepared,OpenError>{
     if streaming::cancelled(request) { return Err(error("cancelled","Open superseded")); }
     let file=File::open(path).map_err(|e|error("file_open",e.to_string()))?;
     let mut reader=BufReader::new(file);
     let hint=reader.fill_buf().map(container_hint).map_err(|e|error("file_read",e.to_string()))?;
     // Always route EBML and Ogg Opus by actual content; use the native decoder for
     // everything it can handle, with FFmpeg streaming as the compatibility fallback.
-    let native_error = if !force_stream && offset==0.0 && !matches!(hint,"ebml_webm_or_mkv"|"ogg_opus") {
+    let native_error = if tempo==1.0 && !force_stream && offset==0.0 && !matches!(hint,"ebml_webm_or_mkv"|"ogg_opus") {
         let decoded = safe_decode(reader);
         match decoded {
             Ok(decoder)=> {
@@ -82,7 +85,7 @@ fn prepare_backend(path:&Path, offset:f32, known:Option<Duration>, request:&Canc
     } else { None };
     let probe_start=Instant::now();let duration=known.or_else(||streaming::probe(path,request));
     let probe_ms=probe_start.elapsed().as_secs_f64()*1000.0;let pcm_start=Instant::now();
-    let src=StreamSource::start(path,offset,duration,request)
+    let src=StreamSource::start_tempo(path,offset,duration,request,tempo)
         .map_err(|e|error("stream_decoder",format!("container={hint}; {}{e}",native_error.map(|n|format!("native={n}; ")).unwrap_or_default())))?;
     Ok(Prepared{source:AudioSource::Stream(src),duration,detected:hint,offset,probe_ms,pcm_start_ms:pcm_start.elapsed().as_secs_f64()*1000.0})
 }
@@ -107,8 +110,8 @@ impl Engine {
         if self.prefetch.as_ref().map(|p|p.path==path).unwrap_or(false) { return; }
         self.prefetch=None;
         let token=streaming::cancel_token(); let worker_token=token.clone();
-        let (tx,rx)=std::sync::mpsc::channel(); let p=path.clone();
-        std::thread::spawn(move|| { let _=tx.send(prepare(&p,0.0,None,&worker_token)); });
+        let (tx,rx)=std::sync::mpsc::channel(); let p=path.clone();let tempo=self.speed;
+        std::thread::spawn(move|| { let _=tx.send(prepare_tempo(&p,0.0,None,&worker_token,false,tempo)); });
         self.prefetch=Some(Prefetch{path,token,rx});
     }
     fn open(&mut self,path:&Path,request:&Cancel)->Result<OpenStats,OpenError> {
@@ -117,7 +120,7 @@ impl Engine {
             if p.path.as_path()==path { p.rx.try_recv().ok().and_then(Result::ok) } else { None }
         });
         let prefetched=cached.is_some();
-        let prepared=match cached { Some(p)=>p, None=>prepare(path,0.0,None,request)? };
+        let prepared=match cached { Some(p)=>p, None=>prepare_tempo(path,0.0,None,request,false,self.speed)? };
         self.install(path,prepared,started,prefetched,false,request)
     }
     fn install(&mut self,path:&Path,prepared:Prepared,started:Instant,prefetched:bool,paused:bool,request:&Cancel)->Result<OpenStats,OpenError> {
@@ -135,7 +138,7 @@ impl Engine {
             }
         };
         if streaming::cancelled(request) { return Err(error("cancelled","Open superseded")); }
-        sink.pause(); sink.set_volume(self.volume.clamp(0.0,1.0));sink.set_speed(self.speed);
+        sink.pause(); sink.set_volume(self.volume.clamp(0.0,1.0));sink.set_speed(1.0);
         let shared=Arc::new(AtomicU32::new(0)); let first_pull=Arc::new(AtomicU64::new(0));
         let Prepared{source,duration,detected,offset,probe_ms,pcm_start_ms}=prepared;
         let tap=Arc::new(Tap::new(match &source {AudioSource::Native(d)=>d.sample_rate(),AudioSource::Stream(d)=>d.sample_rate()}));
@@ -196,7 +199,7 @@ impl Engine {
     fn finished(&self)->bool{self.sink.as_ref().map(Sink::empty).unwrap_or(false)}
     fn set_volume(&mut self,value:f32){self.volume=value.clamp(0.0,1.0);if let Some(s)=&self.sink{s.set_volume(self.volume)}}
     fn position(&self)->f32{
-        if let Some(s)=&self.stream {self.offset+s.consumed_samples.load(Ordering::Relaxed) as f32/(streaming::RATE as f32*streaming::CHANNELS as f32)}
+        if let Some(s)=&self.stream {self.offset+s.consumed_samples.load(Ordering::Relaxed) as f32*self.speed/(streaming::RATE as f32*streaming::CHANNELS as f32)}
         else{self.sink.as_ref().map(|s|s.get_pos().as_secs_f32()).unwrap_or(0.0)}
     }
     fn seek(&mut self,seconds:f32,request:&Cancel)->Result<f64,String>{
@@ -209,19 +212,29 @@ impl Engine {
         if !matches!(native_seek,Some(Ok(()))){
             let path=self.source_path.clone().ok_or("Nothing playing")?;
             let paused=self.paused();
-            let prepared=prepare_backend(&path,pos,self.known_duration,request,true).map_err(|e|e.to_string())?;
+            let prepared=prepare_tempo(&path,pos,self.known_duration,request,true,self.speed).map_err(|e|e.to_string())?;
             self.install(&path,prepared,started,false,paused,request).map_err(|e|e.to_string())?;
         }
         Ok(started.elapsed().as_secs_f64()*1000.0)
+    }
+    fn change_speed(&mut self,tempo:f32,request:&Cancel)->Result<f64,String>{
+        if !tempo.is_finite()||!(0.5..=2.0).contains(&tempo){return Err("Invalid tempo".into())}
+        if tempo==self.speed{return Ok(0.0)}
+        let started=Instant::now();let path=self.source_path.clone().ok_or("Nothing playing")?;
+        let pos=self.position();let paused=self.paused();
+        self.pause();
+        let p=prepare_tempo(&path,pos,self.known_duration,request,true,tempo).map_err(|e|e.to_string())?;
+        self.install(&path,p,started,false,paused,request).map_err(|e|e.to_string())?;
+        self.speed=tempo;self.prefetch=None;Ok(started.elapsed().as_secs_f64()*1000.0)
     }
     fn level(&self)->f32{f32::from_bits(self.meter.load(Ordering::Relaxed)).clamp(0.0,1.0)}
 }
 impl Drop for Engine {fn drop(&mut self){self.stop();}}
 
 #[derive(Clone,Default)]
-struct Snapshot { tap:Option<Arc<Tap>>, generation:u64, playing:bool, paused:bool, finished:bool, position:f32, duration:f32, level:f32, starvation:u64 }
+struct Snapshot { tap:Option<Arc<Tap>>, generation:u64, playing:bool, paused:bool, finished:bool, position:f32, duration:f32, level:f32, starvation:u64, tempo:f32 }
 enum Command {
-    Open(u64,PathBuf,Cancel), OpenPaused(u64,PathBuf,f32,Cancel), Prefetch(PathBuf), Clear(u64), Stop(u64), Pause, Resume, Toggle, Volume(f32), Dsp(Params), Speed(f32),
+    Open(u64,PathBuf,Cancel), OpenPaused(u64,PathBuf,f32,Cancel), Prefetch(PathBuf), Clear(u64), Stop(u64), Pause, Resume, Toggle, Volume(f32), Dsp(Params), Speed(u64,f32,Cancel),
     Seek(u64,f32,Cancel), Remove(PathBuf), Shutdown
 }
 enum Response { Open(u64,Result<OpenStats,OpenError>), Seek(u64,Result<f64,String>), StreamError(u64,String) }
@@ -257,7 +270,7 @@ impl Player {
                         let started=Instant::now();
                         let cached=if offset==0.0{engine.prefetch.take().and_then(|p|if p.path==path{p.rx.try_recv().ok().and_then(Result::ok)}else{None})}else{None};
                         let prefetched=cached.is_some();
-                        let result=match cached{Some(p)=>Ok(p),None=>prepare(&path,offset,None,&token)}.and_then(|p|engine.install(&path,p,started,prefetched,true,&token));
+                        let result=match cached{Some(p)=>Ok(p),None=>prepare_tempo(&path,offset,None,&token,false,engine.speed)}.and_then(|p|engine.install(&path,p,started,prefetched,true,&token));
                         generation=id;response=Some(Response::Open(id,result));
                     }},
                     Some(Command::Prefetch(path))=>engine.prefetch(path),
@@ -268,7 +281,7 @@ impl Player {
                     Some(Command::Toggle)=>engine.toggle(),
                     Some(Command::Volume(v))=>engine.set_volume(v),
                     Some(Command::Dsp(p))=>engine.controls.set(p),
-                    Some(Command::Speed(v))=>{engine.speed=v;if let Some(s)=&engine.sink{s.set_speed(v)}},
+                    Some(Command::Speed(id,v,token))=>{if !streaming::cancelled(&token){let result=engine.change_speed(v,&token);generation=id;response=Some(Response::Seek(id,result));}},
                     Some(Command::Seek(id,v,token))=>{if !streaming::cancelled(&token){let result=engine.seek(v,&token);generation=id;response=Some(Response::Seek(id,result));}},
                     Some(Command::Remove(p))=>engine.remove_fixture(p),
                     Some(Command::Shutdown)=>break,
@@ -276,7 +289,7 @@ impl Player {
                 }
                 if let Some(ms)=engine.take_first_pull_ms(){worker_pull.store((ms*1000.0) as u64+1,Ordering::Relaxed);}
                 if let Some(e)=engine.take_stream_error(){let _=responses.send(Response::StreamError(generation,e));ctx.request_repaint();}
-                let snap=Snapshot{tap:engine.tap.clone(),generation,playing:engine.playing(),paused:engine.paused(),finished:engine.finished(),position:engine.position(),duration:engine.duration,level:engine.level(),starvation:engine.starvation()};
+                let snap=Snapshot{tap:engine.tap.clone(),generation,playing:engine.playing(),paused:engine.paused(),finished:engine.finished(),position:engine.position(),duration:engine.duration,level:engine.level(),starvation:engine.starvation(),tempo:engine.speed};
                 let finished=snap.finished;
                 if let Ok(mut state)=worker_shared.lock(){*state=snap;}
                 if let Some(r)=response{if responses.send(r).is_err(){break}}
@@ -330,7 +343,7 @@ impl Player {
     pub fn remove_after_stop(&self,p:PathBuf){let _=self.tx.send(Command::Remove(p));}
     pub fn pause(&self){let _=self.tx.send(Command::Pause);}
     pub fn configure(&self,p:Params){let _=self.tx.send(Command::Dsp(p));}
-    pub fn speed(&self,v:f32){let _=self.tx.send(Command::Speed(v));}
+    pub fn speed(&mut self,v:f32)->Result<(),String>{let id=self.next_request();self.tx.send(Command::Speed(id,v,self.request.clone())).map_err(|e|e.to_string())?;self.seeking=true;Ok(())}
     pub fn tap(&self)->Option<Arc<Tap>>{self.cached.tap.clone()}
     pub fn resume(&self){let _=self.tx.send(Command::Resume);}
     pub fn toggle(&self)->bool{if self.playing()||self.paused(){self.tx.send(Command::Toggle).is_ok()}else{false}}
@@ -338,6 +351,8 @@ impl Player {
     pub fn paused(&self)->bool{self.cached.paused}
     pub fn finished(&self)->bool{!self.opening&&!self.seeking&&self.cached.finished}
     pub fn position(&self)->f32{self.cached.position}
+    pub fn tempo(&self)->f32{self.cached.tempo.max(0.5)}
+    pub fn generation(&self)->u64{self.cached.generation}
     pub fn level(&self)->f32{self.cached.level}
     pub fn starvation_frames(&self)->u64{self.cached.starvation}
     pub fn set_volume(&mut self,v:f32){self.volume=v.clamp(0.0,1.0);let _=self.tx.send(Command::Volume(self.volume));}

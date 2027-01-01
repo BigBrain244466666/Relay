@@ -2336,8 +2336,9 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
  let active=false,busy=false,closing=false,dialog=null,timer=null,track=null,last=0,wasPlaying=false,previous=null;
  const bins=new Float32Array(1024),bytes=new Uint8Array(1024);
  function publish(r){
-  const q=r.spectrum;let sp=null;
-  if(q&&Array.isArray(q.db10)&&q.db10.length===1024&&q.sample_rate>0&&q.db10.every(Number.isFinite)){for(let i=0;i<1024;i++){bins[i]=q.db10[i]/10;bytes[i]=Math.max(0,Math.min(255,Math.floor(255*(bins[i]+100)/70)))}sp={db:bins,bytes,sample_rate:q.sample_rate,seq:q.seq,position:q.position,window_center_estimate:q.window_center_estimate,compute_us:q.compute_us};}
+  const q=r.spectrum;let sp=null;let db=q?.db10;
+    if(q?.db10_le&&typeof atob==="function"){try{const raw=atob(q.db10_le);if(raw.length===2048){const view=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer);db=Array.from({length:1024},(_,i)=>view.getInt16(i*2,true));}}catch{db=null}}
+  if(q&&Array.isArray(db)&&db.length===1024&&q.sample_rate>0&&db.every(Number.isFinite)){for(let i=0;i<1024;i++){bins[i]=db[i]/10;bytes[i]=Math.max(0,Math.min(255,Math.floor(255*(bins[i]+100)/70)))}sp={db:bins,bytes,sample_rate:q.sample_rate,seq:q.seq,position:q.position,window_center_estimate:q.window_center_estimate,compute_us:q.compute_us};}
   window.relay30State={...r,spectrum:sp,received:performance.now()};
   if(!$("visualDialog").hidden)startVisual();
  }
@@ -2370,17 +2371,17 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
   }catch(e){busy=false;await finish('Native audio fallback: '+e.message,wasPlaying);return}
   busy=false;
  }
- function poll(){if(!active||closing)return;run('spectrum').finally(()=>{if(active&&!closing)timer=setTimeout(poll,50)})}
+ function poll(){if(!active||closing)return;run($('visualDialog').hidden?'status':'spectrum').finally(()=>{if(active&&!closing)timer=setTimeout(poll,$('visualDialog').hidden?250:50)})}
  async function open(){
   if(active)return;
   if(powerHold){toast("Playback held. Check audio output first.");return}
   track=localTrack();if(!track){toast('Select a saved or scanned local track first.');return}
-  if(!confirm('Try experimental native output? Native EQ, gain, stereo width, reverb and Halo are experimental. Pitch-preserving speed, crossfade and full device protection remain in normal playback. Native volume is capped at 20%.'))return;
+  if(!confirm('Try experimental native output? Native EQ, gain, stereo width, reverb and Halo are experimental. Pitch-preserving tempo uses FFmpeg streaming; crossfade and full device protection remain in normal playback. Native volume is capped at 20%.'))return;
   previous=audio;wasPlaying=!audio.paused;last=track.position;active=true;window.relay29NativeActive=true;busy=true;
   window.relayCrossfadeStop?.();window.relayStudioStop?.();audio.pause();levelGeneration++;cancelAnimationFrame(visualFrame);visualFrame=0;releaseVisualSurfaces(true);
   $('visualMoreDialog')?.close();
   dialog=document.createElement('dialog');
-  dialog.innerHTML='<div class="dialog-head"><h2>Native audio experiment</h2></div><p>Rust streaming output. Native PCM spectrum feeds the original Halo behind this dialog. Normal Relay restores full effects.</p><p data-message>Opening local track...</p><p data-tags></p><input type="range" data-seek min="0" max="1" step="0.1" disabled aria-label="Native position"><div class="transport"><button data-pause>Pause</button><button data-resume>Play</button><label>Volume <input data-volume type="range" min="0" max="0.2" step="0.01" value="0.15"></label></div><div data-dsp></div><label>Speed (changes pitch) <input data-speed type="range" min="0.5" max="2" step="0.05" value="1"></label><button data-next>Next local queue track</button><button data-meta>Read native tags</button><button data-return class="primary">Return to normal playback</button><button data-stop>Stop native output</button>';
+  dialog.innerHTML='<div class="dialog-head"><h2>Native audio experiment</h2></div><p>Rust streaming output. Native PCM spectrum feeds the original Halo behind this dialog. Normal Relay restores full effects.</p><p data-message>Opening local track...</p><p data-tags></p><input type="range" data-seek min="0" max="1" step="0.1" disabled aria-label="Native position"><div class="transport"><button data-pause>Pause</button><button data-resume>Play</button><label>Volume <input data-volume type="range" min="0" max="0.2" step="0.01" value="0.15"></label></div><div data-dsp></div><label>Speed (preserves pitch) <input data-speed type="range" min="0.5" max="2" step="0.05" value="1"></label><button data-next>Next local queue track</button><button data-meta>Read native tags</button><button data-return class="primary">Return to normal playback</button><button data-stop>Stop native output</button>';
   document.body.append(dialog);dialog.showModal();
   dialog.addEventListener('cancel',e=>{e.preventDefault();finish('',false)});
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
@@ -2501,7 +2502,7 @@ if(typeof document.querySelector==='function'&&document.querySelector('body > na
   if(!enabled)return {ok:false,error:'Automation disabled'};
   try{
    switch(req.action){
-    case 'ping':return {ok:true,version:'6.0.0-alpha.3.0.1'};
+    case 'ping':return {ok:true,version:'6.0.0-alpha.3.1'};
     case 'native_preflight':if(transition||measure)throw Error('Transition busy');window.relay30Preflight();return {ok:true};
     case 'native_preflight_status':return {ok:true,...window.relay30PreflightStatus()};
     case 'prepare':if(!Object.hasOwn(phaseConfig,req.phase)||transition||window.relay30PreflightStatus?.().state==='running')throw Error('Invalid or busy phase');prepare(req.phase);return {ok:true};

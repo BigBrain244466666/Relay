@@ -15,7 +15,7 @@ impl Spectrum {
     let reset=self.tap.as_ref().map_or(true,|t|!Arc::ptr_eq(t,&tap))||self.epoch!=epoch;
     if reset||seq!=self.seq{
       let start=Instant::now();let db=self.analyzer.analyze(&pcm,reset);
-      self.cached=Some(json!({"seq":seq,"epoch":epoch,"sample_rate":tap.rate,"position":p.position(),"window_center_estimate":(p.position()-1024.0/tap.rate.max(1) as f32).max(0.0),"compute_us":start.elapsed().as_micros().min(u64::MAX as u128) as u64,"db10":db.iter().map(|v|(v*10.).round() as i16).collect::<Vec<_>>()}));
+      self.cached=Some(json!({"seq":seq,"epoch":epoch,"clock_generation":p.generation(),"sample_rate":tap.rate,"position":p.position(),"window_center_estimate":(p.position()-1024.0*p.tempo()/tap.rate.max(1) as f32).max(0.0),"compute_us":start.elapsed().as_micros().min(u64::MAX as u128) as u64,"db10":db.iter().map(|v|(v*10.).round() as i16).collect::<Vec<_>>()}));
       self.tap=Some(tap);self.epoch=epoch;self.seq=seq;
     }
     self.cached.clone()
@@ -27,7 +27,7 @@ fn parameters(v:&Value)->Result<Params,String>{
 }
 fn status(p:&mut Player)->Value{
     p.refresh();
-    json!({"ok":true,"position":p.position(),"duration":p.duration,"playing":p.playing(),"paused":p.paused(),"finished":p.finished(),"starvation":p.starvation_frames(),"level":p.level(),"error":p.stream_error.take()})
+    json!({"ok":true,"position":p.position(),"clock_generation":p.generation(),"tempo":p.tempo(),"duration":p.duration,"playing":p.playing(),"paused":p.paused(),"finished":p.finished(),"starvation":p.starvation_frames(),"level":p.level(),"error":p.stream_error.take()})
 }
 fn wait_operation(p:&mut Player,seek:bool)->Result<(),String>{
     let until=Instant::now()+Duration::from_secs(15);
@@ -64,7 +64,7 @@ pub fn run()->Result<(),String>{
         let result=match cmd{
             "status"|"spectrum"=>Ok(()),
             "dsp"=>parameters(&request["value"]).map(|v|p.configure(v)),
-            "speed"=>request["value"].as_f64().filter(|v|v.is_finite()&&*v>=0.5&&*v<=2.).ok_or("Invalid speed".to_owned()).map(|v|p.speed(v as f32)),
+            "speed"=>request["value"].as_f64().filter(|v|v.is_finite()&&*v>=0.5&&*v<=2.).ok_or("Invalid speed".to_owned()).and_then(|v|p.speed(v as f32)).and_then(|_|wait_operation(&mut p,true)),
             "metadata"=>{reply(json!({"ok":true,"metadata":crate::metadata_cache::lookup(&path)}))?;continue},
             "open"=>{let next=request["value"]["path"].as_str().map(PathBuf::from).ok_or("Missing path".to_owned());let pos=request["value"]["position"].as_f64().filter(|v|v.is_finite()&&*v>=0.&&*v<=1e9).ok_or("Invalid position".to_owned());next.and_then(|next|pos.and_then(|v|{p.pause();p.request_paused(&next,v as f32)?;wait_operation(&mut p,false)?;path=next;Ok(())}))},
             "prefetch"=>request["value"].as_str().map(|v|p.prefetch(&PathBuf::from(v))).ok_or("Invalid prefetch path".to_owned()),

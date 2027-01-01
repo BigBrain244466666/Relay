@@ -1,24 +1,5 @@
 {
-  "changed": [
-    ".github/workflows/ci-major-v6-hotfix.yml",
-    "Install-Major-Hotfix.ps1",
-    "desktop/assets/app.js",
-    "desktop/assets/auto_benchmark.py",
-    "desktop/assets/desktop.py",
-    "desktop/assets/native_output.py",
-    "desktop/assets/test_auto_benchmark.py",
-    "desktop/assets/test_native_output.py",
-    "desktop/main.go",
-    "major-v6/README.md",
-    "major-v6/Test-Native-Audio.ps1",
-    "major-v6/audit-3.0.json",
-    "major-v6/baseline.json",
-    "major-v6/benchmark/Automatic.ps1",
-    "major-v6/test-auto.cjs",
-    "major-v6/test-bridge-package.py",
-    "major-v6/test-native-recovery.cjs"
-  ],
-  "commit": "55592064efe19f000561c45ec33e952d9eca71f5",
+  "base": "abb4801bc8a08ba324e47708ea1d1fc6221b38c1",
   "files": {
     ".gitattributes": {
       "mode": "lf",
@@ -848,10 +829,6 @@
       "mode": "lf",
       "sha256": "859b8cf12a3bf2266bcfac98c04a90fc9a09fe19e6c4bdffc9fbd13223b938dd"
     },
-    "desktop/assets/app.js": {
-      "mode": "raw",
-      "sha256": "fffd76f25d7937af96bbe4a2849e9386a2d8c51ce9fb5aeeaf7bb36460a981ce"
-    },
     "desktop/assets/audio_activity.py": {
       "mode": "lf",
       "sha256": "3c7d35dcd9b2d1fd5bf5e9933344cdcdb89308ebd546671d0c935717b5e7dae2"
@@ -869,12 +846,12 @@
       "sha256": "57f613841d9086a0e9c299e126c809da56495c0a5100861f8ec8c2a867f55263"
     },
     "desktop/assets/cobalt-ffmpeg.js": {
-      "mode": "raw",
-      "sha256": "e7ccbd04ab76ea52b604baa81416e4bdee5641e970949c058c48928297765053"
+      "mode": "lf",
+      "sha256": "47b5541d728504c9d4fee607b5b14243a881f1138e6fc72d4644d7ded7442011"
     },
     "desktop/assets/cobalt-internal.js": {
-      "mode": "raw",
-      "sha256": "ba3993938b6df70b96d0a00b25dc7677cbcbef96599ad07adeccb1ae74042575"
+      "mode": "lf",
+      "sha256": "dcbb8616b605db9b6deb8b5c0b7f14a2da1f6c87bc2b34153979c4ce2682373d"
     },
     "desktop/assets/cobalt-source.zip": {
       "mode": "raw",
@@ -891,10 +868,6 @@
     "desktop/assets/devices.py": {
       "mode": "lf",
       "sha256": "b68fe0af893a9c4b9c09a9bae5abee159cb9f8ae70b6d81b6ce35b69d75b89c5"
-    },
-    "desktop/assets/disk_library.py": {
-      "mode": "lf",
-      "sha256": "657a9222e3a2b83fee3e7849fe50dc9aec17579b676c9f05fe256dc6a146b4c7"
     },
     "desktop/assets/effect_export.py": {
       "mode": "lf",
@@ -917,12 +890,12 @@
       "sha256": "a90dd83f36b7f96105103234f27f374bd80bc29b5b1c2afe10e65bcae4862eb4"
     },
     "desktop/assets/icon.svg": {
-      "mode": "raw",
-      "sha256": "bcd1642dc2fe0bd3679f25196f9c7fb1188096bb13678e2f6364e93f2712d751"
+      "mode": "lf",
+      "sha256": "368cbc5f0752579f5dd5306692f735f319c4a459352f4ff6cc9da27754434875"
     },
     "desktop/assets/index.html": {
-      "mode": "raw",
-      "sha256": "b697901800898e9cf184ff940272fc909916aa0d9d3b98c9521d2a1096a7d52d"
+      "mode": "lf",
+      "sha256": "b1de4219bd3a5c5d152fb5faaccc8dfbf1b0c4d0a24fdacff6edec20f26e0fad"
     },
     "desktop/assets/internet_connect.py": {
       "mode": "lf",
@@ -937,16 +910,12 @@
       "sha256": "bed3b47753749d262a8d4af793470b809cffda4cf8f52b1b2a5698bb81a4db8f"
     },
     "desktop/assets/manifest.webmanifest": {
-      "mode": "raw",
-      "sha256": "649468d831ed43692a2efd627917382a0b7cd163e2759e930db761247951e1f0"
+      "mode": "lf",
+      "sha256": "6efd220c4b853a25d63d421022e7f909be9917eaa2aa53653303afc63365d26d"
     },
     "desktop/assets/media_proxy.py": {
       "mode": "lf",
       "sha256": "3ce9efba54d6636919dde7ab26b17a4aaac65428553eb7d03f90150a311c2b34"
-    },
-    "desktop/assets/native_output.py": {
-      "mode": "lf",
-      "sha256": "0da2409cb35aad09e2c7150053ec5f81d7f7b791b19666a6c047f511674fa623"
     },
     "desktop/assets/nearby.py": {
       "mode": "lf",
@@ -977,12 +946,12 @@
       "sha256": "2ac1192fcf528a634214d7efd14d94a3aa6fc3e5ba3dff94618bbf1c1e166830"
     },
     "desktop/assets/release-ui.js": {
-      "mode": "raw",
-      "sha256": "7995599a7ddb43cb41f0bd9cbf991779332519e0ab7b573b190f006fea702bf7"
+      "mode": "lf",
+      "sha256": "01eff388e0953408b3485fa5da2b4763d52f0be44cd3a1bed887c21902c60216"
     },
     "desktop/assets/release.json": {
-      "mode": "raw",
-      "sha256": "5fbaa43631ad25df97f4162efcfb28ad6145a71be25ef15ae3cd160d2177de05"
+      "mode": "lf",
+      "sha256": "d2cf1944906dabfd7d90eeed7327587a228e2cf846d5b5d3770bb2ae1b0c3337"
     },
     "desktop/assets/release_update.py": {
       "mode": "lf",
@@ -1009,12 +978,12 @@
       "sha256": "b84dd83e64f401a06e2f2bb7905fa3b0bb7e51f56bc3bd294c9e4a59727d1bd0"
     },
     "desktop/assets/style.css": {
-      "mode": "raw",
-      "sha256": "d8c0cbd72b3e57caced44b335f28a3725a8297b24979475a1853923eeedf8f6f"
+      "mode": "lf",
+      "sha256": "2756be9f70772feb7168dd3da95ba8f750b51dcccb1c527c86a7fcf20938be70"
     },
     "desktop/assets/sw.js": {
-      "mode": "raw",
-      "sha256": "e61b561ab990d7a6d7f08846575fd4d9ce070cf453bc35658793a8e69756ef7b"
+      "mode": "lf",
+      "sha256": "cbd5b91544ffe4880deb322f1f51214001c9d6072b651bc529cdc710fe495644"
     },
     "desktop/assets/test_audio_activity.py": {
       "mode": "lf",
@@ -1211,10 +1180,6 @@
     "desktop/install_windows.go": {
       "mode": "lf",
       "sha256": "c0fcfde66c2db48b6c2e063d279111249b38ea1914b3b9d32867f9190c1cf02f"
-    },
-    "desktop/main.go": {
-      "mode": "lf",
-      "sha256": "47c7494011bbdf1c116187c5c2d7b41932b82416d573c317de95de743dbe1978"
     },
     "desktop/main_test.go": {
       "mode": "lf",
@@ -2032,10 +1997,6 @@
       "mode": "lf",
       "sha256": "819764fea8c7eba5dd284c31e7903c22ee0708366fe5e17a35d02fc884cfdd48"
     },
-    "major-v6/benchmark/Automatic.ps1": {
-      "mode": "lf",
-      "sha256": "c360f896165237d654f8586a8da05c804272b00644c4a7eb2180f2c6694a7ba9"
-    },
     "major-v6/benchmark/Core.ps1": {
       "mode": "lf",
       "sha256": "df5192f7ca5a848ac3cd4a974bd48b01f6ad6c69dec92390ebd113b460c2a2f8"
@@ -2064,14 +2025,6 @@
       "mode": "lf",
       "sha256": "b7745b07f3a09d72bebd831ead8ce328348adfc03034148837a27db4ee6fc6f2"
     },
-    "major-v6/benchmark/Test-Reliability.ps1": {
-      "mode": "lf",
-      "sha256": "198ba6ae9311be94ae11b50fede7d50c4f53cde130c848cf63f27a8fc9d43208"
-    },
-    "major-v6/benchmark/Test-SocketClient.ps1": {
-      "mode": "lf",
-      "sha256": "e2ee19edef09f1466d57bacb4c7749196ea1f0cfc9d872d8aa552cd894d5cfcf"
-    },
     "major-v6/math-test-results.txt": {
       "mode": "lf",
       "sha256": "de322ac00c4b7775c0f058eb0e475d6b6ce6aa0b88a9795dece553dcd5f2780a"
@@ -2083,10 +2036,6 @@
     "major-v6/test-auto.cjs": {
       "mode": "lf",
       "sha256": "d30ff638146f9a461efcc587ecf626510f49c9957186988126ed5a22bff0ee7b"
-    },
-    "major-v6/test-bridge-package.py": {
-      "mode": "lf",
-      "sha256": "2458e6f7285ea8effd74b00e895e8db43e26d454da0fa933dd2eb9578b36360a"
     },
     "major-v6/test-math.cjs": {
       "mode": "lf",
@@ -2120,10 +2069,6 @@
       "mode": "lf",
       "sha256": "8622eacc8682ee54a21036f21822f8de6266c9e21aba7b2daebbcc9116d93596"
     },
-    "migration-v6/audio/src/audio.rs": {
-      "mode": "lf",
-      "sha256": "fda82a710ac735a6ab538443f305d4af78c0195e00344ce6aea24f2336445dfa"
-    },
     "migration-v6/audio/src/dsp.rs": {
       "mode": "lf",
       "sha256": "96195c806e74443842f231422e70eff88184429892f9811c9d972701d1a3282a"
@@ -2131,10 +2076,6 @@
     "migration-v6/audio/src/fft.rs": {
       "mode": "lf",
       "sha256": "ae0970910bb398845ac8c9c46bf43966361f1bef958c883d490d40ee9c15e045"
-    },
-    "migration-v6/audio/src/main.rs": {
-      "mode": "lf",
-      "sha256": "2163a6f99be55fca2093255967440098b031ea64caa68f521d91ff87a4befdc5"
     },
     "migration-v6/audio/src/metadata.rs": {
       "mode": "lf",
@@ -2147,14 +2088,6 @@
     "migration-v6/audio/src/resources.rs": {
       "mode": "lf",
       "sha256": "8f4415201767b4cd4973d003430ea77e2c82c339fda0e5b144683b7ef77d6b5d"
-    },
-    "migration-v6/audio/src/session.rs": {
-      "mode": "lf",
-      "sha256": "926bcfe0d330c9e4c560de4254da7073c441764564264cd14e66a28fda15d23a"
-    },
-    "migration-v6/audio/src/streaming.rs": {
-      "mode": "lf",
-      "sha256": "0dc973a9afe884e708c2df7f06fd761a206ff4d7206bf677c698a8b166820e16"
     },
     "migration-v6/baseline-manifest.json": {
       "mode": "lf",
@@ -2524,5 +2457,33 @@
       "mode": "lf",
       "sha256": "04c2566c2ab137282e7406c8d3958615cd90e364cafdc905831bf7b01cca5de3"
     }
-  }
+  },
+  "changed": [
+    ".github/workflows/ci-alpha31.yml",
+    "Install-Alpha31.ps1",
+    "desktop/assets/app.js",
+    "desktop/assets/disk_library.py",
+    "desktop/assets/native_output.py",
+    "desktop/assets/test_alpha31.py",
+    "desktop/main.go",
+    "major-v6/README-ALPHA31.md",
+    "major-v6/Run-Experimental-Library.cmd",
+    "major-v6/audit-3.0.1-final.json",
+    "major-v6/baseline.json",
+    "major-v6/benchmark/Automatic.ps1",
+    "major-v6/benchmark/Telemetry-Fixtures.json",
+    "major-v6/benchmark/Telemetry.ps1",
+    "major-v6/benchmark/Test-Reliability.ps1",
+    "major-v6/benchmark/Test-SocketClient.ps1",
+    "major-v6/benchmark/Test-Telemetry.ps1",
+    "major-v6/benchmark/Test-ThreePhaseReplay.ps1",
+    "major-v6/test-bridge-package.py",
+    "major-v6/test-library-helper.py",
+    "major-v6/test-tempo.py",
+    "migration-v6/audio/src/audio.rs",
+    "migration-v6/audio/src/library.rs",
+    "migration-v6/audio/src/main.rs",
+    "migration-v6/audio/src/session.rs",
+    "migration-v6/audio/src/streaming.rs"
+  ]
 }

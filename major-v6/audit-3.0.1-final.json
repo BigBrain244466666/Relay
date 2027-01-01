@@ -1,0 +1,76 @@
+{
+  "relay-auto-20261231-204407-6bc3a8.json": {
+    "sha256": "b49fa2544c804ea5d12a5cb836b529e8e16f20d34fd0db64e846e1429893db1e",
+    "status": "completed",
+    "native_preflight": "passed",
+    "phases": [
+      {
+        "id": "halo_browser",
+        "status": "completed",
+        "mean_private_mib": 583.7833533653846,
+        "mean_cpu_pct": 6.95228329078261,
+        "memory_samples": 13,
+        "cpu_samples": 12,
+        "total_samples": 13,
+        "gpu_status": "observed"
+      },
+      {
+        "id": "halo_native_audio",
+        "status": "completed",
+        "mean_private_mib": 535.3990384615385,
+        "mean_cpu_pct": 6.772631245231905,
+        "memory_samples": 13,
+        "cpu_samples": 12,
+        "total_samples": 13,
+        "gpu_status": "observed"
+      },
+      {
+        "id": "halo_browser_repeat",
+        "status": "completed",
+        "mean_private_mib": 531.8356370192307,
+        "mean_cpu_pct": 6.48353468803955,
+        "memory_samples": 13,
+        "cpu_samples": 12,
+        "total_samples": 13,
+        "gpu_status": "observed"
+      }
+    ]
+  },
+  "relay-auto-20261231-204624-37e09c.json": {
+    "sha256": "46d463bfef2aec139440a015391eb61dba94d6d96ebf336c87423b241a8957a5",
+    "status": "completed",
+    "native_preflight": "passed",
+    "phases": [
+      {
+        "id": "halo_browser",
+        "status": "completed",
+        "mean_private_mib": 478.41739241803276,
+        "mean_cpu_pct": 6.984128599395674,
+        "memory_samples": 61,
+        "cpu_samples": 60,
+        "total_samples": 61,
+        "gpu_status": "observed"
+      },
+      {
+        "id": "halo_native_audio",
+        "status": "completed",
+        "mean_private_mib": 473.91034836065575,
+        "mean_cpu_pct": 6.7703722144363425,
+        "memory_samples": 61,
+        "cpu_samples": 58,
+        "total_samples": 61,
+        "gpu_status": "observed"
+      },
+      {
+        "id": "halo_browser_repeat",
+        "status": "completed",
+        "mean_private_mib": 493.4839907786885,
+        "mean_cpu_pct": 6.030685295746675,
+        "memory_samples": 61,
+        "cpu_samples": 60,
+        "total_samples": 61,
+        "gpu_status": "observed"
+      }
+    ]
+  }
+}

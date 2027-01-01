@@ -1,5 +1,7 @@
 param([int]$Port,[string]$Token)
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/Telemetry.ps1"
+Set-StrictMode -Version 2.0
 Add-Type -Path "$PSScriptRoot/SocketIpc.cs"
 $source=Get-Content "$PSScriptRoot/Automatic.ps1" -Raw
 $tokens=$null;$errors=$null;$ast=[System.Management.Automation.Language.Parser]::ParseInput($source,[ref]$tokens,[ref]$errors)

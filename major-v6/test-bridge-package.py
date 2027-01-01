@@ -20,7 +20,7 @@ if args.launcher:
     print("Actual packaged launcher embeds all four corrected source assets")
 with tempfile.TemporaryDirectory(prefix="relay-bridge-") as td:
     root=pathlib.Path(td)
-    os.environ.update(RELAY_AUTO_DIR=td,RELAY_MUSIC_DIR=str(root/"music"),RELAY_MIGRATION_ALPHA="1",RELAY_RUST_AUDIO=str(helper),RELAY_LAUNCHER_EXE=str(helper.with_name("RelayAuto6301.exe")))
+    os.environ.update(RELAY_AUTO_DIR=td,RELAY_MUSIC_DIR=str(root/"music"),RELAY_MIGRATION_ALPHA="1",RELAY_RUST_AUDIO=str(helper),RELAY_LAUNCHER_EXE=str(helper.with_name("RelayAuto631.exe")))
     from disk_library import LIBRARY
     from native_output import SESSION
     tree=ast.parse((assets/"desktop.py").read_text(encoding="utf8"))

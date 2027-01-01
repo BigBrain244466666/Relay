@@ -568,7 +568,7 @@ func startCobalt(base string) (*process, string, error) {
 	return p, url, nil
 }
 func benchmarkBase() string {
- if os.Getenv("RELAY_AUTO_DIR") != "" { return filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMajorAlphaBenchmark", "native") }; return filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMajorAlpha", "native")
+ if os.Getenv("RELAY_AUTO_DIR") != "" { return filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMajorAlpha31Benchmark", "native") }; return filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMajorAlpha31", "native")
 }
 func start() error {
 	base := benchmarkBase()
@@ -694,7 +694,7 @@ func main() {
 	// Portable migration build: never replace the installed 5.21.2 launcher.
     _ = os.Setenv("RELAY_MIGRATION_ALPHA", "1")
     if os.Getenv("LOCALAPPDATA") == "" { alert("LOCALAPPDATA not found"); return }
-    _ = os.Setenv("RELAY_MUSIC_DIR", filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMajorAlpha", "music"))
+    _ = os.Setenv("RELAY_MUSIC_DIR", filepath.Join(os.Getenv("LOCALAPPDATA"), "RelayMajorAlpha31", "music"))
     if dir := os.Getenv("RELAY_AUTO_DIR"); dir != "" { _ = os.Setenv("RELAY_MUSIC_DIR", filepath.Join(dir,"music")) }
     launcher, _ := os.Executable()
     _ = os.Unsetenv("RELAY_HALO_LIVE_EXE")
